@@ -5,8 +5,8 @@ import {fileURLToPath} from 'node:url';
 const root=path.dirname(fileURLToPath(import.meta.url));
 await build({entryPoints:[path.join(root,'src/main.js')],bundle:true,format:'iife',target:'es2022',outfile:path.join(root,'bundle.js'),minify:true});
 const assets={};
-for(const name of ['reference','wall','desk','wood','grille','foliage','cd1','cd2']){
-  const ext=['grille','foliage'].includes(name)?'png':'jpg';
+for(const name of ['reference','wall','posters','desk','wood','grille','foliage','foliageResidual','cd1','cd2']){
+  const ext=['grille','foliage','foliageResidual'].includes(name)?'png':'jpg';
   assets[name]=`data:image/${ext==='jpg'?'jpeg':'png'};base64,${fs.readFileSync(path.join(root,'public',`${name}.${ext}`)).toString('base64')}`;
 }
 const bundle=fs.readFileSync(path.join(root,'bundle.js'),'utf8').replaceAll('</script','<\\/script');

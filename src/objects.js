@@ -202,7 +202,7 @@ export function buildScene({scene, refCamera, textures, config}) {
   // Desk, solid edge and legs. The photo is baked only onto the observed top.
   const edgeA=at(0,814,'y',.0004),edgeB=at(1448,1078,'y',.0004);
   const edgeDirection=edgeB.clone().sub(edgeA).normalize();edgeA.addScaledVector(edgeDirection,-.9);edgeB.addScaledVector(edgeDirection,.9);
-  const backA=new THREE.Vector3(-1.6,.0004,-.55),backB=new THREE.Vector3(1.7,.0004,-.55);
+  const backA=new THREE.Vector3(-1.6,.0004,-.895),backB=new THREE.Vector3(1.7,.0004,-.895);
   const table=quad([backA,backB,edgeB,edgeA],materials.wood,'Observed grain and light reflections on the desktop',assembly,true,textures.desk);
   const downA=edgeA.clone().add(new THREE.Vector3(0,-.047,0)),downB=edgeB.clone().add(new THREE.Vector3(0,-.047,0));
   quad([edgeA,edgeB,downB,downA],materials.wood,'Thick wooden desk front edge',assembly,true,textures.desk);
@@ -210,17 +210,17 @@ export function buildScene({scene, refCamera, textures, config}) {
   quad([backB,edgeB,downB,backB.clone().add(new THREE.Vector3(0,-.047,0))],materials.wood,'Desk right side edge',assembly,false);
   for(const x of [-.8,.8])box(new THREE.Vector3(x,-.35,.4),[.052,.7,.052],materials.wood,'Desk leg',assembly,false,.002);
   // Back wall, observed plaster, and two separately raised prints.
-  box(new THREE.Vector3(0,.58,-.415),[2.5,1.5,.028],materials.wall,'Solid plaster wall',assembly,false,0);
-  const wallGeo=new THREE.PlaneGeometry(2.65,1.6,96,96);
-  add(wallGeo,new THREE.Vector3(0,.59,-.399),materials.wall,'Observed purple and orange wall illumination',assembly,true,textures.wall);
+  box(new THREE.Vector3(0,.58,-.916),[5,3,.028],materials.wall,'Solid plaster wall',assembly,false,0);
+  const wallGeo=new THREE.PlaneGeometry(5,3,96,96);
+  add(wallGeo,new THREE.Vector3(0,.59,-.900),materials.wall,'Observed purple and orange wall illumination',assembly,true,textures.wall);
   for(const [name,rect]of [['Rave wireframe globe poster',[465,-30,845,365]],['Future Sound of London poster',[941,-28,1440,370]]]){
     const [u0,v0,u1,v1]=rect;
-    const poster=pxBox(u0,v0,u1,v1,-.391,.004,materials.blackSoft,name,assembly,true);
-    poster.material=photoMaterial(textures.wall,materials.blackSoft);
+    const poster=pxBox(u0,v0,u1,v1,-.891,.004,materials.blackSoft,name,assembly,true);
+    poster.material=photoMaterial(textures.posters,materials.blackSoft);
   }
   // Shelf, plant pot volumes, and individually shaped leaves at measured image landmarks.
-  const shelf=box(at(164,128,'z',-.36),[.30,.022,.10],materials.wood,'Wall mounted wooden shelf',assembly,false);
-  polygon([[0,91],[277,140],[371,163],[271,181],[0,120]],'z',-.306,materials.wood,'Observed wooden shelf fascia',assembly,true);
+  const shelf=box(at(164,128,'z',-.85),[.40,.022,.10],materials.wood,'Wall mounted wooden shelf',assembly,false);
+  polygon([[0,91],[277,140],[371,163],[271,181],[0,120]],'z',-.796,materials.wood,'Observed wooden shelf fascia',assembly,true);
   const foliage=new THREE.Group();foliage.name='Trailing heart leaf houseplant';assembly.add(foliage);
   const inferredLeaves=[];
   const leafShapes=[
@@ -246,7 +246,8 @@ export function buildScene({scene, refCamera, textures, config}) {
   ];
   for(let i=0;i<leafShapes.length;i++){
     const coords=leafShapes[i];const mesh=polygon(coords,'z',-.315+(i%4)*.018,materials.green,`Heart shaped leaf ${i+1}`,foliage,true);
-    mesh.visible=false;inferredLeaves.push(mesh);
+    mesh.visible=true;inferredLeaves.push(mesh);
+    mesh.material=photoMaterial(textures.foliage,materials.green);mesh.material.alphaTest=.45;
     mesh.material.side=THREE.DoubleSide;
     const p=mesh.geometry.attributes.position;const pos=[];
     const center=new THREE.Vector3();for(let j=0;j<p.count;j++)center.add(new THREE.Vector3().fromBufferAttribute(p,j));center.divideScalar(p.count);
@@ -266,12 +267,12 @@ export function buildScene({scene, refCamera, textures, config}) {
   }
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+1,c=a+nx+1,d=c+1;fi.push(a,c,b,b,c,d);}
   const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.Float32BufferAttribute(fp,3));fg.setIndex(fi);fg.computeVertexNormals();
-  const observedPlant=add(fg,new THREE.Vector3(),materials.green,'Observed leaf silhouettes on bowed depth surfaces',foliage,true,textures.foliage);
+  const observedPlant=add(fg,new THREE.Vector3(),materials.green,'Fine stems and small leaf silhouettes',foliage,true,textures.foliageResidual);
   observedPlant.material.side=THREE.DoubleSide;observedPlant.material.alphaTest=.45;observedPlant.userData.photoOnly=true;
   const stemPath=[[285,40],[303,105],[305,210],[291,306],[310,399],[283,481],[276,571],[304,629]].map(([u,v])=>at(u,v,'z',-.295));
   add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(stemPath),80,.0018,6,false),new THREE.Vector3(),materials.green,'Trailing vine stem',foliage);
   for(const [u,v,r,h]of [[50,119,53,89],[178,121,64,92]]){
-    lathe(u,v,r,h,.485,-.33,[[.55,0],[.77,.05],[1,.45],[.96,.86],[.75,1]],materials.darkMetal,'Metal plant pot on shelf',assembly,true);
+    lathe(u,v,r,h,.485,-.82,[[.55,0],[.77,.05],[1,.45],[.96,.86],[.75,1]],materials.darkMetal,'Metal plant pot on shelf',assembly,true);
   }
   // Lava lamp, revolved from separate support, pedestal, glass vessel, and metal cap.
   const lava=new THREE.Group();lava.name='Purple and orange lava lamp';assembly.add(lava);
@@ -280,23 +281,36 @@ export function buildScene({scene, refCamera, textures, config}) {
     const geo=new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),72);
     return add(geo,new THREE.Vector3(lavaX,0,lavaZ),mat,name,lava,photo);
   }
-  const bottom=at(170,698,'z',lavaZ).y,top=at(171,206,'z',lavaZ).y;
-  const lampH=top-bottom;
-  const lampR=Math.abs(at(247,508,'z',lavaZ).x-lavaX);
-  const scaled=p=>p.map(([r,y])=>[r*lampR,bottom+y*lampH]);
-  lampPart(scaled([[.97,0],[1.01,.015],[.77,.17],[.56,.20],[.98,.36]]),'Brushed metal lava lamp base',materials.chrome,true);
-  lampPart(scaled([[.98,.36],[.99,.4],[.59,.83],[.55,.84]]),'Transparent tapered glass lava vessel',new THREE.MeshPhysicalMaterial({color:0x9c2469,transparent:true,opacity:.28,roughness:.1,metalness:.03,clearcoat:1,side:THREE.DoubleSide,depthWrite:false}));
-  lampPart(scaled([[.56,.84],[.39,.99],[.34,1],[.32,1.003]]),'Brushed metal lava lamp cap',materials.chrome,true);
+  function lampProfile(outline){
+    return outline.map(([pixels,v])=>{
+      const y=at(169,v,'z',lavaZ).y;
+      let lo=0,hi=.15;
+      // Fit a circular cross-section, including perspective foreshortening.
+      for(let k=0;k<24;k++){
+        const r=(lo+hi)/2;let min=Infinity,max=-Infinity;
+        for(let n=0;n<64;n++){
+          const t=n/64*Math.PI*2,p=new THREE.Vector3(lavaX+r*Math.cos(t),y,lavaZ+r*Math.sin(t)).project(refCamera);
+          min=Math.min(min,p.x);max=Math.max(max,p.x);
+        }
+        if((max-min)*W/4>pixels)hi=r;else lo=r;
+      }
+      return [(lo+hi)/2,y];
+    });
+  }
+  lampPart(lampProfile([[0,700],[77,700],[77,695],[40,605],[75,522]]),'Brushed metal lava lamp base',materials.chrome,true);
+  lampPart(lampProfile([[75,522],[75,518],[40,290],[40,287]]),'Transparent tapered glass lava vessel',new THREE.MeshPhysicalMaterial({color:0x791d71,transparent:true,opacity:.18,roughness:.1,metalness:.03,clearcoat:1,side:THREE.DoubleSide,depthWrite:false}));
+  lampPart(lampProfile([[42,290],[28,207],[26,204],[0,204]]),'Brushed metal lava lamp cap',materials.chrome,true);
   const lavaLight=new THREE.PointLight(0xff3808,.08,1.4,2);lavaLight.position.set(lavaX,.16,lavaZ+.02);scene.add(lavaLight);
   // Wax is spatial, separately modelled behind the observed front vessel.
-  for(const [u,v,r]of [[180,318,28],[143,401,28],[187,468,25],[171,510,20]]){
+  for(const [u,v,r,ry]of [[180,318,28,28],[143,401,25,37],[187,468,25,25],[171,510,26,16]]){
     const p=at(u,v,'z',lavaZ+.008);const rr=Math.abs(at(u+r,v,'z',lavaZ+.008).x-p.x);
-    const wax=new THREE.MeshStandardMaterial({color:0xffa322,emissive:0xff5208,emissiveIntensity:1.7,roughness:.72});
-    const blob=add(new THREE.SphereGeometry(rr,32,24),p,wax,'Suspended warm lava wax',lava,false);blob.scale.set(1,1.25,.85);
+    const wax=new THREE.MeshStandardMaterial({color:0xffa322,emissive:0xff5208,emissiveIntensity:.8,roughness:.72});
+    const blob=add(new THREE.SphereGeometry(rr,32,24),p,wax,'Suspended warm lava wax',lava,true);
+    blob.scale.set(.93,Math.abs(at(u,v+ry,'z',lavaZ+.008).y-p.y)/rr,.85);
   }
   // Right desk lamp: actual domed shade, underside, stem, pivot and pedestal.
   const deskLamp=new THREE.Group();deskLamp.name='Warm black desk lamp';assembly.add(deskLamp);
-  const lp=at(1410,677,'z',-.16);lp.y=.001;const lx=lp.x,lz=lp.z;
+  const lp=at(1410,677,'y',.001);const lx=lp.x,lz=lp.z;
   const shadeCenter=at(1384,367,'z',lz),shadeRadius=Math.abs(at(1266,366,'z',lz).x-shadeCenter.x);
   const shade=add(new THREE.SphereGeometry(shadeRadius,64,32,0,Math.PI*2,0,Math.PI/2),shadeCenter,materials.black,'Solid black metal dome lamp shade',deskLamp,false);shade.scale.set(1,.83,1);
   const inner=add(new THREE.CircleGeometry(shadeRadius*.93,64),shadeCenter.clone().add(new THREE.Vector3(0,-.0004,0)),materials.orange,'Warm luminous shade underside',deskLamp,false);inner.rotation.x=Math.PI/2;
@@ -339,7 +353,7 @@ export function buildScene({scene, refCamera, textures, config}) {
       mesh.material=enabled?mesh.userData.originalMaterial:mesh.userData.originalMaterial.userData.fallback;
       if(mesh.userData.photoOnly)mesh.visible=enabled;
     }
-    for(const leaf of inferredLeaves)leaf.visible=!enabled;
+    for(const leaf of inferredLeaves)leaf.visible=true;
   }
   function setWireframe(enabled){
     for(const mesh of all){

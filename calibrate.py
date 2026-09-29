@@ -42,10 +42,28 @@ def fill_regions(image,polygons,rectangles,blur=28,initial_mask=None,lines=[]):
     m=np.asarray(mask)>0
     # Fill only occluded regions. All observed background pixels stay untouched.
     _,indices=distance_transform_edt(m,return_indices=True)
-    filled=arr[tuple(indices)]
-    for c in range(3):
-        smooth=gaussian_filter(filled[:,:,c].astype(float),blur)
-        arr[:,:,c][m]=smooth[m].astype(np.uint8)
+    # Solve a harmonic colour field inside the hidden region. This joins the
+    # observed wall continuously instead of leaving rectangular painted patches.
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.linalg import spsolve
+    scale=4
+    small=image.resize((image.width//scale,image.height//scale),Image.Resampling.BILINEAR)
+    sm=np.asarray(mask.resize(small.size,Image.Resampling.BILINEAR))>12
+    rgb=np.asarray(small,dtype=float)
+    hh,ww=sm.shape
+    ids=np.full(sm.shape,-1,dtype=int);ids[sm]=np.arange(sm.sum())
+    yy,xx=np.where(sm);rows=[];cols=[];vals=[];rhs=np.zeros((len(yy),3));diag=np.zeros(len(yy))
+    for dy,dx in [(0,-1),(0,1),(-1,0),(1,0)]:
+        ny,nx=yy+dy,xx+dx;valid=(ny>=0)&(ny<hh)&(nx>=0)&(nx<ww)
+        rr=np.where(valid)[0];ny,nx=ny[valid],nx[valid];diag[rr]+=1
+        ii=ids[ny,nx];inside=ii>=0
+        rows.extend(rr[inside]);cols.extend(ii[inside]);vals.extend(np.full(inside.sum(),-1.0))
+        rhs[rr[~inside]]+=rgb[ny[~inside],nx[~inside]]
+    rows.extend(np.arange(len(yy)));cols.extend(np.arange(len(yy)));vals.extend(diag)
+    a=coo_matrix((vals,(rows,cols)),shape=(len(yy),len(yy))).tocsc()
+    rgb[sm]=spsolve(a,rhs)
+    smooth=np.asarray(Image.fromarray(np.clip(rgb,0,255).astype(np.uint8)).resize(image.size,Image.Resampling.BICUBIC))
+    arr[m]=smooth[m]
     return Image.fromarray(arr)
 
 arr=np.asarray(photo).astype(float);r,g,b=arr[:,:,0],arr[:,:,1],arr[:,:,2]
@@ -57,17 +75,27 @@ from scipy.ndimage import binary_closing, binary_opening, label, binary_dilation
 fg=binary_closing(fg,iterations=1)
 labels,n=label(fg);sizes=np.bincount(labels.ravel());fg=sizes[labels]>9;fg[labels==0]=False
 alpha=(fg.astype(np.uint8)*255)
-foliage=photo.convert('RGBA');foliage.putalpha(Image.fromarray(alpha));foliage.save(root/'public'/'foliage.png')
+foliage_pixels=np.dstack((np.asarray(photo),alpha)).copy();foliage_pixels[alpha==0,:3]=0
+foliage=Image.fromarray(foliage_pixels);foliage.save(root/'public'/'foliage.png')
+import re,ast
+leaf_shapes=ast.literal_eval(re.search(r'const leafShapes=(\[[\s\S]*?\n  \]);',(root/'src'/'objects.js').read_text()).group(1))
+leaf_regions=Image.new('L',(W,H));ld=ImageDraw.Draw(leaf_regions)
+for outline in leaf_shapes:ld.polygon([tuple(p) for p in outline],fill=255)
+residual=alpha.copy();residual[np.asarray(leaf_regions)>0]=0
+fine_pixels=np.dstack((np.asarray(photo),residual)).copy();fine_pixels[residual==0,:3]=0
+Image.fromarray(fine_pixels).save(root/'public'/'foliageResidual.png')
 plant_mask=Image.fromarray((binary_dilation(fg,iterations=2)*255).astype(np.uint8))
 wall=fill_regions(photo,[[(0,89),(278,136),(371,162),(271,182),(0,121)],
                          [(143,205),(200,205),(214,290),(250,518),(221,605),(244,701),(89,701),(122,605),(93,518),(132,289)],
                          [(355,442),(1239,445),(1236,747),(1219,757),(350,711)],
                          [(1263,365),(1287,295),(1374,262),(1447,271),(1447,382)],
                          [(1320,653),(1447,649),(1447,701),(1317,686)]],
-                        [(348,426,1269,765),(580,375,925,402),(580,375,601,446),(908,375,925,447),(1432,371,1447,662),
+                        [(455,0,853,374),(932,0,1447,382),(348,426,1269,765),(580,375,925,402),(580,375,601,446),(908,375,925,447),(1432,371,1447,662),
                          (1315,649,1447,702),(186,626,419,735),(1271,694,1438,760)],
                         24,plant_mask,lines=[([(840,249),(1049,439)],18)])
 wall.save(root/'public'/'wall.jpg',quality=96,subsampling=0)
+posters=fill_regions(photo,[],[],8,lines=[([(840,249),(1049,439)],5)])
+posters.save(root/'public'/'posters.jpg',quality=98,subsampling=0)
 desk=fill_regions(photo,[[(355,442),(1239,445),(1236,747),(1219,754),(350,706)],
                          [(143,205),(200,205),(214,290),(250,518),(221,605),(244,701),(89,701),(122,605),(93,518),(132,289)],
                          [(189,639),(365,627),(419,642),(415,726),(190,727)],
