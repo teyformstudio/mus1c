@@ -24,7 +24,7 @@ quat=Rotation.from_matrix(R.T).as_quat()
 data={'width':W,'height':H,'focalPixels':float(fit.x[7]),'fov':float(np.degrees(2*np.arctan(H/(2*fit.x[7])))),
       'position':camera.tolist(),'quaternion':quat.tolist(),'referenceCorners':points.tolist(),
       'cornerFitPixels':float(np.sqrt(np.mean((project(fit.x)-points)**2))),
-      'radioWidth':.78,'radioHeight':float(fit.x[6]),'radioDepth':.14}
+      'radioWidth':.78,'radioHeight':float(fit.x[6]),'radioDepth':.052}
 (root/'src'/'calibration.json').write_text(json.dumps(data,indent=2))
 photo.save(root/'public'/'reference.jpg',quality=98,subsampling=0)
 
@@ -46,7 +46,8 @@ def fill_regions(image,polygons,rectangles,blur=28,initial_mask=None,lines=[]):
 
 arr=np.asarray(photo).astype(float);r,g,b=arr[:,:,0],arr[:,:,1],arr[:,:,2]
 fg=((b<r*.77)&(r>5))|((b<g*.9)&(g>4))|(np.max(arr,axis=2)<24)
-region=np.zeros((H,W),bool);region[:633,230:447]=True;region[:91,:429]=True
+region=np.zeros((H,W),bool);region[:627,230:447]=True;region[:91,:429]=True
+region[436:641,350:447]=False
 fg&=region
 from scipy.ndimage import binary_closing, binary_opening, label, binary_dilation
 fg=binary_closing(fg,iterations=1)
@@ -66,8 +67,8 @@ desk=fill_regions(photo,[[(355,442),(1239,445),(1236,747),(1219,754),(350,706)],
                          [(143,205),(200,205),(214,290),(250,518),(221,605),(244,701),(89,701),(122,605),(93,518),(132,289)],
                          [(189,639),(365,627),(419,642),(415,726),(190,727)],
                          [(1276,701),(1393,695),(1429,707),(1432,739),(1408,757),(1303,751),(1277,732)],
-                         [(984,807),(1169,772),(1254,806),(1226,873),(996,843)],
-                         [(1250,812),(1305,778),(1448,800),(1448,899),(1226,875)],
+                         [(983,810),(1169,770),(1254,806),(1227,874),(1208,882),(983,848)],
+                         [(1228,802),(1300,777),(1448,800),(1448,907),(1228,875)],
                          [(23,1086),(46,932),(67,917),(84,904),(117,907),(343,944),(576,981),(795,1014),(962,1030),(1003,1070),(997,1086)]],
                         [(0,0,W,627)],18)
 desk.save(root/'public'/'desk.jpg',quality=96,subsampling=0)

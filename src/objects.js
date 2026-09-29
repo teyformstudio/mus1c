@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 export function buildScene({scene, refCamera, textures, config}) {
   const W=config.width, H=config.height;
-  const RH=config.radioHeight,sy=RH/.266;
+  const RH=config.radioHeight,sy=RH/.266,D=config.radioDepth;
   const assembly=new THREE.Group(); assembly.name='Photograph reconstruction'; scene.add(assembly);
   const hero=new THREE.Group();hero.name='SHARP QT88 — detailed cassette recorder';assembly.add(hero);
   const projected=[], physical=[], all=[];
@@ -33,10 +33,11 @@ export function buildScene({scene, refCamera, textures, config}) {
     mat.name='Observed photograph surface';
     mat.onBeforeCompile=shader=>{
       shader.uniforms.referenceMatrix={value:referenceMatrix};
+      shader.uniforms.projectedFallbackColor={value:fallback.color??new THREE.Color(0x171218)};
       shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 referenceMatrix;\nvarying vec4 vPhotoPosition;')
         .replace('#include <project_vertex>','#include <project_vertex>\nvPhotoPosition = referenceMatrix * modelMatrix * vec4(transformed, 1.0);');
-      shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vPhotoPosition;')
-        .replace('#include <map_fragment>','vec2 photoUV = (vPhotoPosition.xy / vPhotoPosition.w) * 0.5 + 0.5;\nvec4 sampledDiffuseColor = texture2D(map, clamp(photoUV, vec2(0.001), vec2(0.999)));\ndiffuseColor *= sampledDiffuseColor;');
+      shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vPhotoPosition;\nuniform vec3 projectedFallbackColor;')
+        .replace('#include <map_fragment>','vec2 photoUV = (vPhotoPosition.xy / vPhotoPosition.w) * 0.5 + 0.5;\nvec4 sampledDiffuseColor = texture2D(map, clamp(photoUV, vec2(0.001), vec2(0.999)));\nfloat insidePhoto = step(0.0, photoUV.x) * step(photoUV.x, 1.0) * step(0.0, photoUV.y) * step(photoUV.y, 1.0);\ndiffuseColor *= mix(vec4(projectedFallbackColor, 1.0), sampledDiffuseColor, insidePhoto);');
     };
     mat.customProgramCacheKey=()=> 'frozen-photo-projection-v1';
     mat.userData.fallback=fallback;
@@ -99,34 +100,29 @@ export function buildScene({scene, refCamera, textures, config}) {
     return add(g,new THREE.Vector3(),material,name,parent,photo,texture);
   }
   function lathe(u,v,radiusPx,heightPx,y0,z,profile,material,name,parent=assembly,photo=true){
-    const base=at(u,v,'y',y0);
-    const scale=at(u+radiusPx,v,'y',y0).distanceTo(base)/radiusPx;
-    const radius=radiusPx*scale;
-    const height=heightPx*scale;
+    const base=z!==undefined?at(u,v,'z',z):at(u,v,'y',y0);
+    const radius=z!==undefined?Math.abs(at(u+radiusPx,v,'z',z).x-base.x):at(u+radiusPx,v,'y',y0).distanceTo(base);
+    const height=z!==undefined?Math.abs(at(u,v-heightPx,'z',z).y-base.y):heightPx*radius/radiusPx;
     const points=profile.map(([r,y])=>new THREE.Vector2(r*radius,y*height));
     const geo=new THREE.LatheGeometry(points,64);
     base.z=z??base.z;
     return add(geo,base,material,name,parent,photo);
   }
   // Casing: full volume, rear plate, top, underside and separately recessed face.
-  box(new THREE.Vector3(0,RH/2,-.072),[.782,RH+.002,.144],materials.black,'Main cabinet with softened moulded edges',hero,false,.002);
+  box(new THREE.Vector3(0,RH/2,-D/2),[.782,RH+.002,D],materials.black,'Main cabinet with softened moulded edges',hero,false,.0015);
   const front=polygon([[357,451],[1222,452],[1219,750],[357,706]],'z',.001,materials.black,'Observed front casing',hero);
-  // Exact source contour for the visible top and right side.
-  const topPoints=[[357,451],[371,441],[1204,444],[1239,451],[1222,452]];
-  const topGeo=new THREE.BufferGeometry();
-  const topVerts=topPoints.map(([u,v],i)=>at(u,v,'y',RH+.001));
-  topGeo.setFromPoints(topVerts);topGeo.setIndex([0,1,2,0,2,4,2,3,4]);topGeo.computeVertexNormals();
-  add(topGeo,new THREE.Vector3(),materials.black,'Top controls deck',hero);
-  polygon([[1222,452],[1239,451],[1235,738],[1219,750]],'z',-.013,materials.black,'Observed right side contour',hero);
-  quad([new THREE.Vector3(.391,0,.001),new THREE.Vector3(.391,RH+.001,.001),new THREE.Vector3(.391,RH+.001,-.145),new THREE.Vector3(.391,0,-.145)],materials.black,'Textured cabinet right side');
-  quad([new THREE.Vector3(-.391,RH+.001,.001),new THREE.Vector3(.391,RH+.001,.001),new THREE.Vector3(.391,RH+.001,-.145),new THREE.Vector3(-.391,RH+.001,-.145)],materials.black,'Textured cabinet top');
-  box(new THREE.Vector3(0,.137*sy,-.147),[.746,.234*sy,.009],materials.blackSoft,'Rear battery cover and service panel',hero,false,.002);
+  // The side depth is measured from the photograph's two right-side edges.
+  const rightTop=at(1239,451,'x',.3916),rightBottom=at(1236,738,'x',.3916);
+  quad([new THREE.Vector3(.3916,0,.001),new THREE.Vector3(.3916,RH+.001,.001),rightTop,rightBottom],materials.black,'Observed cabinet right side');
+  quad([new THREE.Vector3(-.391,RH+.002,.001),new THREE.Vector3(.391,RH+.002,.001),new THREE.Vector3(.391,RH+.002,-D),new THREE.Vector3(-.391,RH+.002,-D)],materials.black,'Cabinet top surface');
+  pxBox(357,441,1219,452,-.001,.007,materials.black,'Raised narrow top fascia');
+  box(new THREE.Vector3(0,.137*sy,-D-.004),[.746,.234*sy,.007],materials.blackSoft,'Rear battery cover and service panel',hero,false,.002);
   for(const x of [-.34,.34])for(const y of [.033*sy,.239*sy]){
-    const screw=add(new THREE.CylinderGeometry(.003,.003,.0018,12),new THREE.Vector3(x,y,-.153),materials.darkMetal,'Rear cross head screw',hero,false);screw.rotation.x=Math.PI/2;
-    tube(new THREE.Vector3(x-.0017,y,-.154),new THREE.Vector3(x+.0017,y,-.154),.0003,materials.blackSoft,'Screw slot',hero,false);
+    const screw=add(new THREE.CylinderGeometry(.003,.003,.0018,12),new THREE.Vector3(x,y,-D-.008),materials.darkMetal,'Rear cross head screw',hero,false);screw.rotation.x=Math.PI/2;
+    tube(new THREE.Vector3(x-.0017,y,-D-.009),new THREE.Vector3(x+.0017,y,-D-.009),.0003,materials.blackSoft,'Screw slot',hero,false);
   }
-  for(let i=0;i<23;i++)box(new THREE.Vector3(-.135+i*.012,.202*sy,-.152),[.007,.029*sy,.002],materials.black,'Rear ventilation slot',hero,false,0);
-  for(const x of [-.3,.3])box(new THREE.Vector3(x,-.001,-.078),[.065,.008,.076],materials.blackSoft,'Rubber support foot',hero,false);
+  for(let i=0;i<23;i++)box(new THREE.Vector3(-.135+i*.012,.202*sy,-D-.008),[.007,.029*sy,.002],materials.black,'Rear ventilation slot',hero,false,0);
+  for(const x of [-.3,.3])box(new THREE.Vector3(x,-.001,-D/2),[.065,.006,.036],materials.blackSoft,'Rubber support foot',hero,false);
   // Speakers: cabinet seat, outer bright rim, recessed perforated convex grille and dust cap.
   const speakers=[];
   for(const [u,v,edge] of [[457,596,551],[1095,624,1206]]){
@@ -196,7 +192,7 @@ export function buildScene({scene, refCamera, textures, config}) {
   add(new THREE.SphereGeometry(.003,16,8),antB,materials.darkMetal,'Antenna end cap',hero);
   // Actual top switches, knobs and roller controls.
   for(const [u,v,w]of [[470,434,23],[505,434,15],[529,433,16],[554,434,18],[953,440,16],[988,440,17],[1102,442,31]]){
-    const p=at(u,v,'y',RH+.006);box(p,[w*.00083,.007,.012],materials.black,'Top selector and tuning control',hero,true);
+    const p=at(u,v,'z',-.025);box(p,[w*.00083,.007,.012],materials.black,'Top selector and tuning control',hero,true);
   }
   // A minimal illuminated material environment for the inferred surfaces.
   scene.add(new THREE.HemisphereLight(0x9295b8,0x17111a,.8));
@@ -210,7 +206,7 @@ export function buildScene({scene, refCamera, textures, config}) {
   const backA=new THREE.Vector3(-1.6,.0004,-.55),backB=new THREE.Vector3(1.7,.0004,-.55);
   const table=quad([backA,backB,edgeB,edgeA],materials.wood,'Observed grain and light reflections on the desktop',assembly,true,textures.desk);
   const downA=edgeA.clone().add(new THREE.Vector3(0,-.047,0)),downB=edgeB.clone().add(new THREE.Vector3(0,-.047,0));
-  quad([edgeA,edgeB,downB,downA],materials.wood,'Thick wooden desk front edge',assembly,true);
+  quad([edgeA,edgeB,downB,downA],materials.wood,'Thick wooden desk front edge',assembly,true,textures.desk);
   quad([backA,edgeA,downA,backA.clone().add(new THREE.Vector3(0,-.047,0))],materials.wood,'Desk left side edge',assembly,false);
   quad([backB,edgeB,downB,backB.clone().add(new THREE.Vector3(0,-.047,0))],materials.wood,'Desk right side edge',assembly,false);
   for(const x of [-.8,.8])box(new THREE.Vector3(x,-.35,.4),[.052,.7,.052],materials.wood,'Desk leg',assembly,false,.002);
@@ -220,10 +216,12 @@ export function buildScene({scene, refCamera, textures, config}) {
   add(wallGeo,new THREE.Vector3(0,.59,-.399),materials.wall,'Observed purple and orange wall illumination',assembly,true,textures.wall);
   for(const [name,rect]of [['Rave wireframe globe poster',[465,-30,845,365]],['Future Sound of London poster',[941,-28,1440,370]]]){
     const [u0,v0,u1,v1]=rect;
-    pxBox(u0,v0,u1,v1,-.391,.004,materials.blackSoft,name,assembly,true);
+    const poster=pxBox(u0,v0,u1,v1,-.391,.004,materials.blackSoft,name,assembly,true);
+    poster.material=photoMaterial(textures.wall,materials.blackSoft);
   }
   // Shelf, plant pot volumes, and individually shaped leaves at measured image landmarks.
-  const shelf=box(at(164,128,'z',-.311),[.46,.029,.21],materials.wood,'Wall mounted wooden shelf',assembly,true);
+  const shelf=box(at(164,128,'z',-.36),[.30,.022,.10],materials.wood,'Wall mounted wooden shelf',assembly,false);
+  polygon([[0,91],[277,140],[371,163],[271,181],[0,120]],'z',-.306,materials.wood,'Observed wooden shelf fascia',assembly,true);
   const foliage=new THREE.Group();foliage.name='Trailing heart leaf houseplant';assembly.add(foliage);
   const inferredLeaves=[];
   const leafShapes=[
@@ -307,27 +305,42 @@ export function buildScene({scene, refCamera, textures, config}) {
   tube(end,shadeCenter.clone().add(new THREE.Vector3(.024,0,-.005)),.0036,materials.darkMetal,'Desk lamp upper support',deskLamp);
   add(new THREE.CylinderGeometry(.0055,.006,.016,16),end,materials.black,'Lamp hinge',deskLamp);
   const pedestal=add(new THREE.CylinderGeometry(.081,.088,.009,64),lp.clone().add(new THREE.Vector3(0,.004,0)),materials.black,'Lamp circular base',deskLamp);
+  polygon([[1322,657],[1381,645],[1448,651],[1448,701],[1383,698],[1322,678]],'z',-.22,materials.darkMetal,'Observed lamp pedestal upper surface',deskLamp,true);
   // Stack of three transparent cassette cases with their photographed band titles.
   const tapes=new THREE.Group();tapes.name='The Prodigy, Moby and Underworld cassette cases';assembly.add(tapes);
   for(let i=0;i<3;i++){
     const y=.01+i*.022;const p=at(303,715-i*28,'y',y);p.y=y;
     const tape=box(p,[.163,.019,.105],materials.clear,['Underworld case','Moby case','The Prodigy case'][i],tapes,true,.001);
   }
-  // Ashtray/bowl and a hinged CD case on the near side of the desk.
+  // Ashtray/bowl and two separate closed CD cases on the near side of the desk.
   const bowl=at(1353,744,'y',0);const bowlR=Math.abs(at(1433,744,'y',0).x-bowl.x);
   add(new THREE.LatheGeometry([[0,0],[bowlR*.55,0],[bowlR,.012],[bowlR,.033],[bowlR*.85,.031],[bowlR*.65,.009],[0,.008]].map(p=>new THREE.Vector2(...p)),64),bowl,materials.darkMetal,'Small reflective bowl',assembly);
-  const cd=at(1129,840,'y',.008);
-  const cdBottom=box(cd,[.19,.008,.19],materials.clear,'Aphex Twin jewel case',assembly,true,.001);
-  cdBottom.rotation.y=-.12;bakeUV(cdBottom);
-  const lid=box(cd.clone().add(new THREE.Vector3(.207,.006,.008)),[.187,.006,.187],materials.clear,'Open transparent jewel case lid',assembly,true,.001);lid.rotation.y=.16;bakeUV(lid);
-  // Foreground chair has depth and a separately textured silhouette.
-  const chair=new THREE.Group();chair.name='Foreground dark chair back';assembly.add(chair);
-  const silhouette=[[23,1086],[46,932],[67,917],[84,904],[117,907],[343,944],[576,981],[795,1014],[962,1030],[1003,1070],[997,1086]];
-  const chairPts=silhouette.map(([u,v])=>at(u,v,'z',1.25));
-  const chairShape=new THREE.Shape(chairPts.map(p=>new THREE.Vector2(p.x,p.y)));
-  const upholstery=new THREE.ExtrudeGeometry(chairShape,{depth:.045,bevelEnabled:false});
-  add(upholstery,new THREE.Vector3(0,0,1.205),materials.blackSoft,'Chair upholstered back volume',chair,false);
-  polygon(silhouette,'z',1.251,materials.blackSoft,'Observed chair edge and upholstery',chair,true);
+  const jewel=new THREE.Group();jewel.name='Two separate closed CD jewel cases';assembly.add(jewel);
+  const cdCases=[];
+  function caseSurface(outline,y,name){
+    const caseGroup=new THREE.Group();caseGroup.name=name;jewel.add(caseGroup);cdCases.push(caseGroup);
+    const surface=polygon(outline,'y',y,materials.clear,name+' printed insert',caseGroup,true);
+    const points=outline.map(([u,v])=>at(u,v,'y',y));
+    for(let i=0;i<points.length;i++){
+      const a=points[i],b=points[(i+1)%points.length];
+      quad([a,b,b.clone().add(new THREE.Vector3(0,-.010,0)),a.clone().add(new THREE.Vector3(0,-.010,0))],materials.clear,name+' closed case side',caseGroup,true);
+    }
+    const coverMaterial=new THREE.MeshPhysicalMaterial({color:0xc5bac5,transparent:true,opacity:.09,roughness:.12,metalness:.04,clearcoat:.9,depthWrite:false});
+    polygon(outline,'y',y+.0005,coverMaterial,name+' closed transparent lid',caseGroup,false);
+    return surface;
+  }
+  caseSurface([[983,810],[1169,770],[1254,806],[1227,874],[1208,882],[983,848]],.016,'Aphex Twin closed CD case');
+  caseSurface([[1236,802],[1305,777],[1448,800],[1448,907],[1236,875]],.013,'Second separate closed CD case');
+  // Real optical-disc geometry is under the photographed printed insert.
+  const discCenter=at(1135,817,'y',.008);
+  const discMat=new THREE.MeshStandardMaterial({color:0xc4bdc7,metalness:.96,roughness:.15});
+  const opticalDisc=add(new THREE.RingGeometry(.0075,.058,96),discCenter,discMat,'First compact disc with central hole',cdCases[0],false);
+  opticalDisc.rotation.x=-Math.PI/2;
+  add(new THREE.CylinderGeometry(.009,.009,.003,32),discCenter,materials.blackSoft,'First CD tray retention hub',cdCases[0],false);
+  const secondCenter=at(1383,845,'y',.004);
+  const secondDisc=add(new THREE.RingGeometry(.0075,.058,96),secondCenter,discMat,'Second compact disc with central hole',cdCases[1],false);secondDisc.rotation.x=-Math.PI/2;
+  add(new THREE.CylinderGeometry(.009,.009,.003,32),secondCenter,materials.blackSoft,'Second CD tray retention hub',cdCases[1],false);
+  // Foreground chair intentionally omitted by the user's explicit direction.
 
   // All front textures remain fixed on the geometry while the inspection camera moves.
   const focus=new THREE.Vector3(0,RH*.53,.005);
