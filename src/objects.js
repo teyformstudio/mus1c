@@ -205,14 +205,14 @@ export function buildScene({scene, refCamera, textures, config}) {
   const backA=new THREE.Vector3(-1.6,.0004,-.895),backB=new THREE.Vector3(1.7,.0004,-.895);
   const table=quad([backA,backB,edgeB,edgeA],materials.wood,'Observed grain and light reflections on the desktop',assembly,true,textures.desk);
   const downA=edgeA.clone().add(new THREE.Vector3(0,-.047,0)),downB=edgeB.clone().add(new THREE.Vector3(0,-.047,0));
-  quad([edgeA,edgeB,downB,downA],materials.wood,'Thick wooden desk front edge',assembly,true,textures.desk);
+  quad([edgeA,edgeB,downB,downA],materials.wood,'Thick wooden desk front edge',assembly,false);
   quad([backA,edgeA,downA,backA.clone().add(new THREE.Vector3(0,-.047,0))],materials.wood,'Desk left side edge',assembly,false);
   quad([backB,edgeB,downB,backB.clone().add(new THREE.Vector3(0,-.047,0))],materials.wood,'Desk right side edge',assembly,false);
   for(const x of [-.8,.8])box(new THREE.Vector3(x,-.35,.4),[.052,.7,.052],materials.wood,'Desk leg',assembly,false,.002);
   // Back wall, observed plaster, and two separately raised prints.
   box(new THREE.Vector3(0,.58,-.916),[5,3,.028],materials.wall,'Solid plaster wall',assembly,false,0);
-  const wallGeo=new THREE.PlaneGeometry(5,3,96,96);
-  add(wallGeo,new THREE.Vector3(0,.59,-.900),materials.wall,'Observed purple and orange wall illumination',assembly,true,textures.wall);
+  const wallGeo=new THREE.PlaneGeometry(5,1.9,96,96);
+  add(wallGeo,new THREE.Vector3(0,.95,-.900),materials.wall,'Observed purple and orange wall illumination',assembly,true,textures.wall);
   for(const [name,rect]of [['Rave wireframe globe poster',[465,-30,845,365]],['Future Sound of London poster',[941,-28,1440,370]]]){
     const [u0,v0,u1,v1]=rect;
     const poster=pxBox(u0,v0,u1,v1,-.891,.004,materials.blackSoft,name,assembly,true);
