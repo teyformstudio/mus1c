@@ -42,7 +42,7 @@ controls.update();
 
 const loader=new THREE.TextureLoader();
 async function tex(name){const t=await loader.loadAsync(assets[name]);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;}
-const textures=Object.fromEntries(await Promise.all(['reference','wall','desk','wood','grille','foliage'].map(async name=>[name,await tex(name)])));
+const textures=Object.fromEntries(await Promise.all(['reference','wall','desk','wood','grille','foliage','cd1','cd2'].map(async name=>[name,await tex(name)])));
 textures.grille.colorSpace=THREE.NoColorSpace;
 const model=buildScene({scene,refCamera,textures,config});
 const compare=document.getElementById('comparison');compare.src=assets.reference;

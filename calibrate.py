@@ -24,7 +24,7 @@ quat=Rotation.from_matrix(R.T).as_quat()
 data={'width':W,'height':H,'focalPixels':float(fit.x[7]),'fov':float(np.degrees(2*np.arctan(H/(2*fit.x[7])))),
       'position':camera.tolist(),'quaternion':quat.tolist(),'referenceCorners':points.tolist(),
       'cornerFitPixels':float(np.sqrt(np.mean((project(fit.x)-points)**2))),
-      'radioWidth':.78,'radioHeight':float(fit.x[6]),'radioDepth':.052}
+      'radioWidth':.78,'radioHeight':float(fit.x[6]),'radioDepth':.14}
 (root/'src'/'calibration.json').write_text(json.dumps(data,indent=2))
 photo.save(root/'public'/'reference.jpg',quality=98,subsampling=0)
 
@@ -34,6 +34,10 @@ def fill_regions(image,polygons,rectangles,blur=28,initial_mask=None,lines=[]):
     for polygon in polygons:draw.polygon(polygon,fill=255)
     for rectangle in rectangles:draw.rectangle(rectangle,fill=255)
     for line,width in lines:draw.line(line,fill=255,width=width)
+    # Include antialiased object rims, reflections and thin borders in the removal mask.
+    # Otherwise the remaining edge becomes a second silhouette when the camera moves.
+    from scipy.ndimage import binary_dilation
+    mask=Image.fromarray((binary_dilation(np.asarray(mask)>0,iterations=8)*255).astype(np.uint8))
     arr=np.asarray(image).copy()
     m=np.asarray(mask)>0
     # Fill only occluded regions. All observed background pixels stay untouched.
@@ -60,8 +64,9 @@ wall=fill_regions(photo,[[(0,89),(278,136),(371,162),(271,182),(0,121)],
                          [(355,442),(1239,445),(1236,747),(1219,757),(350,711)],
                          [(1263,365),(1287,295),(1374,262),(1447,271),(1447,382)],
                          [(1320,653),(1447,649),(1447,701),(1317,686)]],
-                        [(580,375,925,402),(580,375,601,446),(908,375,925,447),(1436,453,1447,655)],
-                        24,plant_mask,lines=[([(840,249),(1049,439)],7)])
+                        [(348,426,1269,765),(580,375,925,402),(580,375,601,446),(908,375,925,447),(1432,371,1447,662),
+                         (1315,649,1447,702),(186,626,419,735),(1271,694,1438,760)],
+                        24,plant_mask,lines=[([(840,249),(1049,439)],18)])
 wall.save(root/'public'/'wall.jpg',quality=96,subsampling=0)
 desk=fill_regions(photo,[[(355,442),(1239,445),(1236,747),(1219,754),(350,706)],
                          [(143,205),(200,205),(214,290),(250,518),(221,605),(244,701),(89,701),(122,605),(93,518),(132,289)],
@@ -75,6 +80,8 @@ desk.save(root/'public'/'desk.jpg',quality=96,subsampling=0)
 # Neutral physical texture for surfaces unseen in the photograph.
 grain=photo.crop((439,785,939,862)).resize((1024,256))
 grain.save(root/'public'/'wood.jpg',quality=95)
+photo.transform((512,512),Image.Transform.QUAD,(984,810,984,838,1220,864,1169,784),Image.Resampling.BICUBIC).save(root/'public'/'cd1.jpg',quality=96)
+photo.crop((1267,801,1448,892)).resize((512,512),Image.Resampling.LANCZOS).save(root/'public'/'cd2.jpg',quality=96)
 
 # Dense perforation map used by the independently shaded speaker grilles.
 size=512
