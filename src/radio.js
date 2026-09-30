@@ -34,18 +34,26 @@ export function buildRadio(api){
   label('QT88',V(.233,RH-.026,.004),.034,.014,{color:'#9d9290',lit:true,font:'400 74px Arial'});
   label('STEREO',V(.233,RH-.036,.004),.035,.003,{color:'#999493'});
   const dy=RH-.020;
-  box(V(0,dy,.002),[.232,.030,.004],mat.rubber,'Radio dial recess');
-  box(V(0,dy,.0043),[.222,.024,.001],new THREE.MeshStandardMaterial({color:0x18100a,emissive:0xff871c,emissiveIntensity:.065,roughness:.7}),'Amber illuminated tuner background');
-  label('FM   88   92   96   100   104   108  MHz',V(0,dy+.005,.0054),.215,.009,{color:'#ffc35d',lit:true,font:'700 66px Arial'});
-  label('AM  530   600   800   1000   1400   1600 kHz',V(0,dy-.007,.0054),.215,.0038,{color:'#dba558',lit:true});
-  for(let i=0;i<51;i++)box(V(-.100+i*.004,dy-.001,.0054),[.00025,i%5===0?.003:.0015,.0003],mat.amber,'Frequency division',hero,0);
+  box(V(0,dy,.002),[.254,.032,.004],mat.rubber,'Radio dial recess');
+  const dialMaterial=new THREE.MeshStandardMaterial({color:0x100806,emissive:0xff8109,emissiveIntensity:.28,roughness:.7});
+  dialMaterial.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vDialPoint;').replace('#include <begin_vertex>','#include <begin_vertex>\nvDialPoint=position;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vDialPoint;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance*=.20+.65*exp(-pow((vDialPoint.x+.060)/.035,2.))+.95*exp(-pow((vDialPoint.x-.060)/.055,2.));');};
+  dialMaterial.customProgramCacheKey=()=> 'lit-analog-tuner-v2';
+  box(V(0,dy,.0043),[.244,.026,.001],dialMaterial,'Warm graduated tuner backlight');
+  label('FM   88   92   96   100   104   108  MHz',V(.025,dy+.005,.0054),.190,.0105,{color:'#ffd452',lit:true,font:'700 66px Arial'});
+  label('AM  530   600   800   1000   1400   1600 kHz',V(.024,dy-.007,.0054),.193,.0045,{color:'#dba558',lit:true});
+  for(let i=0;i<51;i++)box(V(-.068+i*.0036,dy-.001,.0054),[.00025,i%5===0?.003:.0015,.0003],mat.amber,'Frequency division',hero,0);
+  for(const [i,band]of ['FM','AM','TAPE'].entries()){label(band,V(-.106,dy+.007-i*.007,.0055),.018,.0032,{color:'#e18147',lit:true});box(V(-.088,dy+.007-i*.007,.0055),[.006,.001,.0004],i===0?new THREE.MeshBasicMaterial({color:0xff8a14,toneMapped:false}):mat.rubber,'Radio band indicator',hero,.0001);}
   const needle=box(V(0,dy,.006),[.0007,.018,.0005],mat.warm,'Moving tuning needle',hero,.0001);needle.userData.dynamic=true;
-  box(V(0,dy,.007),[.225,.026,.001],mat.glass,'Tuner protective glass',hero,.0003);
+  box(V(-.090,dy-.002,.0055),[.019,.0012,.0005],new THREE.MeshBasicMaterial({color:0xffb52d,toneMapped:false}),'Amber tuner backlight diffuser',hero,.0001);
+  box(V(0,dy,.007),[.247,.028,.001],mat.glass,'Tuner protective glass',hero,.0003);
   box(V(0,.134,.002),[.227,.014,.003],mat.black,'Graphic equalizer panel');
   for(let i=0;i<8;i++){const x=-.095+i*.027;box(V(x,.133,.004),[.001,.009,.001],mat.rubber,'Equalizer track',hero,0);box(V(x,.133+Math.sin(i*1.5)*.002,.005),[.008,.0025,.003],mat.metal,'Low profile equalizer fader',hero,.0003);label(['60','150','400','1k','2.4k','6k','10k','16k'][i],V(x,.139,.0045),.017,.002,{color:'#aaa298'});}
   for(let d=0;d<2;d++){
     const cx=d===0?-.055:.055,deck=group('Cassette deck '+(d===0?'A':'B'),hero);
     box(V(cx,.085,-.031),[.102,.078,.002],mat.metal,'Recessed cassette bay back plate',deck,.0004);
+    const deckGlow=new THREE.MeshBasicMaterial({color:0xffa125,toneMapped:false});
+    box(V(cx,.120,-.007),[.085,.0012,.001],deckGlow,'Hidden amber deck lamp diffuser',deck,.0002);
+    box(V(cx,.049,-.006),[.085,.0010,.001],deckGlow,'Lower deck light strip',deck,.0002);
     for(const x of [-.051,.051])box(V(cx+x,.085,-.015),[.001,.078,.030],mat.rubber,'Cassette bay inner side wall',deck,.0002);
     for(const y of [.046,.125])box(V(cx,y,-.015),[.102,.001,.030],mat.rubber,'Cassette bay inner top and floor',deck,.0002);
     for(const x of [-.023,.023]){cylinder(V(cx+x,.085,-.024),.0048,.010,mat.black,'Stationary reel drive socket',deck,'z');cylinder(V(cx+x,.085,-.017),.0021,.008,mat.chrome,'Reel drive spindle',deck,'z');}
@@ -57,13 +65,13 @@ export function buildRadio(api){
     for(const y of [.004,.081])box(V(0,y,.003),[.11,.007,.010],mat.black,'Cassette door horizontal frame',pivot,.0008);
     for(const x of [-.047,.047])box(V(x,.014,-.0065),[.005,.015,.008],mat.metal,'Cradle holding cassette behind the door',pivot,.0005);
     box(V(0,.077,-.006),[.013,.005,.005],mat.metal,'Spring door latch',pivot,.0004);
-    buildCassette(api,pivot,V(0,.041,-.00365),{deck:d,reels});
+    buildCassette(api,pivot,V(0,.041,-.00365),{deck:d,reels,variant:d});
     box(V(0,.042,.008),[.101,.072,.001],mat.glass,'Clear door glass 5 mm in front of cassette',pivot,.0003);
     label(d===0?'A · RECORD / PLAY':'B · PLAYBACK',V(0,.081,.009),.094,.0032,{color:'#b4a99d'},pivot);
     label('SOFT TOUCH',V(0,.004,.009),.077,.0025,{color:'#9a8e85'},pivot);
     const led=mesh(new THREE.SphereGeometry(.0015,12,8),V(cx+.045,.120,.007),mat.amber,'Deck status light',deck,false);led.userData.dynamic=true;meters.push({mesh:led,deck:d,status:true});
-    const backlight=new THREE.PointLight(0xffa52c,.0015,.14,2);backlight.position.set(cx,.104,.025);hero.add(backlight);
-    const pocketLight=new THREE.PointLight(0xffa941,.0022,.11,2);pocketLight.position.set(cx,.114,-.015);hero.add(pocketLight);
+    const backlight=new THREE.PointLight(0xff9a19,.006,.11,2);backlight.position.set(cx,.115,.016);hero.add(backlight);
+    const pocketLight=new THREE.PointLight(0xffa941,.0035,.11,2);pocketLight.position.set(cx,.114,-.015);hero.add(pocketLight);
     const actions=['pause','stop','rewind','forward','play','eject'],glyphs=['Ⅱ','■','◀◀','▶▶','▶','⏏'];
     for(let i=0;i<6;i++){
       const key=box(V(cx-.045+i*.018,.027,.002),[.016,.009,.009],i===4?mat.metal:mat.black,actions[i]+' transport key',deck,.0006);
@@ -86,7 +94,7 @@ export function buildRadio(api){
   for(const [x,name]of [[-.125,'Tape / radio'],[.125,'Band FM / AM']]){box(V(x,RH+.002,-.052),[.024,.004,.011],mat.rubber,name+' recess');box(V(x,RH+.005,-.052),[.009,.005,.009],mat.metal,name+' selector');}
   for(const [i,x]of [[0,-.022],[1,.022]]){cylinder(V(x,RH+.002,-.025),.0035,.003,mat.metal,'Top indicator mounting socket');const lens=mesh(new THREE.SphereGeometry(.0022,16,10),V(x,RH+.004,-.025),new THREE.MeshStandardMaterial({color:i===0?0x50a846:0xed822c,emissive:i===0?0x48b92f:0xff790b,emissiveIntensity:1.4,roughness:.18}),'Top power and tape indicator',hero,false);lens.scale.y=.7;}
   for(let i=0;i<18;i++)box(V(-.083+i*.01,RH+.0005,-.090),[.004,.001,.014],mat.rubber,'Cabinet top ventilation slot',hero,.0003);
-  const dialLight=new THREE.PointLight(0xffae34,.0015,.24,2);dialLight.position.set(0,dy,.026);hero.add(dialLight);
+  const dialLight=new THREE.PointLight(0xffa51c,.0035,.17,2);dialLight.position.set(0,dy,.026);hero.add(dialLight);
   solids.push({name:'recorder',center:V(0,RH/2,-D/2).applyAxisAngle(V(0,1,0),config.heroYaw),half:V(W/2,RH/2,D/2),yaw:config.heroYaw});
   let lastTime=0;
   function transport(action,deck=state.deck){
@@ -107,9 +115,9 @@ export function buildRadio(api){
     for(let d=0;d<doors.length;d++)doors[d].rotation.x=THREE.MathUtils.damp(doors[d].rotation.x,state.lids[d]?1.05:0,7,dt);
     for(const item of meters){const active=state.playing&&(item.deck===undefined||item.deck===state.deck);if(item.status)item.mesh.visible=active;else{const level=state.audioLevel>=0?Math.floor(state.audioLevel*8):Math.floor(3+3*Math.sin(time*3.1+item.side*.9)**2+Math.sin(time*8.4));item.mesh.material.emissiveIntensity=active&&item.level<level?1.8:.06;}}
     for(const key of interactive)if(key.userData.restZ!==undefined)key.position.z=THREE.MathUtils.damp(key.position.z,key.userData.action==='play'&&key.userData.deck===state.deck&&state.playing?key.userData.restZ-.001:key.userData.restZ,12,dt);
-    needle.position.x=(state.frequency-98)/10*.099;
+    needle.position.x=.022+(state.frequency-98)/10*.090;
     for(const knob of knobs)knob.rotation.y=knob.userData.action==='volume'?state.volume*Math.PI*1.5:knob.userData.action==='balance'?state.balance*Math.PI*.7:(state.frequency-88)/20*Math.PI*2;
   }
-  function audit(){return {reelAngles:reels.map(r=>r.wheel.rotation.z),doorAngles:doors.map(d=>d.rotation.x),internalCassetteThickness:.0127,cassetteBehindGlassGap:.0053,cassetteBackInsideDoor:.010,transportButtonProjection:.0065,radioWidth:W,radioHeight:RH,topIndicatorLights:2,antennaLeansBack:true};}
+  function audit(){return {reelAngles:reels.map(r=>r.wheel.rotation.z),doorAngles:doors.map(d=>d.rotation.x),internalCassetteThickness:.0127,cassetteBehindGlassGap:.0053,cassetteBackInsideDoor:.010,transportButtonProjection:.0065,radioWidth:W,radioHeight:RH,topIndicatorLights:2,antennaLeansBack:true,deckLightIntensity:.006,tunerLightIntensity:.0035};}
   return {state,update,transport,reels,doors,audit};
 }

@@ -100,6 +100,16 @@ renderer.domElement.addEventListener('pointerup',async e=>{
   const action=hit.object.userData.action;model.transport(action,hit.object.userData.deck??model.state.deck);
   if(action==='play'&&!sound.started)await sound.start();syncTransport();
 });
+const inspectionViews={
+  'view-table':{position:[-.25,1.35,.74],target:[-.02,-.04,.12],fov:61,label:'Стол сверху'},
+  'view-corner':{position:[.15,.40,.23],target:[.46,.17,-.29],fov:42,label:'Угол за лампой'},
+  'view-cassettes':{position:[-.30,.18,.32],target:[-.273,.032,.083],fov:40,label:'Кассеты'},
+};
+for(const [id,view]of Object.entries(inspectionViews))document.getElementById(id).onclick=()=>{
+  comparing=false;compare.hidden=true;controls.enabled=true;document.getElementById('compare').setAttribute('aria-pressed','false');
+  window.setInspectionCamera(view.position,view.target,view.fov);document.getElementById('view-label').textContent=view.label;
+  document.getElementById('settings').hidden=true;document.getElementById('options').setAttribute('aria-expanded','false');
+};
 document.getElementById('fullscreen').onclick=()=>{
   if(document.fullscreenElement)document.exitFullscreen?.();else document.documentElement.requestFullscreen?.();
 };

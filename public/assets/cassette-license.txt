@@ -2,3 +2,4 @@ Cassette geometry and PBR maps extracted from Cassette Player by Oday Abuzaeed /
 Source: https://polyhaven.com/a/cassette_player
 License: CC0 1.0 Universal https://creativecommons.org/publicdomain/zero/1.0/
 Modified: oriented as an audio cassette, physical thickness calibrated to 12.7 mm, separate animated reel hubs added.
+Surface materials and labels replaced with five original clean variants; independent tape reels, spindle walls, guides, shell seams and screws added.
