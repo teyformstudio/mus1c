@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {lavaMaterials} from './lava-materials.js';
+import {canvasTexture} from './materials.js';
 import {MarchingCubes} from 'three/addons/objects/MarchingCubes.js';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -16,18 +18,23 @@ export function buildOrganic(api){
   const lavaPos=at(169,701,'y',0),lava=group('Animated lava lamp',assembly,lavaPos);
   function profile(outline){return outline.map(([r,v])=>{const p=at(169,v,'z',lavaPos.z);return [radiusForPixels(p,r),p.y];});}
   const base=profile([[0,700],[77,700],[77,695],[40,605],[75,522]]),vessel=profile([[75,522],[75,519],[40,290],[40,287]]),cap=profile([[42,290],[28,207],[26,204],[0,204]]);
-  lathe(base,V(),mat.chrome,'Polished metal lava base',lava);
-  const bottom=vessel[0][1],top=vessel.at(-1)[1],height=top-bottom,maxR=vessel[0][0],topR=vessel.at(-1)[0];
-  const glassMat=new THREE.MeshPhysicalMaterial({color:0x7b225a,emissive:0x460039,emissiveIntensity:.06,transparent:true,opacity:.14,transmission:0,ior:1.46,roughness:.025,metalness:.04,depthWrite:false,side:THREE.FrontSide,clearcoat:1});
-  const glass=lathe([...vessel,...vessel.slice().reverse().map(([r,y])=>[r-.0012,y]),vessel[0]],V(),glassMat,'Hollow purple glass vessel',lava);glass.castShadow=false;
-  lathe(cap,V(),mat.chrome,'Closed metal lava cap',lava);torus(V(0,bottom,0),maxR,.001,mat.brass,'Lower glass seat',lava,'y');torus(V(0,top,0),topR,.001,mat.brass,'Upper glass seat',lava,'y');
-  const waxMaterial=new THREE.MeshStandardMaterial({color:0xff790a,emissive:0xff8b08,emissiveIntensity:1.45,roughness:.43});
-  waxMaterial.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= .35+.65*pow(1.-abs(dot(normal,normalize(-vViewPosition))),.7);');};
-  const wax=new MarchingCubes(32,waxMaterial,false,false,12000);wax.name='Continuous flowing and merging lava wax';wax.position.set(0,bottom+height/2,0);wax.scale.set(maxR-.002,height/2,maxR-.002);lava.add(wax);wax.castShadow=false;all.push(wax);
-  const pool=cylinder(V(0,bottom+.002,0),maxR-.004,.003,mat.warm,'Lava heating glow',lava);pool.castShadow=false;
-  const lavaLight=new THREE.PointLight(0xff6412,.04,.75,2);lavaLight.position.copy(lavaPos).add(V(0,bottom+.01,0));scene.add(lavaLight);
-  const purple=new THREE.PointLight(0x4015ff,.12,2.1,2);purple.position.copy(lavaPos).add(V(-.035,.23,-.11));scene.add(purple);
-  const blue=new THREE.PointLight(0x163fff,.025,1.6,2);blue.position.copy(lavaPos).add(V(.075,.15,.025));scene.add(blue);
+  const bottom=vessel[0][1],top=vessel.at(-1)[1],height=top-bottom,maxR=vessel[0][0],topR=vessel.at(-1)[0],lavaMat=lavaMaterials(bottom,top,maxR,mat.chrome);
+  lathe(base,V(),lavaMat.metal,'Polished metal lava base with coloured reflections',lava);
+  const glass=lathe([...vessel,...vessel.slice().reverse().map(([r,y])=>[r-.0012,y]),vessel[0]],V(),lavaMat.glass,'Hollow clear glass vessel',lava);glass.castShadow=false;glass.renderOrder=4;
+  const liquidProfile=[[0,bottom+.0015],...vessel.map(([r,y])=>[r-.0016,y]),[0,top-.001]];
+  const liquidBack=lathe(liquidProfile,V(),lavaMat.liquid,'Deep ruby liquid behind the wax',lava);liquidBack.renderOrder=1;
+  const liquidFront=lathe(liquidProfile,V(),lavaMat.liquidFront,'Thin glowing magenta liquid at the glass surface',lava);liquidFront.renderOrder=3;
+  lathe(cap,V(),lavaMat.metal,'Metal lava cap with blue pink and orange reflections',lava);
+  const rimMat=new THREE.MeshBasicMaterial({color:0xff7028,toneMapped:false});
+  torus(V(0,bottom,0),maxR,.00065,rimMat,'Bright lower glass seat',lava,'y');torus(V(0,top,0),topR,.00055,rimMat,'Bright upper glass seat',lava,'y');
+  const wax=new MarchingCubes(36,lavaMat.wax,false,false,16000);wax.name='Continuous flowing and merging lava wax';wax.position.set(0,bottom+height/2,0);wax.scale.set(maxR-.002,height/2,maxR-.002);lava.add(wax);wax.castShadow=false;all.push(wax);
+  const pool=cylinder(V(0,bottom+.002,0),maxR-.003,.003,lavaMat.pool,'Hot yellow centre and orange edge of the wax pool',lava);pool.castShadow=false;
+  const haloMap=canvasTexture(128,128,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);g.addColorStop(0,'rgba(255,255,255,.24)');g.addColorStop(.40,'rgba(255,255,255,.13)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,w,h);});
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:haloMap,color:0xff1548,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));halo.name='Soft local red glow around the liquid';halo.position.set(0,bottom+height*.48,0);halo.scale.set(maxR*3.1,height*1.3,1);lava.add(halo);
+  const lavaLight=new THREE.PointLight(0xff4b0a,.065,.80,2);lavaLight.position.copy(lavaPos).add(V(0,bottom+.01,0));scene.add(lavaLight);
+  const emberBounce=new THREE.PointLight(0xff3c0b,.009,.46,2);emberBounce.position.copy(lavaPos).add(V(-.014,.035,.012));scene.add(emberBounce);
+  const purple=new THREE.PointLight(0x361aff,.19,2.1,2);purple.position.copy(lavaPos).add(V(-.035,.23,-.11));scene.add(purple);
+  const blue=new THREE.PointLight(0x163fff,.018,1.6,2);blue.position.copy(lavaPos).add(V(.075,.15,.025));scene.add(blue);
   contact(lavaPos,maxR*1.35,maxR*1.3,.32);solids.push({name:'lava lamp',center:lavaPos.clone().add(V(0,top/2,0)),half:V(maxR,top/2,maxR),yaw:0});
   const lavaPlug=api.leftWallAt(15,652,.008);
   const lavaCable=new THREE.CatmullRomCurve3([lavaPos.clone().add(V(0,.002,-maxR*.7)),lavaPos.clone().add(V(-.06,.002,-.1)),at(35,680,'y',.002),lavaPlug]);mesh(new THREE.TubeGeometry(lavaCable,60,.0017,8,false),V(),mat.rubber,'Lava lamp power cord',assembly);
@@ -80,9 +87,9 @@ export function buildOrganic(api){
     const end=vp[0];let start,nearest=Infinity;for(const curve of branchCurves)for(let k=0;k<=160;k++){const q=curve.getPoint(k/160),distance=q.distanceToSquared(end);if(distance<nearest){nearest=distance;start=q;}}const petiole=new THREE.CatmullRomCurve3([start,start.clone().lerp(end,.65).add(V(0,.005,.008)),end]);maxLeafAttachmentGap=Math.max(maxLeafAttachmentGap,petiole.getPoint(1).distanceTo(end));veinGeos.push(new THREE.TubeGeometry(petiole,12,.0010,7,false));
   }
   mesh(mergeGeometries(leafGeos),V(),mat.leaf,'Twenty four separate curved leaves',plant);mesh(mergeGeometries(veinGeos),V(),mat.veins,'Leaf veins and petioles',plant);
-  const smallBubbles=[];const bubbleMat=new THREE.MeshPhysicalMaterial({color:0xffc277,emissive:0xff7516,emissiveIntensity:.9,transparent:true,opacity:.58,roughness:.045,metalness:0,clearcoat:1,depthWrite:false});
+  const smallBubbles=[];const bubbleMat=new THREE.MeshPhysicalMaterial({color:0xffb653,emissive:0xff7216,emissiveIntensity:.6,transparent:true,opacity:.40,roughness:.045,metalness:0,clearcoat:1,depthWrite:false});
   const bubbles=group('Small slow rising bubbles inside the lava liquid',lava);bubbles.userData.dynamic=true;
-  for(let i=0;i<20;i++){const r=.0011+(i%4)*.00042,b=mesh(new THREE.SphereGeometry(r,12,8),V(),bubbleMat,'Small liquid bubble',bubbles,false);smallBubbles.push({mesh:b,phase:i*.137,r});}
+  for(let i=0;i<20;i++){const r=.00065+(i%4)*.00025,b=mesh(new THREE.SphereGeometry(r,12,8),V(),bubbleMat,'Small liquid bubble',bubbles,false);b.renderOrder=2;smallBubbles.push({mesh:b,phase:i*.137,r});}
   const dustCount=100,dustGeo=new THREE.BufferGeometry(),dustPositions=new Float32Array(dustCount*3),dustColors=new Float32Array(dustCount*3),dustSeeds=[];
   let seed=91;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
   for(let i=0;i<dustCount;i++){const p=[-.76+random()*1.35,.04+random()*.62,api.wallZ+.10+random()*.95];dustSeeds.push(p);dustPositions.set(p,i*3);const c=new THREE.Color(p[0]>.1?0xffb464:0x8d79ea);dustColors.set(c.toArray(),i*3);}
@@ -98,8 +105,8 @@ export function buildOrganic(api){
     for(let i=0;i<smallBubbles.length;i++){const b=smallBubbles[i],t=(time*.017+b.phase)%1,y=bottom+.007+t*(height-.016),allowed=maxR+(topR-maxR)*t-.006,angle=i*2.399+time*.018;b.mesh.position.set(Math.cos(angle)*allowed*.40,y,allowed*.78);}
     for(let i=0;i<dustCount;i++){const p=dustSeeds[i];dustPositions[i*3]=p[0]+Math.sin(time*.035+i)*.012;dustPositions[i*3+1]=.04+(p[1]-.04+time*.0015)%.62;dustPositions[i*3+2]=p[2]+Math.cos(time*.027+i)*.009;}dustGeo.attributes.position.needsUpdate=true;
     if(Math.abs(time-lastWaxTime)<1/24)return;lastWaxTime=time;wax.reset();wax.addBall(.5,.105,.5,1.45,12);
-    for(let i=0;i<3;i++){const phase=time*.105+[-1.4,.06,1.4][i],y=.16+.68*(.5+.5*Math.sin(phase));addWaxBall(.5+.11*Math.sin(phase*1.23+i),y,.5+.085*Math.cos(phase*.91+i),[2.9,3.2,2.6][i]+.13*Math.sin(phase*.8+i));}
-    const size=wax.size;for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){const yy=y/size,xx=(x/size-.5)*2,zz=(z/size-.5)*2,r=(maxR+(topR-maxR)*yy-.0025)/(maxR-.002);if(yy<.022||yy>.975||xx*xx+zz*zz>r*r)wax.field[z*size*size+y*size+x]=0;}wax.update();
+    for(let i=0;i<3;i++){const initial=[-1.0,-.05,1.38][i],phase=time*.105+initial,y=.17+.71*(.5+.5*Math.sin(phase)),x=[.64,.36,.57][i]+.035*(Math.sin(phase*1.23+i)-Math.sin(initial*1.23+i)),z=.5+.04*Math.cos(phase*.91+i);addWaxBall(x,y,z,[2.8,3.4,3.0][i]+.10*Math.sin(phase*.8+i),i===1?1.25:1.65);lavaMat.centres[i].set((x-.5)*2,(y-.5)*2,(z-.5)*2);}
+    const size=wax.size;for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){const yy=y/size,xx=(x/size-.5)*2,zz=(z/size-.5)*2,r=(maxR+(topR-maxR)*yy-.0035)/(maxR-.002);if(yy<.022||yy>.975||xx*xx+zz*zz>r*r)wax.field[z*size*size+y*size+x]=0;}wax.update();
   }
   function audit(){const pos=wax.geometry.attributes.position;let overflow=0;for(let i=0;i<wax.geometry.drawRange.count;i++){const y=(pos.getY(i)+1)/2,r=(maxR+(topR-maxR)*y-.001)/(maxR-.002);overflow=Math.max(overflow,Math.hypot(pos.getX(i),pos.getZ(i))-r);}return {waxVertices:wax.geometry.drawRange.count,waxOverflow:overflow,lavaGlassHeight:height,smallLavaBubbles:smallBubbles.length,dustParticles:dustCount,maxLeafAttachmentGap,lampWallClearances:{baseBack:api.wallNormal.dot(lampPos.clone().sub(api.roomCorner))-.049,baseLeft:api.wallRight.dot(lampPos.clone().sub(api.roomCorner))-.049,shadeBack:api.wallNormal.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR,shadeLeft:api.wallRight.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR}};}
   return {update,audit,leafCount:anchors.length,wax,lava,lamp};
