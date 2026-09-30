@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { buildScene } from './objects.js';
 import config from './calibration.json';
+import {makeEnvironment} from './materials.js';
+import {SoundDeck} from './audio.js';
 
 async function start(){
 const assets=window.SCENE_ASSETS;
@@ -17,7 +19,9 @@ try{
 }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.85;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.9;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.transmissionResolutionScale=.65;
 renderer.setClearColor(0x090709);
 viewport.appendChild(renderer.domElement);
 renderer.domElement.setAttribute('aria-label','Объёмная сцена с магнитофоном Sharp QT88. Перетаскивайте для вращения камеры.');
@@ -30,7 +34,7 @@ refCamera.updateMatrixWorld(true);refCamera.updateProjectionMatrix();
 const camera=refCamera.clone();camera.name='Interactive inspection camera';
 const controls=new OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true;controls.dampingFactor=.1;controls.minDistance=.11;controls.maxDistance=3.8;
-controls.maxPolarAngle=Math.PI*.72;controls.minPolarAngle=.08;controls.zoomSpeed=.8;controls.rotateSpeed=.7;
+controls.maxPolarAngle=Math.PI*.56;controls.minPolarAngle=.08;controls.zoomSpeed=.8;controls.rotateSpeed=.7;
 controls.screenSpacePanning=true;
 const initialPosition=refCamera.position.clone();
 const originalForward=new THREE.Vector3(0,0,-1).applyQuaternion(refCamera.quaternion);
@@ -40,15 +44,15 @@ camera.up.set(0,1,0).applyQuaternion(refCamera.quaternion);
 controls.target.copy(originalTarget);
 controls.update();
 
-const loader=new THREE.TextureLoader();
-async function tex(name){const t=await loader.loadAsync(assets[name]);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;}
-const textures=Object.fromEntries(await Promise.all(['reference','wall','posters','desk','wood','grille','foliage','foliageResidual','cd1','cd2'].map(async name=>[name,await tex(name)])));
-textures.grille.colorSpace=THREE.NoColorSpace;
-const model=buildScene({scene,refCamera,textures,config});
+makeEnvironment(renderer,scene);
+const model=buildScene({scene,refCamera,config});
+const sound=new SoundDeck();
+let startTime=performance.now(),fixedTime=null,lavaPaused=false,lavaPauseTime=0,lavaOffset=0;
 const compare=document.getElementById('comparison');compare.src=assets.reference;
 let comparing=false,locked=false,animation=null,photoEnabled=true,wireframe=false;
 
 function goTo(position,target,instant=false){
+  camera.fov=config.fov;camera.updateProjectionMatrix();
   comparing=false;compare.hidden=true;document.getElementById('compare').setAttribute('aria-pressed','false');
   if(instant){camera.position.copy(position);controls.target.copy(target);controls.update();return;}
   animation={from:camera.position.clone(),to:position.clone(),fromTarget:controls.target.clone(),toTarget:target.clone(),start:performance.now()};
@@ -74,6 +78,23 @@ document.getElementById('compare').onclick=()=>{
 };
 document.getElementById('photo-texture').onchange=e=>{photoEnabled=e.target.checked;model.setPhoto(photoEnabled);};
 document.getElementById('wireframe').onchange=e=>{wireframe=e.target.checked;model.setWireframe(wireframe);};
+function syncTransport(){
+  sound.sync(model.state.playing&&model.state.mode==='play',model.state.volume,model.state.balance);
+  const b=document.getElementById('sound');b.textContent=sound.started?(model.state.playing?'Ⅱ Пауза':'▶ Пуск'):'▶ Звук';
+  b.setAttribute('aria-pressed',String(sound.started&&model.state.playing));document.getElementById('volume').value=model.state.volume;
+}
+document.getElementById('sound').onclick=async()=>{if(sound.started&&model.state.playing)model.transport('pause');else{model.transport('play');await sound.start();}syncTransport();};
+document.getElementById('volume').oninput=e=>{model.state.volume=Number(e.target.value);syncTransport();};
+document.getElementById('motion').onchange=e=>{const t=fixedTime??(performance.now()-startTime)/1000;lavaPaused=!e.target.checked;if(lavaPaused)lavaPauseTime=t-lavaOffset;else lavaOffset=t-lavaPauseTime;};
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};});
+renderer.domElement.addEventListener('pointerup',async e=>{
+  if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5||comparing)return;down=null;
+  const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);raycaster.setFromCamera(pointer,camera);
+  const hit=raycaster.intersectObjects(model.interactive,false)[0];if(!hit)return;
+  const action=hit.object.userData.action;model.transport(action,hit.object.userData.deck??model.state.deck);
+  if(action==='play'&&!sound.started)await sound.start();syncTransport();
+});
 document.getElementById('fullscreen').onclick=()=>{
   if(document.fullscreenElement)document.exitFullscreen?.();else document.documentElement.requestFullscreen?.();
 };
@@ -108,15 +129,22 @@ function tick(){
     camera.position.lerpVectors(animation.from,animation.to,smooth);controls.target.lerpVectors(animation.fromTarget,animation.toTarget,smooth);
     if(t===1)animation=null;
   }
-  controls.enabled=!comparing;controls.update();if(!locked)renderer.render(scene,camera);
+  controls.enabled=!comparing;controls.update();
+  const simTime=fixedTime??(performance.now()-startTime)/1000;
+  model.state.audioLevel=sound.level();model.update(simTime,lavaPaused?lavaPauseTime:simTime-lavaOffset);model.setCamera(camera.position);
+  if(!locked)renderer.render(scene,camera);
   requestAnimationFrame(tick);
 }
 reset(true);tick();
 status.hidden=true;document.getElementById('interface').hidden=false;
 window.SCENE_READY=true;
-window.sceneDiagnostics=()=>({meshes:model.all.length,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,camera:camera.position.toArray(),referenceCamera:config.position,photoSurfaces:model.projected.length,errors:[],photoEnabled,wireframe});
+window.sceneDiagnostics=()=>({meshes:model.all.length,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,camera:camera.position.toArray(),referenceCamera:config.position,photoSurfaces:model.projected.length,errors:[],photoEnabled,wireframe,...model.audit(),transport:{...model.state},audioStarted:sound.started});
 window.resetScene=()=>reset(true);
 window.focusScene=focus;
+window.transportScene=(action,deck)=>{const s=model.transport(action,deck);syncTransport();return s;};
+window.setSimulationTime=t=>{fixedTime=t;model.update(t);renderer.render(scene,camera);};
+window.setInspectionCamera=(position,target,fov=config.fov)=>{animation=null;camera.up.set(0,1,0);camera.fov=fov;camera.updateProjectionMatrix();camera.position.fromArray(position);controls.target.fromArray(target);controls.update();model.setCamera(camera.position);renderer.render(scene,camera);};
+window.controlLocations=()=>model.interactive.map(m=>{const p=m.getWorldPosition(new THREE.Vector3()).project(camera),r=renderer.domElement.getBoundingClientRect();return {action:m.userData.action,deck:m.userData.deck,x:r.left+(p.x+1)*r.width/2,y:r.top+(1-p.y)*r.height/2};});
 window.inspectAngle=(angle)=>{
   animation=null;camera.up.set(0,1,0);controls.target.copy(model.focus);
   camera.position.set(Math.sin(angle)*1.7,.38,Math.cos(angle)*1.7);controls.update();renderer.render(scene,camera);
@@ -132,7 +160,7 @@ window.exportScene=async heroOnly=>{
   const source=heroOnly?model.hero:model.assembly;
   const exportRoot=new THREE.Scene();
   exportRoot.add(source.clone(true));exportRoot.add(refCamera.clone());
-  exportRoot.userData={title:'Sharp QT88 photo reconstruction',units:'metres',reference:'Single user supplied photograph',limitations:'Observed surfaces photo textured. Unseen back and hidden regions approximate.'};
+  exportRoot.userData={title:'Sharp QT88 procedural reconstruction',units:'metres',reference:'Composition inspired by the supplied photograph',materials:'Procedural geometry and original generated graphics'};
   const data=await new GLTFExporter().parseAsync(exportRoot,{binary:true,onlyVisible:true,maxTextureSize:2048});
   for(const [m,mat]of old){m.material.dispose();m.material=mat;}
   model.setPhoto(photoEnabled);model.setWireframe(wireframe);

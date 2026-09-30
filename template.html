@@ -23,12 +23,15 @@
     <button id="reset">Исходный ракурс</button><span class="separator" aria-hidden="true"></span>
     <button id="focus">Магнитофон</button><span class="separator" aria-hidden="true"></span>
     <button id="compare" aria-pressed="false">Фото</button>
+    <span class="separator" aria-hidden="true"></span><button id="sound" aria-pressed="false" title="Включить звук магнитофона">▶ Звук</button>
   </nav>
   <aside id="settings" hidden aria-label="Настройки сцены">
     <button id="close-settings" aria-label="Закрыть настройки">×</button><h2>Вид сцены</h2>
-    <label><input id="photo-texture" type="checkbox" checked>Текстуры исходного фото</label>
+    <label><input id="photo-texture" type="checkbox" checked>Цвета и материалы</label>
     <label><input id="wireframe" type="checkbox">Контуры геометрии</label>
-    <p>Видимые поверхности восстановлены по фотографии. Задняя сторона и скрытые участки смоделированы приблизительно.</p>
+    <label><input id="motion" type="checkbox" checked>Движение лавы</label>
+    <label>Громкость <input id="volume" aria-label="Громкость магнитофона" type="range" min="0" max="1" step=".01" value=".55" style="width:130px"></label>
+    <p>Клавиши на магнитофоне работают: воспроизведение, пауза, перемотка и открытие каждого кассетного отсека.</p>
     <p class="keys">R — исходный ракурс · F — магнитофон</p>
     <button id="fullscreen">На весь экран</button>
   </aside>

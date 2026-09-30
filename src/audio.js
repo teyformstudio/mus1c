@@ -1,0 +1,44 @@
+// An original generative ambient loop. No downloaded recording or external requests.
+export class SoundDeck{
+  constructor(){this.enabled=false;this.started=false;this.playing=true;this.volume=.55;this.step=0;}
+  async start(){
+    if(!this.context){
+      const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return false;
+      const c=this.context=new Context();this.master=c.createGain();this.master.gain.value=0;
+      this.filter=c.createBiquadFilter();this.filter.type='lowpass';this.filter.frequency.value=6100;this.filter.Q.value=.3;
+      this.compressor=c.createDynamicsCompressor();this.compressor.threshold.value=-18;this.compressor.ratio.value=3;
+      this.analyser=c.createAnalyser();this.analyser.fftSize=256;this.samples=new Uint8Array(256);
+      this.panner=c.createStereoPanner();this.filter.connect(this.compressor);this.compressor.connect(this.master);this.master.connect(this.analyser);this.analyser.connect(this.panner);this.panner.connect(c.destination);
+      this.delay=c.createDelay(1);this.delay.delayTime.value=.34;const fb=c.createGain();fb.gain.value=.16;
+      this.filter.connect(this.delay);this.delay.connect(fb);fb.connect(this.delay);fb.connect(this.compressor);
+      this.noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate);const data=this.noise.getChannelData(0);let seed=14;for(let i=0;i<data.length;i++){seed=(seed*1664525+1013904223)>>>0;data[i]=(seed/4294967296-.5)*2;}
+      const hiss=c.createBufferSource();hiss.buffer=this.noise;hiss.loop=true;const hg=c.createGain();hg.gain.value=.00065;hiss.connect(hg);hg.connect(this.filter);hiss.start();
+      this.next=c.currentTime+.05;this.timer=setInterval(()=>this.schedule(),90);
+    }
+    await this.context.resume();this.enabled=true;this.started=true;this.sync(this.playing,this.volume);return true;
+  }
+  sync(playing,volume,balance=0){this.playing=playing;this.volume=volume;if(this.context){this.master.gain.setTargetAtTime(this.enabled&&playing?volume*.37:0,this.context.currentTime,.04);this.panner.pan.setTargetAtTime(balance,this.context.currentTime,.08);}}
+  note(midi,time,duration,amp,type='sine'){
+    const c=this.context,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=440*2**((midi-69)/12);
+    g.gain.setValueAtTime(.0001,time);g.gain.exponentialRampToValueAtTime(amp,time+.022);g.gain.exponentialRampToValueAtTime(.0001,time+duration);o.connect(g);g.connect(this.filter);o.start(time);o.stop(time+duration+.05);
+  }
+  percussion(time,kind){
+    const c=this.context,g=c.createGain();
+    if(kind==='kick'){const o=c.createOscillator();o.frequency.setValueAtTime(125,time);o.frequency.exponentialRampToValueAtTime(45,time+.17);g.gain.setValueAtTime(.17,time);g.gain.exponentialRampToValueAtTime(.0001,time+.32);o.connect(g);g.connect(this.filter);o.start(time);o.stop(time+.35);}
+    else{const n=c.createBufferSource();n.buffer=this.noise;const f=c.createBiquadFilter();f.type=kind==='hat'?'highpass':'bandpass';f.frequency.value=kind==='hat'?7300:1450;g.gain.setValueAtTime(kind==='hat'?.015:.041,time);g.gain.exponentialRampToValueAtTime(.0001,time+(kind==='hat'?.10:.20));n.connect(f);f.connect(g);g.connect(this.filter);n.start(time);n.stop(time+.24);}
+  }
+  schedule(){
+    const c=this.context;if(!c||c.state!=='running')return;
+    if(this.next<c.currentTime)this.next=c.currentTime+.04;
+    while(this.next<c.currentTime+.20){
+      const s=this.step%32,t=this.next,roots=[36,36,43,41],root=roots[Math.floor(s/8)];
+      if(this.playing){
+        if(s%8===0){this.note(root,t,1.2,.09,'triangle');for(const n of [root+24,root+27,root+31])this.note(n,t,3.0,.027);}
+        if(s%2===0)this.percussion(t,'hat');if(s%8===0||s%8===5)this.percussion(t,'kick');if(s%8===4)this.percussion(t,'snare');
+        if(s%4===1)this.note(root+36+[0,7,3,10][Math.floor(s/4)%4],t,.7,.022);
+      }
+      this.next+=60/88/2;this.step++;
+    }
+  }
+  level(){if(!this.enabled||!this.playing||!this.analyser)return -1;this.analyser.getByteTimeDomainData(this.samples);let sum=0;for(const s of this.samples)sum+=((s-128)/128)**2;return Math.min(1,Math.sqrt(sum/this.samples.length)*12);}
+}
