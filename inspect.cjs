@@ -1,0 +1,55 @@
+const fs=require('node:fs');
+const {chromium:playwright}=require(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES+'/playwright');
+const chromium=require('@sparticuz/chromium');
+const out='/workspace/scratch/d927402bf6c7/output/inspection';fs.mkdirSync(out,{recursive:true});
+(async()=>{
+ const browser=await playwright.launch({executablePath:'/workspace/scratch/d927402bf6c7/scene/.tmp/chromium',args:[...chromium.args,'--enable-unsafe-swiftshader'],headless:true});
+ const page=await browser.newPage({viewport:{width:1024,height:768}}),errors=[];
+ page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ await page.goto('file:///workspace/scratch/d927402bf6c7/output/sharp-qt88-scene.html');await page.waitForFunction(()=>window.SCENE_READY===true,null,{timeout:30000});
+ await page.evaluate(()=>window.setSimulationTime(0));
+ const initial=await page.evaluate(()=>window.sceneDiagnostics());
+ if(initial.collisions.length)throw Error('Objects intersect: '+JSON.stringify(initial.collisions));
+ if(initial.photoSurfaces!==0||initial.cassetteDecks!==2)throw Error('Reconstruction is not fully procedural or dual cassette');
+ async function capture(name,pos,target,fov=24.24081377838426){
+   if(pos)await page.evaluate(({pos,target,fov})=>window.setInspectionCamera(pos,target,fov),{pos,target,fov});
+   await page.waitForTimeout(120);await page.screenshot({path:out+'/'+name+'.png'});console.log('Captured '+name);
+ }
+ await capture('01-original');
+ await capture('02-left',[-1.12,.42,1.42],[0,.11,.035]);
+ await capture('03-right',[1.35,.43,1.20],[0,.11,.035]);
+ await capture('04-rear',[.43,.39,-1.55],[0,.12,-.07],32);
+ await capture('05-overhead',[.24,1.22,1.07],[0,.05,.17],45);
+ await capture('06-recorder-close',[.04,.24,.58],[0,.115,.025],40);
+ const before=await page.evaluate(()=>window.sceneDiagnostics().reelAngles);
+ await page.evaluate(()=>{window.transportScene('play',1);window.setSimulationTime(1)});
+ const spinning=await page.evaluate(()=>window.sceneDiagnostics().reelAngles);
+ if(spinning[2]===before[2]||spinning[3]===before[3])throw Error('Playback does not turn both reels');
+ await page.evaluate(()=>{window.transportScene('pause',1);window.setSimulationTime(2)});
+ const stopped=await page.evaluate(()=>window.sceneDiagnostics().reelAngles);
+ if(stopped.some((v,i)=>Math.abs(v-spinning[i])>1e-8))throw Error('Pause does not stop the motor');
+ // A real pointer click must operate the rendered transport button.
+ const eject=await page.evaluate(()=>window.controlLocations().find(c=>c.action==='eject'&&c.deck===1));
+ await page.mouse.click(eject.x,eject.y);await page.evaluate(()=>window.setSimulationTime(3));
+ const opened=await page.evaluate(()=>window.sceneDiagnostics());
+ if(!opened.transport.lids[1]||opened.doorAngles[1]<.4)throw Error('Rendered eject key does not open the door');
+ await capture('07-open-deck');
+ await page.evaluate(()=>{window.transportScene('play',1);window.setSimulationTime(4)});
+ await capture('08-cd-close',[.55,.21,.77],[.53,.007,.48],55);
+ await capture('09-ashtray-close',[.59,.20,.22],[.474,.016,-.09],38);
+ await capture('10-tapes-close',[-.35,.21,.54],[-.275,.024,.263],39);
+ await capture('11-lava-close',[-.26,.32,.41],[-.568,.23,.038],44);
+ const wax0=await page.evaluate(()=>window.sceneDiagnostics().waxVertices);await page.evaluate(()=>window.setSimulationTime(25));
+ await capture('12-lava-later');const waxLater=await page.evaluate(()=>window.sceneDiagnostics());
+ if(waxLater.waxVertices===wax0)throw Error('Lava geometry does not animate');if(waxLater.waxOverflow>.0001)throw Error('Wax escapes the glass');
+ await page.click('#sound');await page.waitForTimeout(700);
+ const audio=await page.evaluate(()=>window.sceneDiagnostics());if(!audio.audioStarted)throw Error('Sound did not start after a user gesture');
+ await page.click('#sound');const paused=await page.evaluate(()=>window.sceneDiagnostics());if(paused.transport.playing)throw Error('Sound pause did not pause cassette playback');
+ await page.evaluate(()=>{window.transportScene('rewind',0);window.setSimulationTime(26)});const rewind=await page.evaluate(()=>window.sceneDiagnostics());if(rewind.transport.mode!=='rewind'||!rewind.transport.playing)throw Error('Rewind does not engage');
+ await page.evaluate(()=>{window.transportScene('stop');window.resetScene();window.setSimulationTime(null)});
+ await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);await page.screenshot({path:out+'/13-mobile.png'});
+ const buttons=await page.locator('.toolbar button').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {text:n.textContent,left:r.left,right:r.right}}));if(buttons.some(b=>b.left<0||b.right>390))throw Error('Mobile toolbar is clipped');
+ if(errors.length)throw Error(errors.join('\n'));
+ fs.writeFileSync(out+'/validation.json',JSON.stringify({errors,initial,playback:{before,spinning,stopped},eject:opened.transport,lava:{initialVertices:wax0,laterVertices:waxLater.waxVertices,overflow:waxLater.waxOverflow},audio:{started:audio.audioStarted},mobileButtons:buttons},null,2));
+ console.log('Different angles and scales, independent reels, pause, physical eject key, lava containment, audio and mobile controls passed.');await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)});
