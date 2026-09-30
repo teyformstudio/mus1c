@@ -89,7 +89,11 @@ function syncTransport(){
   const b=document.getElementById('sound');b.textContent=sound.started?(model.state.playing?'Ⅱ Пауза':'▶ Пуск'):'▶ Звук';
   b.setAttribute('aria-pressed',String(sound.started&&model.state.playing));document.getElementById('volume').value=model.state.volume;
 }
-document.getElementById('sound').onclick=async()=>{if(sound.started&&model.state.playing)model.transport('pause');else{model.transport('play');await sound.start();}syncTransport();};
+function actuate(action,deck=model.state.deck){
+  const wasOpen=model.state.lids[deck];model.transport(action,deck);
+  void sound.mechanical(action,{deck,opening:!wasOpen&&model.state.lids[deck],closing:wasOpen&&!model.state.lids[deck]});
+}
+document.getElementById('sound').onclick=async()=>{if(sound.started&&model.state.playing)actuate('pause');else{actuate('play');await sound.start();}syncTransport();};
 document.getElementById('volume').oninput=e=>{model.state.volume=Number(e.target.value);syncTransport();};
 document.getElementById('motion').onchange=e=>{const t=fixedTime??(performance.now()-startTime)/1000;lavaPaused=!e.target.checked;if(lavaPaused)lavaPauseTime=t-lavaOffset;else lavaOffset=t-lavaPauseTime;};
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;
@@ -98,7 +102,7 @@ renderer.domElement.addEventListener('pointerup',async e=>{
   if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5||comparing)return;down=null;
   const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);raycaster.setFromCamera(pointer,camera);
   const hit=raycaster.intersectObjects(model.interactive,false)[0];if(!hit)return;
-  const action=hit.object.userData.action;model.transport(action,hit.object.userData.deck??model.state.deck);
+  const action=hit.object.userData.action;actuate(action,hit.object.userData.deck??model.state.deck);
   if(action==='play'&&!sound.started)await sound.start();syncTransport();
 });
 const inspectionViews={

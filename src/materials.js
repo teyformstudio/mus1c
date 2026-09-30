@@ -18,7 +18,7 @@ export function labelMaterial(text,{color='#c9c0b6',background=null,font='500 66
 }
 
 export function makeMaterials(){
-  const wood=new THREE.MeshPhysicalMaterial({color:0x603027,roughness:.34,metalness:0,clearcoat:.78,clearcoatRoughness:.29});
+  const wood=new THREE.MeshPhysicalMaterial({color:0x603027,roughness:.29,metalness:0,clearcoat:.94,clearcoatRoughness:.19,envMapIntensity:1.15});
   wood.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGrain; varying vec3 vGrainNormal;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvGrain = position; vGrainNormal = normal;');
@@ -34,7 +34,7 @@ export function makeMaterials(){
       float knot=exp(-dot((p-vec2(-.35,.43))*vec2(3.,14.),(p-vec2(-.35,.43))*vec2(3.,14.)));
       diffuseColor.rgb*=mix(vec3(.63,.46,.43),vec3(1.12,.95,.88),broad)*(.84+.21*fibres-.19*rings-.17*knot);
     `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-      roughnessFactor=clamp(roughnessFactor+.080*woodLine(woodUV())+.055*grainValue(woodUV()*vec2(16.,280.)),.30,.46);
+      roughnessFactor=clamp(roughnessFactor+.070*woodLine(woodUV())+.050*grainValue(woodUV()*vec2(16.,280.)),.26,.40);
     `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
       float relief=woodLine(woodUV())*.00016+grainValue(woodUV()*vec2(35.,1700.))*.000055;
       vec3 wx=dFdx(-vViewPosition),wy=dFdy(-vViewPosition),r1=cross(wy,normal),r2=cross(normal,wx);
@@ -42,7 +42,7 @@ export function makeMaterials(){
       normal=normalize(abs(determinant)*normal-sign(determinant)*(dFdx(relief)*r1+dFdy(relief)*r2));
     `);
   };
-  wood.customProgramCacheKey=()=> 'procedural-lacquer-cherry-v5';
+  wood.customProgramCacheKey=()=> 'procedural-lacquer-cherry-v6';
   const wall=new THREE.MeshStandardMaterial({color:0x82776d,roughness:.94});
   const plaster=canvasTexture(256,256,(ctx,w,h)=>{
     const data=ctx.createImageData(w,h),hash=(x,y)=>{const q=Math.sin(x*127.1+y*311.7)*43758.5453;return q-Math.floor(q);};
@@ -59,7 +59,7 @@ export function makeMaterials(){
     metal:new THREE.MeshStandardMaterial({color:0x343238,metalness:.83,roughness:.31}),
     grille:new THREE.MeshStandardMaterial({color:0x303139,metalness:.78,roughness:.39,side:THREE.DoubleSide}),
     brass:new THREE.MeshStandardMaterial({color:0xbca282,metalness:.95,roughness:.24}),
-    clear:new THREE.MeshPhysicalMaterial({color:0xc8d3dc,transparent:true,opacity:.25,roughness:.08,metalness:.03,clearcoat:1,depthWrite:false,side:THREE.DoubleSide}),
+    clear:new THREE.MeshPhysicalMaterial({color:0xe1e5e6,transparent:true,opacity:.29,roughness:.045,metalness:0,ior:1.49,clearcoat:1,clearcoatRoughness:.045,envMapIntensity:1.4,depthWrite:false,side:THREE.DoubleSide}),
     glass:new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.065,roughness:.045,metalness:0,clearcoat:.8,specularIntensity:.5,depthWrite:false,side:THREE.FrontSide}),
     warm:new THREE.MeshBasicMaterial({color:0xffbd63,toneMapped:false}),
     amber:new THREE.MeshStandardMaterial({color:0xd96e1b,emissive:0xff5f04,emissiveIntensity:.72,roughness:.38}),

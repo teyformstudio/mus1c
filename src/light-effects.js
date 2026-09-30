@@ -27,9 +27,9 @@ export function installLacquerReflections(material,sources){
   material.onBeforeCompile=shader=>{
     original(shader);Object.assign(shader.uniforms,uniforms);
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLacquerPoint,vLacquerNormal;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLacquerPoint=(modelMatrix*vec4(position,1.)).xyz;vLacquerNormal=normalize(mat3(modelMatrix)*normal);');
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLacquerPoint,vLacquerNormal;\n'+reflectionGLSL).replace('#include <opaque_fragment>',`outgoingLight+=lacquerBands(vLacquerPoint,vLacquerNormal,cameraPosition)*(.66+.34*grainValue(vGrain.xz*vec2(18.,750.)));
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLacquerPoint,vLacquerNormal;\n'+reflectionGLSL).replace('#include <opaque_fragment>',`outgoingLight+=lacquerBands(vLacquerPoint,vLacquerNormal,cameraPosition)*1.20*(.66+.34*grainValue(vGrain.xz*vec2(18.,750.)));
       #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey=()=> 'cherry-lacquer-reflections-v6';
+  material.customProgramCacheKey=()=> 'cherry-lacquer-reflections-v7';
   material.userData.reflectionUniforms=uniforms;
 }

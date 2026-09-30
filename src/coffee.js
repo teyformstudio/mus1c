@@ -9,7 +9,7 @@ export function buildCoffee(api,position,parent){
   torus(V(0,.071,0),.040,.0015,ceramic,'Rounded glazed cup rim',cup,'y');
   const handle=new THREE.CatmullRomCurve3([V(.037,.058,0),V(.058,.064,0),V(.072,.050,0),V(.073,.033,0),V(.059,.019,0),V(.037,.023,0)]);
   mesh(new THREE.TubeGeometry(handle,48,.0040,10,false),V(),ceramic,'Ceramic handle attached at both ends',cup);
-  const coffee=new THREE.MeshPhysicalMaterial({color:0x190b05,roughness:.17,metalness:0,clearcoat:1,clearcoatRoughness:.11});
+  const coffee=new THREE.MeshPhysicalMaterial({color:0x190b05,roughness:.075,metalness:0,ior:1.333,clearcoat:1,clearcoatRoughness:.045,envMapIntensity:1.4});
   cylinder(V(0,.063,0),.037,.0015,coffee,'Dark coffee surface recessed below the rim',cup);
   torus(V(0,.0638,0),.0358,.0006,new THREE.MeshStandardMaterial({color:0x875132,roughness:.6}),'Fine crema at the coffee meniscus',cup,'y');
   api.coffeeSteamMaterials=[];api.coffeeSteamMeshes=[];
@@ -19,7 +19,7 @@ export function buildCoffee(api,position,parent){
       fragmentShader:`varying vec2 vSteam;uniform float uTime,uPhase;
         float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
         float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
-        void main(){float y=vSteam.y,t=uTime*.34+uPhase;float curl=.12*sin(y*10.-t)+.07*sin(y*19.-t*.7+uPhase);float x=vSteam.x-.5-curl;float width=.06+.17*y;float column=exp(-x*x/(width*width));float cloud=noise(vec2(x*18.+uPhase,y*9.-t))*noise(vec2(x*9.+3.,y*17.-t*.8));float fade=smoothstep(0.,.09,y)*(1.-smoothstep(.55,1.,y));float alpha=column*fade*(.060+.20*cloud);gl_FragColor=vec4(.80,.74,.67,alpha);}`});
+        void main(){float y=vSteam.y,t=uTime*.34+uPhase;float curl=.12*sin(y*10.-t)+.07*sin(y*19.-t*.7+uPhase);float x=vSteam.x-.5-curl;float width=.065+.18*y;float column=exp(-x*x/(width*width));float cloud=noise(vec2(x*18.+uPhase,y*9.-t))*noise(vec2(x*9.+3.,y*17.-t*.8));float fade=smoothstep(0.,.09,y)*(1.-smoothstep(.55,1.,y));float alpha=column*fade*(.075+.25*cloud);gl_FragColor=vec4(.80,.74,.67,alpha);}`});
     const veil=mesh(new THREE.PlaneGeometry(.072,.17),V((i-1)*.004,.150,(i-1)*.009),steam,'Slow curled steam rising from the coffee',cup,false);veil.userData.dynamic=true;veil.renderOrder=6;
     api.coffeeSteamMaterials.push(steam);api.coffeeSteamMeshes.push(veil);
   }

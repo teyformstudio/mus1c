@@ -99,7 +99,7 @@ export function buildOrganic(api){
   mesh(mergeGeometries(leafGeos),V(),mat.leaf,'Twenty four separate curved leaves',plant);mesh(mergeGeometries(veinGeos),V(),mat.veins,'Leaf veins and petioles',plant);
   const smallBubbles=[];const bubbleMat=new THREE.MeshPhysicalMaterial({color:0xffb653,emissive:0xff7216,emissiveIntensity:.6,transparent:true,opacity:.40,roughness:.045,metalness:0,clearcoat:1,depthWrite:false});
   const bubbles=group('Small slow rising bubbles inside the lava liquid',lava);bubbles.userData.dynamic=true;
-  for(let i=0;i<20;i++){const r=.00065+(i%4)*.00025,b=mesh(new THREE.SphereGeometry(r,12,8),V(),bubbleMat,'Small liquid bubble',bubbles,false);b.renderOrder=2;smallBubbles.push({mesh:b,phase:i*.137,r});}
+  for(let i=0;i<28;i++){const r=.00065+(i%4)*.00025,b=mesh(new THREE.SphereGeometry(r,12,8),V(),bubbleMat,'Small liquid bubble',bubbles,false);b.renderOrder=2;smallBubbles.push({mesh:b,phase:i*.137,r});}
   const dustCount=180,dustGeo=new THREE.BufferGeometry(),dustPositions=new Float32Array(dustCount*3),dustColors=new Float32Array(dustCount*3),dustSeeds=[];
   let seed=91;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
   for(let i=0;i<dustCount;i++){const p=[-.76+random()*1.35,.04+random()*.62,api.wallZ+.10+random()*.95];dustSeeds.push(p);dustPositions.set(p,i*3);const c=new THREE.Color(p[0]>.1?0xffb464:0x8d79ea);dustColors.set(c.toArray(),i*3);}
@@ -113,10 +113,10 @@ export function buildOrganic(api){
   }
   function update(time){
     for(const steam of api.coffeeSteamMaterials)steam.uniforms.uTime.value=time;
-    for(let i=0;i<smallBubbles.length;i++){const b=smallBubbles[i],t=(time*.017+b.phase)%1,y=bottom+.007+t*(height-.016),allowed=maxR+(topR-maxR)*t-.006,angle=i*2.399+time*.018;b.mesh.position.set(Math.cos(angle)*allowed*.40,y,allowed*.78);}
+    for(let i=0;i<smallBubbles.length;i++){const b=smallBubbles[i],t=(time*.0195+b.phase)%1,y=bottom+.007+t*(height-.016),allowed=maxR+(topR-maxR)*t-.006,angle=i*2.399+time*.021;b.mesh.position.set(Math.cos(angle)*allowed*.40,y,allowed*.78);}
     for(let i=0;i<dustCount;i++){const p=dustSeeds[i];dustPositions[i*3]=p[0]+Math.sin(time*.035+i)*.012;dustPositions[i*3+1]=.04+(p[1]-.04+time*.0015)%.62;dustPositions[i*3+2]=p[2]+Math.cos(time*.027+i)*.009;}dustGeo.attributes.position.needsUpdate=true;
     if(Math.abs(time-lastWaxTime)<1/24)return;lastWaxTime=time;wax.reset();wax.addBall(.5,.105,.5,1.45,12);
-    for(let i=0;i<3;i++){const initial=[-1.0,-.05,1.38][i],phase=time*.105+initial,y=.17+.71*(.5+.5*Math.sin(phase)),x=[.64,.36,.57][i]+.035*(Math.sin(phase*1.23+i)-Math.sin(initial*1.23+i)),z=.5+.04*Math.cos(phase*.91+i);addWaxBall(x,y,z,[2.8,3.4,3.0][i]+.10*Math.sin(phase*.8+i),i===1?1.25:1.65);lavaMat.centres[i].set((x-.5)*2,(y-.5)*2,(z-.5)*2);}
+    for(let i=0;i<3;i++){const initial=[-1.0,-.05,1.38][i],phase=time*.122+initial,y=.17+.71*(.5+.5*Math.sin(phase)),x=[.64,.36,.57][i]+.035*(Math.sin(phase*1.23+i)-Math.sin(initial*1.23+i)),z=.5+.04*Math.cos(phase*.91+i);addWaxBall(x,y,z,[2.8,3.4,3.0][i]+.10*Math.sin(phase*.8+i),i===1?1.25:1.65);lavaMat.centres[i].set((x-.5)*2,(y-.5)*2,(z-.5)*2);}
     const size=wax.size;for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){const yy=y/size,xx=(x/size-.5)*2,zz=(z/size-.5)*2,r=(maxR+(topR-maxR)*yy-.0035)/(maxR-.002);if(yy<.022||yy>.975||xx*xx+zz*zz>r*r)wax.field[z*size*size+y*size+x]=0;}wax.update();
   }
   function audit(){const pos=wax.geometry.attributes.position;let overflow=0;for(let i=0;i<wax.geometry.drawRange.count;i++){const y=(pos.getY(i)+1)/2,r=(maxR+(topR-maxR)*y-.001)/(maxR-.002);overflow=Math.max(overflow,Math.hypot(pos.getX(i),pos.getZ(i))-r);}return {waxVertices:wax.geometry.drawRange.count,waxOverflow:overflow,lavaGlassHeight:height,smallLavaBubbles:smallBubbles.length,dustParticles:dustCount,wallLightWashes:wallLights.map(l=>({name:l.name,intensity:l.intensity})),maxLeafAttachmentGap,lampWallClearances:{baseBack:api.wallNormal.dot(lampPos.clone().sub(api.roomCorner))-.049,baseLeft:api.wallRight.dot(lampPos.clone().sub(api.roomCorner))-.049,shadeBack:api.wallNormal.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR,shadeLeft:api.wallRight.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR}};}

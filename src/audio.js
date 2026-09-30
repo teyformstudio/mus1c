@@ -1,10 +1,11 @@
 // An original generative ambient loop. No downloaded recording or external requests.
 export class SoundDeck{
   constructor(){this.enabled=false;this.started=false;this.playing=true;this.volume=.55;this.step=0;}
-  async start(){
+  ensureContext(){
     if(!this.context){
       const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return false;
       const c=this.context=new Context();this.master=c.createGain();this.master.gain.value=0;
+      this.mechanics=c.createGain();this.mechanics.gain.value=.70;this.mechanics.connect(c.destination);
       this.filter=c.createBiquadFilter();this.filter.type='lowpass';this.filter.frequency.value=6100;this.filter.Q.value=.3;
       this.compressor=c.createDynamicsCompressor();this.compressor.threshold.value=-18;this.compressor.ratio.value=3;
       this.analyser=c.createAnalyser();this.analyser.fftSize=256;this.samples=new Uint8Array(256);
@@ -15,7 +16,36 @@ export class SoundDeck{
       const hiss=c.createBufferSource();hiss.buffer=this.noise;hiss.loop=true;const hg=c.createGain();hg.gain.value=.00065;hiss.connect(hg);hg.connect(this.filter);hiss.start();
       this.next=c.currentTime+.05;this.timer=setInterval(()=>this.schedule(),90);
     }
-    await this.context.resume();this.enabled=true;this.started=true;this.sync(this.playing,this.volume);return true;
+    return true;
+  }
+  async start(){
+    if(!this.ensureContext())return false;
+    await this.context.resume();this.next=this.context.currentTime+.02;this.enabled=true;this.started=true;this.sync(this.playing,this.volume);return true;
+  }
+  // Mechanical sounds have their own output: a paused tape still has audible controls.
+  async mechanical(action,{deck=0,opening=false,closing=false}={}){
+    if(!this.ensureContext())return false;
+    try{await this.context.resume();}catch{return false;}
+    const c=this.context,t=c.currentTime+.005,p=c.createStereoPanner();p.pan.value=deck===0?-.16:.16;p.connect(this.mechanics);
+    const noise=(when,duration,amp,freq,q=1.2)=>{
+      const source=c.createBufferSource(),filter=c.createBiquadFilter(),gain=c.createGain();source.buffer=this.noise;
+      filter.type='bandpass';filter.frequency.value=freq;filter.Q.value=q;
+      gain.gain.setValueAtTime(.0001,when);gain.gain.exponentialRampToValueAtTime(amp,when+.0015);gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
+      source.connect(filter);filter.connect(gain);gain.connect(p);source.start(when,.38);source.stop(when+duration+.01);
+      source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
+    };
+    const body=(when,amp,frequency,duration)=>{
+      const source=c.createOscillator(),gain=c.createGain();source.type='triangle';source.frequency.setValueAtTime(frequency,when);source.frequency.exponentialRampToValueAtTime(frequency*.48,when+duration);
+      gain.gain.setValueAtTime(amp,when);gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
+      source.connect(gain);gain.connect(p);source.start(when);source.stop(when+duration+.01);source.onended=()=>{source.disconnect();gain.disconnect();};
+    };
+    const rotary=['volume','balance','tuning'].includes(action);
+    noise(t,rotary?.017:.032,rotary?.075:.20,rotary?2400:1700);
+    if(!rotary){body(t,.065,205,.052);noise(t+.045,.019,.075,3200);}
+    if(opening){noise(t+.045,.23,.060,820,.65);body(t+.065,.043,132,.19);noise(t+.34,.031,.10,1250);body(t+.34,.045,104,.070);}
+    if(closing){noise(t+.03,.20,.046,960,.65);noise(t+.29,.037,.23,2200);body(t+.29,.11,185,.09);}
+    setTimeout(()=>p.disconnect(),800);
+    return true;
   }
   sync(playing,volume,balance=0){this.playing=playing;this.volume=volume;if(this.context){this.master.gain.setTargetAtTime(this.enabled&&playing?volume*.37:0,this.context.currentTime,.04);this.panner.pan.setTargetAtTime(balance,this.context.currentTime,.08);}}
   note(midi,time,duration,amp,type='sine'){
@@ -28,11 +58,11 @@ export class SoundDeck{
     else{const n=c.createBufferSource();n.buffer=this.noise;const f=c.createBiquadFilter();f.type=kind==='hat'?'highpass':'bandpass';f.frequency.value=kind==='hat'?7300:1450;g.gain.setValueAtTime(kind==='hat'?.015:.041,time);g.gain.exponentialRampToValueAtTime(.0001,time+(kind==='hat'?.10:.20));n.connect(f);f.connect(g);g.connect(this.filter);n.start(time);n.stop(time+.24);}
   }
   schedule(){
-    const c=this.context;if(!c||c.state!=='running')return;
+    const c=this.context;if(!c||!this.enabled||c.state!=='running')return;
     if(this.next<c.currentTime)this.next=c.currentTime+.04;
     while(this.next<c.currentTime+.20){
       const s=this.step%32,t=this.next,roots=[36,36,43,41],root=roots[Math.floor(s/8)];
-      if(this.playing){
+      if(this.enabled&&this.playing){
         if(s%8===0){this.note(root,t,1.2,.09,'triangle');for(const n of [root+24,root+27,root+31])this.note(n,t,3.0,.027);}
         if(s%2===0)this.percussion(t,'hat');if(s%8===0||s%8===5)this.percussion(t,'kick');if(s%8===4)this.percussion(t,'snare');
         if(s%4===1)this.note(root+36+[0,7,3,10][Math.floor(s/4)%4],t,.7,.022);
