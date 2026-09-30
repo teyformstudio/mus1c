@@ -12,7 +12,7 @@ export function buildProps(api){
   const mainWidth=1.9,wallHeight=1.9,wallDepth=1.5,thickness=.035;
   const rearCenter=corner.clone().addScaledVector(right,mainWidth/2).addScaledVector(normal,-thickness/2);rearCenter.y=.45;
   const rear=box(rearCenter,[mainWidth,wallHeight,thickness],mat.wall,'Main plaster wall',backdrop,0);rear.rotation.y=theta;
-  const sideMat=mat.wall.clone();sideMat.color.setHex(0x555164);
+  const sideMat=mat.wall.clone();sideMat.color.setHex(0x64556a);
   const sideCenter=corner.clone().addScaledVector(normal,wallDepth/2).addScaledVector(right,-thickness/2);sideCenter.y=.45;
   const side=box(sideCenter,[thickness,wallHeight,wallDepth],sideMat,'Perpendicular left wall behind the lava lamp',backdrop,0);side.rotation.y=theta;
   // A rectangular board stays rectangular under every camera angle.

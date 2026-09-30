@@ -5,11 +5,14 @@ import {buildRadio} from './radio.js';
 import {buildProps} from './props.js';
 import {buildOrganic} from './organic.js';
 import {batchStatic} from './batching.js';
+import {installLacquerReflections} from './light-effects.js';
 
 export function buildScene({scene,refCamera,config,posterTexture,cassetteAsset}){
   const api=geometryTools({scene,refCamera,config,mat:makeMaterials()});
-  api.posterTexture=posterTexture;api.cassetteAsset=cassetteAsset;api.wallZ=-.70;api.roomYaw=.40;
+  api.posterTexture=posterTexture;api.cassetteAsset=cassetteAsset;api.wallZ=-.70;api.roomYaw=.40;api.reflectionSources=[];
   const radio=buildRadio(api);buildProps(api);const organic=buildOrganic(api);
+  installLacquerReflections(api.mat.wood,api.reflectionSources);
+  scene.fog=new THREE.FogExp2(0x392736,.09);
   const batch=batchStatic(api);
   const {all,assembly,hero,V}=api;
   const clay=new THREE.MeshStandardMaterial({color:0x94969b,roughness:.74,side:THREE.DoubleSide});
