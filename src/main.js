@@ -102,7 +102,7 @@ renderer.domElement.addEventListener('pointerup',async e=>{
 });
 const inspectionViews={
   'view-table':{position:[1.635,1.4,1.8],target:[.485,-.03,0],fov:55,label:'Стол сверху'},
-  'view-corner':{position:[.16,.60,.90],target:[-.60,.13,-.24],fov:50,label:'Угол за лавовой'},
+  'view-corner':{position:[.40,.60,.85],target:[-.25,.18,-.26],fov:50,label:'Угол за лавовой'},
   'view-cassettes':{position:[-.035,.22,.50],target:[-.014,.027,.152],fov:35,label:'Кассеты'},
 };
 for(const [id,view]of Object.entries(inspectionViews))document.getElementById(id).onclick=()=>{
