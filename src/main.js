@@ -45,7 +45,8 @@ controls.target.copy(originalTarget);
 controls.update();
 
 makeEnvironment(renderer,scene);
-const model=buildScene({scene,refCamera,config});
+const posterTexture=await new THREE.TextureLoader().loadAsync(assets.posters);posterTexture.colorSpace=THREE.SRGBColorSpace;posterTexture.anisotropy=8;
+const model=buildScene({scene,refCamera,config,posterTexture});
 const sound=new SoundDeck();
 let startTime=performance.now(),fixedTime=null,lavaPaused=false,lavaPauseTime=0,lavaOffset=0;
 const compare=document.getElementById('comparison');compare.src=assets.reference;
