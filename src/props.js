@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {buildCassette} from './cassette.js';
+import {buildCassetteCase} from './cassette-case.js';
+import {buildCoffee} from './coffee.js';
 import {posterMaterial,coverMaterial,flyerMaterial} from './materials.js';
 
 export function buildProps(api){
@@ -50,15 +51,8 @@ export function buildProps(api){
   }
   const props=group('Separate tabletop props'),tapeCenter=at(303,730,'y',0),tapeTitles=['UNDERWORLD','MOBY','The Prodigy'];
   for(let i=0;i<3;i++){
-    const root=group(tapeTitles[i]+' cassette case',props,V(tapeCenter.x,0,tapeCenter.z));root.rotation.y=-.06+i*.018;
+    const root=buildCassetteCase(api,props,V(tapeCenter.x,i*.0182,tapeCenter.z),{title:tapeTitles[i],variant:i+2});root.rotation.y=-.06+i*.018;
     const baseY=i*.0182,w=.112,h=.0175,d=.071;
-    box(V(0,baseY+.001,0),[w,.002,d],mat.black,'Cassette case bottom',root,.0004);
-    for(const [x,z,ww,dd]of [[0,d/2,w,.001],[0,-d/2,w,.001],[-w/2,0,.001,d],[w/2,0,.001,d]])box(V(x,baseY+h/2,z),[ww,h,dd],mat.clear,'Clear cassette case wall',root,.0003);
-    box(V(0,baseY+h,0),[w,.0012,d],mat.clear,'Closed cassette case lid',root,.0004);
-    const stored=buildCassette(api,root,V(0,baseY+.0088,0),{title:tapeTitles[i],variant:i+2});stored.rotation.x=-Math.PI/2;
-    label(tapeTitles[i],V(0,baseY+.0088,d/2+.0007),w-.004,.012,{color:'#c9b9b4',background:i===1?'#282027':'#221521'},root);
-    label(tapeTitles[i],V(0,baseY+.0154,-.020),.090,.008,{color:'#b6a1a3',background:'#261c23'},root,'y');
-    for(const x of [-.050,.050]){const hinge=cylinder(V(x,baseY+.010,-d/2),.0022,.010,mat.clear,'Cassette case hinge pin',root);hinge.rotation.z=Math.PI/2;}
     solids.push({name:'cassette '+i,center:V(tapeCenter.x,baseY+h/2,tapeCenter.z),half:V(w/2,h/2,d/2),yaw:root.rotation.y});
   }
   contact(tapeCenter,.083,.063,.26);
@@ -79,16 +73,7 @@ export function buildProps(api){
     for(const z of [-.029,.029])box(V(w/2,.005,z),[.0015,.003,.011],mat.clear,'CD lid latch',root,.0002);
     solids.push({name:'CD '+i,center:root.position.clone().add(V(0,h/2,0)),half:V(w/2,h/2,d/2),yaw:root.rotation.y});contact(root.position,.094,.084,.24);
   }
-  const ashPos=at(1353,744,'y',0),ash=group('Hollow ashtray with four cigarette rests',props,ashPos),ashMat=new THREE.MeshPhysicalMaterial({color:0x271b17,metalness:.76,roughness:.22,clearcoat:.5});
-  ash.scale.setScalar(.75);
-  lathe([[0,.001],[.035,.001],[.05,.005],[.056,.014],[.057,.022],[.053,.023],[.049,.016],[.035,.007],[0,.007]],V(),ashMat,'Hollow ashtray bowl',ash);
-  for(let i=0;i<4;i++){
-    const rim=torus(V(0,.024,0),.055,.0027,mat.brass,'Rim segment between cigarette grooves',ash,'y',Math.PI/2-.14);rim.rotation.z=i*Math.PI/2+.07;
-    const a=i*Math.PI/2,rest=cylinder(V(Math.cos(a)*.054,.021,Math.sin(a)*.054),.002,.01,ashMat,'Low cigarette rest',ash,'z');rest.rotation.set(0,-a,Math.PI/2);
-  }
-  const ashFragmentMat=new THREE.MeshStandardMaterial({color:0x6d6660,roughness:1});
-  for(let i=0;i<11;i++){const a=i*2.4,r=.028*(.3+(i%4)/5);mesh(new THREE.IcosahedronGeometry(.0015+(i%3)*.0003,0),V(Math.cos(a)*r,.008,Math.sin(a)*r),ashFragmentMat,'Ash fragment',ash);}
-  solids.push({name:'ashtray',center:ashPos.clone().add(V(0,.013,0)),half:V(.044,.013,.044),yaw:0});contact(ashPos,.053,.051,.32);
+  buildCoffee(api,at(1355,755,'y',0),props);
   const cup=group('Small black container',props,at(15,701,'y',0));lathe([[0,.001],[.022,.001],[.022,.032],[.019,.032],[.019,.003],[0,.003]],V(),mat.black,'Hollow black metal container',cup);torus(V(0,.032,0),.020,.0012,mat.brass,'Container rim',cup,'y');
   solids.push({name:'black container',center:cup.position.clone().add(V(0,.016,0)),half:V(.022,.016,.022),yaw:0});
   return {props};

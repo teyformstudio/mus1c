@@ -48,9 +48,10 @@ controls.update();
 
 makeEnvironment(renderer,scene);
 const posterTexture=await new THREE.TextureLoader().loadAsync(assets.posters);posterTexture.colorSpace=THREE.SRGBColorSpace;posterTexture.anisotropy=8;
+const clubPosterTextures=await Promise.all(assets.clubPosters.map(async url=>{const texture=await new THREE.TextureLoader().loadAsync(url);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;return texture;}));
 const cassetteGLTF=await new GLTFLoader().loadAsync(assets.cassette);
 const cassetteAsset=prepareCassette(cassetteGLTF.scene);
-const model=buildScene({scene,refCamera,config,posterTexture,cassetteAsset});
+const model=buildScene({scene,refCamera,config,posterTexture,cassetteAsset,clubPosterTextures});
 const sound=new SoundDeck();
 let startTime=performance.now(),fixedTime=null,lavaPaused=false,lavaPauseTime=0,lavaOffset=0;
 const compare=document.getElementById('comparison');compare.src=assets.reference;
@@ -104,6 +105,7 @@ const inspectionViews={
   'view-table':{position:[1.635,1.4,1.8],target:[.485,-.03,0],fov:55,label:'Стол сверху'},
   'view-corner':{position:[.40,.60,.85],target:[-.25,.18,-.26],fov:50,label:'Угол за лавовой'},
   'view-cassettes':{position:[-.035,.22,.50],target:[-.014,.027,.152],fov:35,label:'Кассеты'},
+  'view-collection':{position:[1.18,.60,.70],target:[1.15,.41,-.34],fov:50,label:'Коллекция кассет'},
 };
 for(const [id,view]of Object.entries(inspectionViews))document.getElementById(id).onclick=()=>{
   comparing=false;compare.hidden=true;controls.enabled=true;document.getElementById('compare').setAttribute('aria-pressed','false');

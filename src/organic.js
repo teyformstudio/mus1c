@@ -88,7 +88,7 @@ export function buildOrganic(api){
   for(let i=0;i<anchors.length;i++){
     const [u,v,pw,ph]=anchors[i],depth=api.wallZ+.13+Math.min(v,600)/600*.20+(i%3)*.012,p=plantAt(u,v,depth),z=p.z,width=Math.abs(at(u+pw/2,v,'z',z).x-at(u-pw/2,v,'z',z).x),height=Math.abs(at(u,v+ph/2,'z',z).y-at(u,v-ph/2,'z',z).y);
     const s=new THREE.Shape();s.moveTo(0,.05);s.bezierCurveTo(.17,.24,.5,.17,.48,-.14);s.bezierCurveTo(.46,-.43,.18,-.54,0,-.66);s.bezierCurveTo(-.19,-.53,-.47,-.43,-.48,-.14);s.bezierCurveTo(-.5,.17,-.17,.24,0,.05);
-    let g=subdividedLeaf(s);const pos=g.attributes.position,color=[],c=new THREE.Color().setHSL(.245+(i%4)*.016,.48,.115+(i%3)*.017);
+    let g=subdividedLeaf(s);const pos=g.attributes.position,color=[],c=new THREE.Color(1,1,1).multiplyScalar(.84+(i%4)*.04);
     for(let j=0;j<pos.count;j++){const x=pos.getX(j),y=pos.getY(j),curve=.17*Math.max(0,1-(x/.50)**2)*Math.sin((y+.66)/.9*Math.PI)+.012*Math.sin(x*8+y*6);pos.setXYZ(j,x*width/.96,(y+.21)*height/.85,curve*height);const shade=.91+.07*Math.sin(y*13)+.025*Math.cos(x*24);color.push(c.r*shade,c.g*shade,c.b*shade);}g.setAttribute('color',new THREE.Float32BufferAttribute(color,3));g=mergeVertices(g,1e-7);g.computeVertexNormals();
     const matrix=new THREE.Matrix4().compose(p,new THREE.Quaternion().setFromEuler(new THREE.Euler((i%4-1.5)*.15,(i%3-1)*.25,(i%5-2)*.14)),V(1,1,1));g.applyMatrix4(matrix);leafGeos.push(g);
     const surface=(x,y)=>{const xx=x/width*.96,yy=y/height*.85-.21,z=(.17*Math.max(0,1-(xx/.5)**2)*Math.sin((yy+.66)/.9*Math.PI)+.012*Math.sin(xx*8+yy*6))*height+.00012;return V(x,y,z).applyMatrix4(matrix);};
@@ -112,6 +112,7 @@ export function buildOrganic(api){
     for(let z=lo[2];z<hi[2];z++)for(let y=lo[1];y<hi[1];y++)for(let x=lo[0];x<hi[0];x++){const dx=x/size-bx,dy=(y/size-by)*stretch,dz=z/size-bz,value=strength/(dx*dx+dy*dy+dz*dz+.000001)-12;if(value>0)wax.field[z*size*size+y*size+x]+=value;}
   }
   function update(time){
+    for(const steam of api.coffeeSteamMaterials)steam.uniforms.uTime.value=time;
     for(let i=0;i<smallBubbles.length;i++){const b=smallBubbles[i],t=(time*.017+b.phase)%1,y=bottom+.007+t*(height-.016),allowed=maxR+(topR-maxR)*t-.006,angle=i*2.399+time*.018;b.mesh.position.set(Math.cos(angle)*allowed*.40,y,allowed*.78);}
     for(let i=0;i<dustCount;i++){const p=dustSeeds[i];dustPositions[i*3]=p[0]+Math.sin(time*.035+i)*.012;dustPositions[i*3+1]=.04+(p[1]-.04+time*.0015)%.62;dustPositions[i*3+2]=p[2]+Math.cos(time*.027+i)*.009;}dustGeo.attributes.position.needsUpdate=true;
     if(Math.abs(time-lastWaxTime)<1/24)return;lastWaxTime=time;wax.reset();wax.addBall(.5,.105,.5,1.45,12);

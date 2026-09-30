@@ -63,8 +63,8 @@ export function makeMaterials(){
     glass:new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.065,roughness:.045,metalness:0,clearcoat:.8,specularIntensity:.5,depthWrite:false,side:THREE.FrontSide}),
     warm:new THREE.MeshBasicMaterial({color:0xffbd63,toneMapped:false}),
     amber:new THREE.MeshStandardMaterial({color:0xd96e1b,emissive:0xff5f04,emissiveIntensity:.72,roughness:.38}),
-    leaf:new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.6,metalness:.02,side:THREE.DoubleSide}),
-    veins:new THREE.MeshStandardMaterial({color:0x334c20,roughness:.8}),
+    leaf:new THREE.MeshPhysicalMaterial({color:0x1a4624,vertexColors:true,roughness:.94,metalness:0,specularIntensity:.05,envMapIntensity:.20,side:THREE.DoubleSide}),
+    veins:new THREE.MeshStandardMaterial({color:0x17311c,roughness:.94}),
     soil:new THREE.MeshStandardMaterial({color:0x161111,roughness:1}),
     wood,wall,
   };
@@ -140,6 +140,21 @@ export function flyerMaterial(which){
     c.strokeStyle='#564253';c.strokeRect(12,12,w-24,h-24);c.fillStyle=which?'#be8b97':'#aa9ac4';c.textAlign='center';c.font='700 54px Arial';c.fillText(which?'AMBIENT':'ACID HOUSE',w/2,570,456);c.font='500 18px Arial';c.fillText(which?'DEEP LISTENING · AFTER HOURS':'UNDERGROUND · ALL NIGHT',w/2,625,460);
   });
   return new THREE.MeshStandardMaterial({map:texture,roughness:.98,side:THREE.DoubleSide});
+}
+
+export function clubGraphicMaterial(which){
+  const texture=canvasTexture(800,1200,(c,w,h)=>{
+    c.fillStyle=which?'#0b1718':'#14100d';c.fillRect(0,0,w,h);
+    c.textAlign='left';c.fillStyle=which?'#b9d0bd':'#ddc897';c.font='700 82px Arial';
+    for(const [i,line]of (which?['BREAKBEAT','SEQUENCE']:['ACID','FREQUENCY']).entries())c.fillText(line,44,108+i*94,720);
+    c.save();c.beginPath();c.rect(30,280,740,650);c.clip();
+    c.strokeStyle=which?'#73aca0':'#d68446';c.lineWidth=3;
+    if(which){for(let k=0;k<43;k++){c.beginPath();for(let x=30;x<=780;x+=4){const y=310+k*14+Math.sin(x*.019+k*.4)*43+Math.sin(x*.036-k*.2)*19;if(x===30)c.moveTo(x,y);else c.lineTo(x,y);}c.stroke();}}
+    else{for(let r=24;r<600;r+=13){c.beginPath();c.ellipse(432,588,r,r*.68,.45,0,Math.PI*2);c.stroke();}c.fillStyle='#dcc35b';c.beginPath();c.arc(432,588,76,0,Math.PI*2);c.fill();c.fillStyle='#14100d';for(const x of [410,454]){c.beginPath();c.arc(x,568,8,0,Math.PI*2);c.fill();}c.strokeStyle='#14100d';c.lineWidth=6;c.beginPath();c.arc(432,589,37,.2,Math.PI-.2);c.stroke();}
+    c.restore();c.fillStyle=which?'#b9d0bd':'#ddc897';c.font='600 40px Arial';c.fillText(which?'LIVE / MIXED / REWOUND':'HOUSE / TECHNO / ACID',44,1038,720);
+    c.font='500 24px Arial';c.fillText('UNDERGROUND SOUND SYSTEM',44,1090,720);c.fillText('OPEN ALL NIGHT  /  STEREO',44,1135,720);
+  });
+  return new THREE.MeshStandardMaterial({map:texture,roughness:.97,metalness:0,side:THREE.DoubleSide});
 }
 
 export function coverMaterial(which){
