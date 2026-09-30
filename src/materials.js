@@ -18,7 +18,7 @@ export function labelMaterial(text,{color='#c9c0b6',background=null,font='500 66
 }
 
 export function makeMaterials(){
-  const wood=new THREE.MeshPhysicalMaterial({color:0x87603e,roughness:.30,metalness:0,clearcoat:.78,clearcoatRoughness:.24});
+  const wood=new THREE.MeshPhysicalMaterial({color:0x603027,roughness:.28,metalness:0,clearcoat:.86,clearcoatRoughness:.20});
   wood.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGrain; varying vec3 vGrainNormal;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvGrain = position; vGrainNormal = normal;');
@@ -32,7 +32,7 @@ export function makeMaterials(){
       vec2 p=woodUV();
       float rings=woodLine(p),fibres=grainValue(p*vec2(35.,1700.)),broad=grainValue(p*vec2(1.1,5.));
       float knot=exp(-dot((p-vec2(-.35,.43))*vec2(3.,14.),(p-vec2(-.35,.43))*vec2(3.,14.)));
-      diffuseColor.rgb*=mix(vec3(.65,.52,.40),vec3(1.08,1.,.89),broad)*(.86+.21*fibres-.16*rings-.17*knot);
+      diffuseColor.rgb*=mix(vec3(.63,.46,.43),vec3(1.12,.95,.88),broad)*(.84+.21*fibres-.19*rings-.17*knot);
     `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
       roughnessFactor=clamp(roughnessFactor+.075*woodLine(woodUV())+.04*grainValue(woodUV()*vec2(16.,280.)),.20,.34);
     `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
@@ -42,7 +42,7 @@ export function makeMaterials(){
       normal=normalize(abs(determinant)*normal-sign(determinant)*(dFdx(relief)*r1+dFdy(relief)*r2));
     `);
   };
-  wood.customProgramCacheKey=()=> 'procedural-lacquer-walnut-v4';
+  wood.customProgramCacheKey=()=> 'procedural-lacquer-cherry-v5';
   const wall=new THREE.MeshStandardMaterial({color:0x82776d,roughness:.94});
   const plaster=canvasTexture(256,256,(ctx,w,h)=>{
     const data=ctx.createImageData(w,h),hash=(x,y)=>{const q=Math.sin(x*127.1+y*311.7)*43758.5453;return q-Math.floor(q);};
@@ -64,7 +64,7 @@ export function makeMaterials(){
     warm:new THREE.MeshBasicMaterial({color:0xffbd63,toneMapped:false}),
     amber:new THREE.MeshStandardMaterial({color:0xd96e1b,emissive:0xff5f04,emissiveIntensity:.72,roughness:.38}),
     leaf:new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.6,metalness:.02,side:THREE.DoubleSide}),
-    veins:new THREE.MeshStandardMaterial({color:0x496b2b,roughness:.8}),
+    veins:new THREE.MeshStandardMaterial({color:0x334c20,roughness:.8}),
     soil:new THREE.MeshStandardMaterial({color:0x161111,roughness:1}),
     wood,wall,
   };
@@ -79,7 +79,7 @@ export function makeEnvironment(renderer,scene){
       ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
     };
     softbox(380,200,30,115,'#3e49ad');softbox(750,220,80,180,'#f5b461');
-    softbox(170,242,95,50,'#b97430');
+    softbox(170,242,75,45,'#744124');
     softbox(500,90,190,32,'#888690');softbox(30,320,15,100,'#ec8145');
     softbox(430,260,18,130,'#9492a3');
   });
@@ -90,7 +90,7 @@ export function makeEnvironment(renderer,scene){
 }
 
 export function posterMaterial(which,sourceTexture=null){
-  if(sourceTexture){const m=new THREE.MeshBasicMaterial({map:sourceTexture,side:THREE.DoubleSide,toneMapped:false});m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n if(vMapUv.x>1278.0/1448.0){float ink=vMapUv.y>1.0-175.0/1086.0?smoothstep(.014,.05,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)):0.;diffuseColor.rgb=mix(vec3(.001,.0005,.0006),diffuseColor.rgb,ink);}');};m.customProgramCacheKey=()=> 'reference-printed-poster-v2';return m;}
+  if(sourceTexture)return new THREE.MeshStandardMaterial({map:sourceTexture,color:0xc9adb5,roughness:.97,metalness:0,side:THREE.DoubleSide});
   const texture=canvasTexture(which===1?800:1024,1104,(ctx,w,h)=>{
     ctx.fillStyle=which===1?'#07060b':'#080609';ctx.fillRect(0,0,w,h);
     if(which===1){
@@ -131,6 +131,15 @@ export function posterMaterial(which,sourceTexture=null){
     }
   });
   return new THREE.MeshStandardMaterial({map:texture,roughness:.97,metalness:0,side:THREE.DoubleSide});
+}
+
+export function flyerMaterial(which){
+  const texture=canvasTexture(512,704,(c,w,h)=>{
+    c.fillStyle='#08070e';c.fillRect(0,0,w,h);c.strokeStyle=which?'#875763':'#6e658e';c.lineWidth=2;
+    for(let k=0;k<25;k++){c.beginPath();for(let x=24;x<w-24;x+=4){const y=170+k*12+Math.sin(x*.018+k*.19)*(which?30:55)*Math.sin(k/24*Math.PI);if(x===24)c.moveTo(x,y);else c.lineTo(x,y);}c.stroke();}
+    c.strokeStyle='#564253';c.strokeRect(12,12,w-24,h-24);c.fillStyle=which?'#be8b97':'#aa9ac4';c.textAlign='center';c.font='700 54px Arial';c.fillText(which?'AMBIENT':'ACID HOUSE',w/2,570,456);c.font='500 18px Arial';c.fillText(which?'DEEP LISTENING · AFTER HOURS':'UNDERGROUND · ALL NIGHT',w/2,625,460);
+  });
+  return new THREE.MeshStandardMaterial({map:texture,roughness:.98,side:THREE.DoubleSide});
 }
 
 export function coverMaterial(which){

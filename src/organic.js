@@ -31,8 +31,9 @@ export function buildOrganic(api){
   const pool=cylinder(V(0,bottom+.002,0),maxR-.003,.003,lavaMat.pool,'Hot yellow centre and orange edge of the wax pool',lava);pool.castShadow=false;
   const haloMap=canvasTexture(128,128,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);g.addColorStop(0,'rgba(255,255,255,.24)');g.addColorStop(.40,'rgba(255,255,255,.13)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,w,h);});
   const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:haloMap,color:0xff1548,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));halo.name='Soft local red glow around the liquid';halo.position.set(0,bottom+height*.48,0);halo.scale.set(maxR*3.1,height*1.3,1);lava.add(halo);
-  const lavaLight=new THREE.PointLight(0xff4b0a,.065,.80,2);lavaLight.position.copy(lavaPos).add(V(0,bottom+.01,0));scene.add(lavaLight);
-  const emberBounce=new THREE.PointLight(0xff3c0b,.009,.46,2);emberBounce.position.copy(lavaPos).add(V(-.014,.035,.012));scene.add(emberBounce);
+  const lavaLight=new THREE.PointLight(0xff4b0a,.083,.72,2);lavaLight.position.copy(lavaPos).add(V(0,bottom+.01,0));scene.add(lavaLight);
+  const emberBounce=new THREE.PointLight(0xff3c0b,.012,.43,2);emberBounce.position.copy(lavaPos).add(V(-.014,.035,.012));scene.add(emberBounce);
+  const wallGlow=new THREE.SpotLight(0xff304b,.15,.9,.55,.85,2);wallGlow.position.copy(lavaPos).add(V(0,bottom+height*.42,-.025));wallGlow.target.position.copy(api.roomCorner).setY(bottom+height*.43);scene.add(wallGlow,wallGlow.target);
   const purple=new THREE.PointLight(0x361aff,.19,2.1,2);purple.position.copy(lavaPos).add(V(-.035,.23,-.11));scene.add(purple);
   const blue=new THREE.PointLight(0x163fff,.018,1.6,2);blue.position.copy(lavaPos).add(V(.075,.15,.025));scene.add(blue);
   contact(lavaPos,maxR*1.35,maxR*1.3,.32);solids.push({name:'lava lamp',center:lavaPos.clone().add(V(0,top/2,0)),half:V(maxR,top/2,maxR),yaw:0});
@@ -55,7 +56,7 @@ export function buildOrganic(api){
   cylinder(shadeCenter.clone().add(V(0,-.001,0)),shadeR*.94,.0005,new THREE.MeshBasicMaterial({color:0xffa62b,toneMapped:false}),'Warm lit underside of the lamp shade',lamp);
   const warm=new THREE.PointLight(0xff8614,.20,2.5,2);warm.position.copy(shadeWorld).add(V(0,-.027,0));scene.add(warm);
   const spot=new THREE.SpotLight(0xff941c,1.15,3,Math.PI*.39,.75,2);spot.position.copy(shadeWorld).add(V(0,-.025,0));spot.target.position.set(.15,0,.25);scene.add(spot,spot.target);spot.castShadow=true;spot.shadow.mapSize.set(1024,1024);spot.shadow.bias=-.00012;spot.shadow.normalBias=.0013;spot.shadow.camera.near=.03;spot.shadow.camera.far=3;
-  const key=new THREE.DirectionalLight(0x929ddc,.38);key.position.set(-.3,.8,1.3);scene.add(key);scene.add(new THREE.HemisphereLight(0x66608e,0x382113,.15));
+  const key=new THREE.DirectionalLight(0x929ddc,.28);key.position.set(-.3,.8,1.3);scene.add(key);scene.add(new THREE.HemisphereLight(0x66608e,0x382113,.105));
   const frontBlue=new THREE.PointLight(0x2445ff,.013,.85,2);frontBlue.position.set(-.31,.18,.16);scene.add(frontBlue);
   const frontAmber=new THREE.PointLight(0xff9b27,.015,.85,2);frontAmber.position.set(.31,.18,.15);scene.add(frontAmber);
   const bounce=new THREE.PointLight(0xff7d18,.014,1.4,2);bounce.position.set(.12,.10,-.31);scene.add(bounce);
@@ -63,10 +64,10 @@ export function buildOrganic(api){
   const cable=new THREE.CatmullRomCurve3([lampPos.clone().add(V(.020,.002,.020)),lampPos.clone().add(V(-.025,.002,-.018)),lampPlug.clone().setY(.002),lampPlug]);mesh(new THREE.TubeGeometry(cable,45,.0017,8,false),V(),mat.rubber,'Desk lamp power cord',assembly);contact(lampPos,.062,.062,.34);solids.push({name:'desk lamp base',center:lampPos.clone().add(V(0,.006,0)),half:V(.049,.006,.049),yaw:0});
   for(const [p,angle]of [[lampPlug,api.roomYaw],[lavaPlug,api.roomYaw+Math.PI/2]]){const plug=box(p,[.018,.024,.008],mat.black,'Power plug attached to the wall',assembly,.002);plug.rotation.y=angle;}
   const shelfY=api.wallAt(164,146,.080).y,shelfTop=shelfY+.011;
-  const mainShelfP=api.roomCorner.clone().addScaledVector(api.wallRight,.135).addScaledVector(api.wallNormal,.065).setY(shelfY),leftShelfP=api.roomCorner.clone().addScaledVector(api.wallRight,.065).addScaledVector(api.wallNormal,.32).setY(shelfY);
+  const mainShelfP=api.roomCorner.clone().addScaledVector(api.wallRight,.135).addScaledVector(api.wallNormal,.065).setY(shelfY),leftShelfP=api.roomCorner.clone().addScaledVector(api.wallRight,.065).addScaledVector(api.wallNormal,.38).setY(shelfY);
   const shelf=box(mainShelfP,[.27,.016,.13],mat.wood,'Main board of continuous corner shelf',assembly,.001);shelf.rotation.y=api.roomYaw;
-  const leftShelf=box(leftShelfP,[.13,.016,.38],mat.wood,'Return board of continuous corner shelf',assembly,.001);leftShelf.rotation.y=api.roomYaw;
-  for(const [side,dist]of [[0,.075],[0,.23],[1,.22],[1,.43]]){const along=side?api.wallNormal:api.wallRight,out=side?api.wallRight:api.wallNormal,p=api.roomCorner.clone().addScaledVector(along,dist).addScaledVector(out,.008).setY(shelfY-.04);const bracket=box(p,[.008,.066,.016],mat.black,'Shelf bracket anchored to plaster',assembly,.001);bracket.rotation.y=api.roomYaw+side*Math.PI/2;tube(p.clone().add(V(0,-.02,0)),p.clone().addScaledVector(out,.109).add(V(0,.031,0)),.003,mat.black,'Shelf diagonal brace',assembly);}
+  const leftShelf=box(leftShelfP,[.13,.016,.50],mat.wood,'Return board of continuous corner shelf',assembly,.001);leftShelf.rotation.y=api.roomYaw;
+  for(const [side,dist]of [[0,.075],[0,.23],[1,.22],[1,.43],[1,.58]]){const along=side?api.wallNormal:api.wallRight,out=side?api.wallRight:api.wallNormal,p=api.roomCorner.clone().addScaledVector(along,dist).addScaledVector(out,.008).setY(shelfY-.04);const bracket=box(p,[.008,.066,.016],mat.black,'Shelf bracket anchored to plaster',assembly,.001);bracket.rotation.y=api.roomYaw+side*Math.PI/2;tube(p.clone().add(V(0,-.02,0)),p.clone().addScaledVector(out,.109).add(V(0,.031,0)),.003,mat.black,'Shelf diagonal brace',assembly);}
   const plant=group('Potted trailing heart leaf plant',assembly),leafGeos=[],veinGeos=[];
   let plantRoot;const plantRoots=[];
   for(const [u,r]of [[50,.029],[178,.035]]){const p=u<112?api.leftWallAt(u,119,.075):api.wallAt(u,119,.085);p.y=shelfTop;lathe([[0,0],[r*.66,0],[r*.75,.004],[r,.075],[r,.081],[r-.002,.081],[r-.006,.072],[r*.66,.008],[0,.008]],p,mat.brass,'Hollow metal plant pot',plant);cylinder(p.clone().add(V(0,.072,0)),r-.005,.003,mat.soil,'Potting soil',plant);torus(p.clone().add(V(0,.078,0)),r-.001,.0018,mat.brass,'Folded pot rim',plant,'y');plantRoot=p.clone().add(V(0,.073,0));plantRoots.push(plantRoot);}
@@ -78,7 +79,7 @@ export function buildOrganic(api){
   for(let i=0;i<anchors.length;i++){
     const [u,v,pw,ph]=anchors[i],z=api.wallZ+.13+Math.min(v,600)/600*.20+(i%3)*.012,p=at(u,v,'z',z),width=Math.abs(at(u+pw/2,v,'z',z).x-at(u-pw/2,v,'z',z).x),height=Math.abs(at(u,v+ph/2,'z',z).y-at(u,v-ph/2,'z',z).y);
     const s=new THREE.Shape();s.moveTo(0,.05);s.bezierCurveTo(.17,.24,.5,.17,.48,-.14);s.bezierCurveTo(.46,-.43,.18,-.54,0,-.66);s.bezierCurveTo(-.19,-.53,-.47,-.43,-.48,-.14);s.bezierCurveTo(-.5,.17,-.17,.24,0,.05);
-    let g=subdividedLeaf(s);const pos=g.attributes.position,color=[],c=new THREE.Color().setHSL(.245+(i%4)*.016,.5,.145+(i%3)*.02);
+    let g=subdividedLeaf(s);const pos=g.attributes.position,color=[],c=new THREE.Color().setHSL(.245+(i%4)*.016,.48,.115+(i%3)*.017);
     for(let j=0;j<pos.count;j++){const x=pos.getX(j),y=pos.getY(j),curve=.17*Math.max(0,1-(x/.50)**2)*Math.sin((y+.66)/.9*Math.PI)+.012*Math.sin(x*8+y*6);pos.setXYZ(j,x*width/.96,(y+.21)*height/.85,curve*height);const shade=.91+.07*Math.sin(y*13)+.025*Math.cos(x*24);color.push(c.r*shade,c.g*shade,c.b*shade);}g.setAttribute('color',new THREE.Float32BufferAttribute(color,3));g=mergeVertices(g,1e-7);g.computeVertexNormals();
     const matrix=new THREE.Matrix4().compose(p,new THREE.Quaternion().setFromEuler(new THREE.Euler((i%4-1.5)*.15,(i%3-1)*.25,(i%5-2)*.14)),V(1,1,1));g.applyMatrix4(matrix);leafGeos.push(g);
     const surface=(x,y)=>{const xx=x/width*.96,yy=y/height*.85-.21,z=(.17*Math.max(0,1-(xx/.5)**2)*Math.sin((yy+.66)/.9*Math.PI)+.012*Math.sin(xx*8+yy*6))*height+.00012;return V(x,y,z).applyMatrix4(matrix);};

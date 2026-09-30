@@ -5,11 +5,12 @@ import {fileURLToPath} from 'node:url';
 const root=path.dirname(fileURLToPath(import.meta.url));
 await build({entryPoints:[path.join(root,'src/main.js')],bundle:true,format:'iife',target:'es2022',outfile:path.join(root,'bundle.js'),minify:true});
 const assets={};
-for(const name of ['reference','posters']){
+for(const name of ['reference','fsol-poster']){
   const ext=['grille','foliage','foliageResidual'].includes(name)?'png':'jpg';
   assets[name]=`data:image/${ext==='jpg'?'jpeg':'png'};base64,${fs.readFileSync(path.join(root,'public',`${name}.${ext}`)).toString('base64')}`;
 }
 assets.cassette='data:model/gltf-binary;base64,'+fs.readFileSync(path.join(root,'public/assets/cassette.glb')).toString('base64');
+assets.posters=assets['fsol-poster'];
 const bundle=fs.readFileSync(path.join(root,'bundle.js'),'utf8').replaceAll('</script','<\\/script');
 const html=fs.readFileSync(path.join(root,'template.html'),'utf8').replace('__ASSETS__',()=>JSON.stringify(assets)).replace('__BUNDLE__',()=>bundle);
 fs.writeFileSync(path.join(root,'../output/sharp-qt88-scene.html'),html);

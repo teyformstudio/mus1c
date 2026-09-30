@@ -35,7 +35,7 @@ export function buildRadio(api){
   label('STEREO',V(.263,RH-.036,.004),.035,.003,{color:'#999493'});
   const dy=RH-.020;
   box(V(0,dy,.002),[.254,.032,.004],mat.rubber,'Radio dial recess');
-  const dialMaterial=new THREE.MeshStandardMaterial({color:0x080504,emissive:0xff8109,emissiveIntensity:.085,roughness:.7});
+  const dialMaterial=new THREE.MeshStandardMaterial({color:0x080504,emissive:0xff8109,emissiveIntensity:.16,roughness:.7});
   dialMaterial.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vDialPoint;').replace('#include <begin_vertex>','#include <begin_vertex>\nvDialPoint=position;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vDialPoint;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance*=.20+.65*exp(-pow((vDialPoint.x+.060)/.035,2.))+.95*exp(-pow((vDialPoint.x-.060)/.055,2.));');};
   dialMaterial.customProgramCacheKey=()=> 'lit-analog-tuner-v2';
   box(V(0,dy,.0043),[.244,.026,.001],dialMaterial,'Warm graduated tuner backlight');
@@ -69,8 +69,9 @@ export function buildRadio(api){
     label(d===0?'A · RECORD / PLAY':'B · PLAYBACK',V(0,.081,.009),.094,.0032,{color:'#b4a99d'},pivot);
     label('SOFT TOUCH',V(0,.004,.009),.077,.0025,{color:'#9a8e85'},pivot);
     const led=mesh(new THREE.SphereGeometry(.0015,12,8),V(cx+.045,.120,.007),mat.amber,'Deck status light',deck,false);led.userData.dynamic=true;meters.push({mesh:led,deck:d,status:true});
-    const backlight=new THREE.PointLight(0xff9a19,.009,.13,2);backlight.position.set(cx,.115,.029);hero.add(backlight);
-    const pocketLight=new THREE.PointLight(0xffa941,.0035,.11,2);pocketLight.position.set(cx,.114,-.015);hero.add(pocketLight);
+    const backlight=new THREE.PointLight(0xff9a19,.016,.24,2);backlight.position.set(cx,.115,.029);hero.add(backlight);
+    const pocketLight=new THREE.PointLight(0xffa941,.0045,.12,2);pocketLight.position.set(cx,.114,-.015);hero.add(pocketLight);
+    const spill=new THREE.SpotLight(0xff921b,.030,.46,.76,.85,2);spill.position.set(cx,.054,.026);spill.target.position.set(cx,.003,.18);hero.add(spill,spill.target);
     const actions=['pause','stop','rewind','forward','play','eject'],glyphs=['Ⅱ','■','◀◀','▶▶','▶','⏏'];
     for(let i=0;i<6;i++){
       const key=box(V(cx-.045+i*.018,.027,.002),[.016,.009,.009],i===4?mat.metal:mat.black,actions[i]+' transport key',deck,.0006);
@@ -93,7 +94,7 @@ export function buildRadio(api){
   for(const [x,name]of [[-.125,'Tape / radio'],[.125,'Band FM / AM']]){box(V(x,RH+.002,-.052),[.024,.004,.011],mat.rubber,name+' recess');box(V(x,RH+.005,-.052),[.009,.005,.009],mat.metal,name+' selector');}
   for(const [i,x]of [[0,-.022],[1,.022]]){cylinder(V(x,RH+.002,-.025),.0035,.003,mat.metal,'Top indicator mounting socket');const lens=mesh(new THREE.SphereGeometry(.0022,16,10),V(x,RH+.004,-.025),new THREE.MeshStandardMaterial({color:i===0?0x50a846:0xed822c,emissive:i===0?0x48b92f:0xff790b,emissiveIntensity:1.4,roughness:.18}),'Top power and tape indicator',hero,false);lens.scale.y=.7;}
   for(let i=0;i<18;i++)box(V(-.083+i*.01,RH+.0005,-.090),[.004,.001,.014],mat.rubber,'Cabinet top ventilation slot',hero,.0003);
-  const dialLight=new THREE.PointLight(0xffa51c,.0035,.17,2);dialLight.position.set(0,dy,.026);hero.add(dialLight);
+  const dialLight=new THREE.PointLight(0xffa51c,.007,.28,2);dialLight.position.set(0,dy,.026);hero.add(dialLight);
   solids.push({name:'recorder',center:V(0,RH/2,-D/2).applyAxisAngle(V(0,1,0),config.heroYaw),half:V(W/2,RH/2,D/2),yaw:config.heroYaw});
   let lastTime=0;
   function transport(action,deck=state.deck){
@@ -117,6 +118,6 @@ export function buildRadio(api){
     needle.position.x=.022+(state.frequency-98)/10*.090;
     for(const knob of knobs)knob.rotation.y=knob.userData.action==='volume'?state.volume*Math.PI*1.5:knob.userData.action==='balance'?state.balance*Math.PI*.7:(state.frequency-88)/20*Math.PI*2;
   }
-  function audit(){return {reelAngles:reels.map(r=>r.wheel.rotation.z),doorAngles:doors.map(d=>d.rotation.x),internalCassetteThickness:.0127,cassetteBehindGlassGap:.0053,cassetteBackInsideDoor:.010,transportButtonProjection:.0065,radioWidth:W,radioHeight:RH,topIndicatorLights:2,antennaLeansBack:true,deckLightIntensity:.009,tunerLightIntensity:.0035};}
+  function audit(){return {reelAngles:reels.map(r=>r.wheel.rotation.z),doorAngles:doors.map(d=>d.rotation.x),internalCassetteThickness:.0127,cassetteBehindGlassGap:.0053,cassetteBackInsideDoor:.010,transportButtonProjection:.0065,radioWidth:W,radioHeight:RH,topIndicatorLights:2,antennaLeansBack:true,deckLightIntensity:.016,tunerLightIntensity:.007,recorderExternalLightSpots:2,reelHubOpenSectors:3,reelHubDriveTeeth:6};}
   return {state,update,transport,reels,doors,audit};
 }

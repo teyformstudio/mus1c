@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import {buildCassette} from './cassette.js';
-import {posterMaterial,coverMaterial} from './materials.js';
+import {posterMaterial,coverMaterial,flyerMaterial} from './materials.js';
 
 export function buildProps(api){
   const {mat,V,mesh,box,tube,torus,cylinder,lathe,label,group,at,contact,assembly,solids}=api;
   const theta=api.roomYaw,wallZ=api.wallZ;
-  const corner=at(112,450,'z',wallZ),normal=V(Math.sin(theta),0,Math.cos(theta)),right=V(Math.cos(theta),0,-Math.sin(theta));
+  const corner=at(169,450,'z',wallZ),normal=V(Math.sin(theta),0,Math.cos(theta)),right=V(Math.cos(theta),0,-Math.sin(theta));
   api.roomCorner=corner;api.wallNormal=normal;api.wallRight=right;api.cornerX=corner.x;
   // The two room planes use the same rotation, so the corner is exactly 90 degrees.
   const backdrop=group('Room backdrop');backdrop.userData.visibilityDependent=true;api.backdrop=backdrop;
@@ -16,16 +16,17 @@ export function buildProps(api){
   const sideCenter=corner.clone().addScaledVector(normal,wallDepth/2).addScaledVector(right,-thickness/2);sideCenter.y=.45;
   const side=box(sideCenter,[thickness,wallHeight,wallDepth],sideMat,'Perpendicular left wall behind the lava lamp',backdrop,0);side.rotation.y=theta;
   // A rectangular board stays rectangular under every camera angle.
-  const tw=1.40,td=1.02,tt=.046;
-  const backRight=corner.clone().addScaledVector(normal,.012).addScaledVector(right,.012+tw);backRight.y=0;
-  const tableCenter=backRight.clone().addScaledVector(right,-tw/2).addScaledVector(normal,td/2);
-  const table=group('Rectangular varnished walnut desk',assembly,tableCenter);table.rotation.y=theta;
+  const tw=1.20,td=1.255,tt=.046;
+  const frontA=at(0,815,'y',0),frontB=at(1448,1075,'y',0),tableRight=frontB.clone().sub(frontA).normalize(),tableNormal=V(-tableRight.z,0,tableRight.x),tableYaw=Math.atan2(-tableRight.z,tableRight.x);
+  const leftExtent=tableRight.dot(at(169,701,'y',0))-.073,rightExtent=tableRight.dot(at(1385,851,'y',0).add(V(.055,0,0)))+.083;
+  const tableCenter=tableRight.clone().multiplyScalar((leftExtent+rightExtent)/2+.031).addScaledVector(tableNormal,tableNormal.dot(frontA)-td/2);
+  const table=group('Rectangular varnished cherry desk',assembly,tableCenter);table.rotation.y=tableYaw;
   const tabletop=box(V(0,-tt/2,0),[tw,tt,td],mat.wood,'Rectangular solid tabletop with parallel opposite edges',table,.002);
   for(const x of [-tw/2+.065,tw/2-.065])for(const z of [-td/2+.065,td/2-.065])box(V(x,-.37825,z),[.058,.6645,.058],mat.wood,'Square wooden table leg',table,.002);
   for(const z of [-td/2+.030,td/2-.030])box(V(0,-.083,z),[tw-.07,.075,.030],mat.wood,'Straight front and rear table apron',table,.001);
   for(const x of [-tw/2+.030,tw/2-.030])box(V(x,-.083,0),[.030,.075,td-.09],mat.wood,'Straight side table apron',table,.001);
-  const corners=[[-tw/2,-td/2],[tw/2,-td/2],[tw/2,td/2],[-tw/2,td/2]].map(([x,z])=>V(x,0,z).applyAxisAngle(V(0,1,0),theta).add(tableCenter));
-  api.tableAudit=()=>{const edges=corners.map((q,i)=>corners[(i+1)%4].clone().sub(q));return {width:tw,depth:td,thickness:tt,corners:corners.map(p=>p.toArray()),cornerAngles:edges.map((e,i)=>THREE.MathUtils.radToDeg(e.angleTo(edges[(i+1)%4]))),oppositeEdgeDifference:[Math.abs(edges[0].length()-edges[2].length()),Math.abs(edges[1].length()-edges[3].length())]};};
+  const corners=[[-tw/2,-td/2],[tw/2,-td/2],[tw/2,td/2],[-tw/2,td/2]].map(([x,z])=>V(x,0,z).applyAxisAngle(V(0,1,0),tableYaw).add(tableCenter));
+  api.tableAudit=()=>{const edges=corners.map((q,i)=>corners[(i+1)%4].clone().sub(q));return {width:tw,depth:td,thickness:tt,yaw:tableYaw,frontEdgeReference:[[0,815],[1448,1075]],wallClearances:[Math.min(...corners.map(p=>normal.dot(p.clone().sub(corner)))),Math.min(...corners.map(p=>right.dot(p.clone().sub(corner))))],corners:corners.map(p=>p.toArray()),cornerAngles:edges.map((e,i)=>THREE.MathUtils.radToDeg(e.angleTo(edges[(i+1)%4]))),oppositeEdgeDifference:[Math.abs(edges[0].length()-edges[2].length()),Math.abs(edges[1].length()-edges[3].length())],unsupportedObjects:solids.filter(s=>{const p=s.center.clone().sub(tableCenter),a=s.yaw-tableYaw,rx=Math.abs(Math.cos(a))*s.half.x+Math.abs(Math.sin(a))*s.half.z,rz=Math.abs(Math.sin(a))*s.half.x+Math.abs(Math.cos(a))*s.half.z;return Math.abs(p.dot(tableRight))+rx>tw/2+.002||Math.abs(p.dot(tableNormal))+rz>td/2+.002;}).map(s=>s.name)};};
   const wallPlane=new THREE.Plane().setFromNormalAndCoplanarPoint(normal,corner);
   function wallAt(u,v,offset=0){const ray=new THREE.Ray(api.refCamera.position,V(u/api.config.width*2-1,1-v/api.config.height*2,.5).unproject(api.refCamera).sub(api.refCamera.position).normalize());return ray.intersectPlane(wallPlane.clone().translate(normal.clone().multiplyScalar(offset)),V());}
   api.wallAt=wallAt;
@@ -36,8 +37,12 @@ export function buildProps(api){
     const a=wallAt(rect[0],rect[1]),b=wallAt(rect[2],rect[3]),p=a.clone().add(b).multiplyScalar(.5),w=Math.abs(a.clone().sub(b).dot(right)),h=Math.abs(a.y-b.y);
     const edge=box(p.clone().addScaledVector(normal,.0005),[w,h,.0008],mat.rubber,name+' paper edge',backdrop,.0002);edge.rotation.y=theta;
     const printP=p.clone().addScaledVector(normal,.0012),printGeo=new THREE.PlaneGeometry(w-.001,h-.001,16,16);printGeo.rotateY(theta);
-    if(id===2){const pos=printGeo.attributes.position,uv=printGeo.attributes.uv;for(let i=0;i<pos.count;i++){const q=V().fromBufferAttribute(pos,i).add(printP).project(api.refCamera);const u=(q.x+1)/2;uv.setXY(i,u,(q.y+1)/2);}}
     mesh(printGeo,printP,posterMaterial(id,id===2?api.posterTexture:null),name+' printed artwork',backdrop,false);
+  }
+  for(const [id,name,along,pY,w,h]of [[0,'Small acid house flyer',.35,.245,.105,.145],[1,'Small ambient flyer',1.18,.15,.095,.13]]){
+    const p=corner.clone().addScaledVector(id?right:normal,along).addScaledVector(id?normal:right,.0016).setY(pY),angle=theta+(id?0:Math.PI/2);
+    const paper=box(p,[w,h,.0007],mat.rubber,name+' paper',backdrop,.0001);paper.rotation.y=angle;
+    const g=new THREE.PlaneGeometry(w-.001,h-.001);g.rotateY(angle);mesh(g,p.clone().addScaledVector(id?normal:right,.0006),flyerMaterial(id),name+' ink',backdrop,false);
   }
   const props=group('Separate tabletop props'),tapeCenter=at(303,730,'y',0),tapeTitles=['UNDERWORLD','MOBY','The Prodigy'];
   for(let i=0;i<3;i++){

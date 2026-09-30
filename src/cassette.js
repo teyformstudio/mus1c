@@ -79,18 +79,18 @@ export function buildCassette(api,parent,position,{deck=null,reels=[],title=null
     const hubMat=new THREE.MeshStandardMaterial({color:style.hub,roughness:.36,metalness:0});
     const hubShape=new THREE.Shape();hubShape.absarc(0,0,.0091,0,Math.PI*2);
     const centreHole=new THREE.Path();centreHole.absarc(0,0,.0028,0,Math.PI*2,true);hubShape.holes.push(centreHole);
-    for(let i=0;i<6;i++){const a=i*Math.PI/3,slot=new THREE.Path();for(const [j,r,t]of [[0,.0044,a-.20],[1,.0078,a-.20],[2,.0078,a+.20],[3,.0044,a+.20]]){const x=r*Math.cos(t),y=r*Math.sin(t);if(j===0)slot.moveTo(x,y);else slot.lineTo(x,y);}slot.closePath();hubShape.holes.push(slot);}
+    // Broad three-sector moulding, with six inward teeth in the drive aperture.
+    for(let i=0;i<3;i++){const a=i*Math.PI*2/3,sector=new THREE.Path();sector.absarc(0,0,.0079,a-.70,a+.70,false);sector.lineTo(Math.cos(a+.70)*.0045,Math.sin(a+.70)*.0045);sector.absarc(0,0,.0045,a+.70,a-.70,true);sector.closePath();hubShape.holes.push(sector);}
     const hubGeo=new THREE.ExtrudeGeometry(hubShape,{depth:.0010,bevelEnabled:false,curveSegments:36});
     for(const z of [-.0046,.0046]){
-      mesh(hubGeo,V(0,0,z-.0005),hubMat,'Six spoke reel hub with genuine open apertures',wheel);
-      cylinder(V(0,0,z+(z>0?.0006:-.0006)),.0028,.0004,mat.rubber,'Open spindle centre',wheel,'z');
-      for(let tooth=0;tooth<6;tooth++){const a=tooth*Math.PI/3,m=box(V(Math.cos(a)*.0063,Math.sin(a)*.0063,z+(z>0?.00055:-.00055)),[.0015,.0030,.0007],hubMat,'Reel drive tooth',wheel,.00015);m.rotation.z=a;}
+      mesh(hubGeo,V(0,0,z-.0005),hubMat,'Three broad open sectors in moulded reel flange',wheel);
+      for(let tooth=0;tooth<6;tooth++){const a=tooth*Math.PI/3,m=box(V(Math.cos(a)*.0028,Math.sin(a)*.0028,z),[.0014,.0010,.0014],hubMat,'Six inward cassette spindle drive teeth',wheel,.00012);m.rotation.z=a;}
       torus(V(x,.0005,z+(z>0?.0007:-.0007)),.0105,.00055,mouldMat,'Reinforced spindle opening',cassette);
     }
     // Open cylinders give the aperture walls actual depth.
     const guide=mesh(new THREE.CylinderGeometry(.0103,.0103,.0105,36,1,true),V(x,.0005,0),mouldMat,'Deep spindle guide wall',cassette);guide.rotation.x=Math.PI/2;
     // One index mark makes the physically spinning hub legible from the reference view.
-    for(const z of [-.0053,.0053]){const mark=box(V(.0063,0,z),[.0041,.0018,.00055],new THREE.MeshBasicMaterial({color:0xffd783,toneMapped:false}),'Rotating reel index mark',wheel,.00015);mark.castShadow=false;}
+    for(const z of [-.0053,.0053]){const mark=box(V(-.0046,0,z),[.0032,.0026,.00055],new THREE.MeshStandardMaterial({color:variant<2?0xe17025:0xa94444,roughness:.42}),'Contrasting reel tape clamp rotating with hub',wheel,.00015);mark.castShadow=false;}
     const layerGeos=[];for(let j=0;j<13;j++){const layer=new THREE.TorusGeometry(.0088+j*.00095,.00006,4,48);layer.rotateX(Math.PI/2);layer.translate(0,.00203,0);layerGeos.push(layer);}
     mesh(mergeGeometries(layerGeos),V(),new THREE.MeshStandardMaterial({color:0x8c6133,roughness:.57}),'Visible concentric tape winding layers',tape,false);
     if(deck!==null)reels.push({wheel,tape,deck,index});
