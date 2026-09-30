@@ -41,7 +41,7 @@
     0
   ],
   "heroYaw": 0.19414155584904122,
-  "calibrationBasis": "Fixed 1.60 x 0.80 x 0.75 m desk aligned to perpendicular walls; lens and camera solved against the reference.",
+  "calibrationBasis": "Fixed 1.60 x 0.80 x 0.75 m desk parallel to perpendicular walls; desk translated right under fixed objects, reference camera preserved.",
   "cornerFitPixels": 4.678193407058744,
   "heroPosition": [
     0.22949497987364437,
@@ -58,6 +58,11 @@
     1.6,
     0.8,
     0.75
+  ],
+  "tableOffset": [
+    0.485,
+    0,
+    0
   ],
   "focalLength35mm": 51.717289093343624,
   "cameraHeightAboveFloor": 0.9902584898688799,

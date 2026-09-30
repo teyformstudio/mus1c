@@ -15,11 +15,12 @@ export function buildProps(api){
   const sideMat=mat.wall.clone();sideMat.color.setHex(0x64556a);
   const sideCenter=corner.clone().addScaledVector(normal,wallDepth/2).addScaledVector(right,-thickness/2);sideCenter.y=.55;
   const side=box(sideCenter,[thickness,wallHeight,wallDepth],sideMat,'Perpendicular left wall behind the lava lamp',backdrop,0);side.rotation.y=theta;
-  // A real 160 x 80 x 75 cm desk is placed squarely in the room corner.
-  // Photography calibration changes the camera; it never changes this board.
+  // A real 160 x 80 x 75 cm desk stays parallel to the room walls.
+  // Its position is independent of the camera and the tabletop objects.
   const [tw,td,tableHeight]=api.config.tableSize,tt=.046,gap=.008;
   const tableRight=right,tableNormal=normal,tableYaw=theta;
-  const tableCenter=corner.clone().addScaledVector(right,tw/2+gap).addScaledVector(normal,td/2+gap).setY(0);
+  const tableOffset=V().fromArray(api.config.tableOffset||[0,0,0]);
+  const tableCenter=corner.clone().addScaledVector(right,tw/2+gap+tableOffset.x).addScaledVector(normal,td/2+gap+tableOffset.z).setY(0);
   api.keepOnTable=(p,halfX,halfZ,yaw=0)=>{const delta=p.clone().sub(tableCenter),angle=yaw-tableYaw,rx=Math.abs(Math.cos(angle))*halfX+Math.abs(Math.sin(angle))*halfZ,rz=Math.abs(Math.sin(angle))*halfX+Math.abs(Math.cos(angle))*halfZ,x=THREE.MathUtils.clamp(delta.dot(right),-tw/2+rx+.004,tw/2-rx-.004),z=THREE.MathUtils.clamp(delta.dot(normal),-td/2+rz+.004,td/2-rz-.004);return tableCenter.clone().addScaledVector(right,x).addScaledVector(normal,z).setY(p.y);};
   const table=group('Rectangular varnished cherry desk',assembly,tableCenter);table.rotation.y=tableYaw;
   const tabletop=box(V(0,-tt/2,0),[tw,tt,td],mat.wood,'Rectangular solid tabletop with parallel opposite edges',table,.002);
@@ -88,5 +89,6 @@ export function buildProps(api){
   for(let i=0;i<11;i++){const a=i*2.4,r=.028*(.3+(i%4)/5);mesh(new THREE.IcosahedronGeometry(.0015+(i%3)*.0003,0),V(Math.cos(a)*r,.008,Math.sin(a)*r),ashFragmentMat,'Ash fragment',ash);}
   solids.push({name:'ashtray',center:ashPos.clone().add(V(0,.013,0)),half:V(.044,.013,.044),yaw:0});contact(ashPos,.053,.051,.32);
   const cup=group('Small black container',props,at(15,701,'y',0));lathe([[0,.001],[.022,.001],[.022,.032],[.019,.032],[.019,.003],[0,.003]],V(),mat.black,'Hollow black metal container',cup);torus(V(0,.032,0),.020,.0012,mat.brass,'Container rim',cup,'y');
+  solids.push({name:'black container',center:cup.position.clone().add(V(0,.016,0)),half:V(.022,.016,.022),yaw:0});
   return {props};
 }
