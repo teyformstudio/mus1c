@@ -5,19 +5,19 @@ import {posterMaterial,coverMaterial} from './materials.js';
 export function buildProps(api){
   const {mat,V,mesh,box,tube,torus,cylinder,lathe,label,group,at,contact,assembly,solids}=api;
   const theta=api.roomYaw,wallZ=api.wallZ;
-  const corner=at(1424,420,'z',wallZ),normal=V(Math.sin(theta),0,Math.cos(theta)),right=V(Math.cos(theta),0,-Math.sin(theta));
+  const corner=at(112,450,'z',wallZ),normal=V(Math.sin(theta),0,Math.cos(theta)),right=V(Math.cos(theta),0,-Math.sin(theta));
   api.roomCorner=corner;api.wallNormal=normal;api.wallRight=right;api.cornerX=corner.x;
   // The two room planes use the same rotation, so the corner is exactly 90 degrees.
   const backdrop=group('Room backdrop');backdrop.userData.visibilityDependent=true;api.backdrop=backdrop;
   const mainWidth=1.9,wallHeight=1.9,wallDepth=1.5,thickness=.035;
-  const rearCenter=corner.clone().addScaledVector(right,-mainWidth/2).addScaledVector(normal,-thickness/2);rearCenter.y=.45;
+  const rearCenter=corner.clone().addScaledVector(right,mainWidth/2).addScaledVector(normal,-thickness/2);rearCenter.y=.45;
   const rear=box(rearCenter,[mainWidth,wallHeight,thickness],mat.wall,'Main plaster wall',backdrop,0);rear.rotation.y=theta;
-  const sideMat=mat.wall.clone();sideMat.color.setHex(0x73564a);
-  const sideCenter=corner.clone().addScaledVector(normal,wallDepth/2).addScaledVector(right,thickness/2);sideCenter.y=.45;
-  const side=box(sideCenter,[thickness,wallHeight,wallDepth],sideMat,'Perpendicular right wall immediately behind lamp',backdrop,0);side.rotation.y=theta;
+  const sideMat=mat.wall.clone();sideMat.color.setHex(0x555164);
+  const sideCenter=corner.clone().addScaledVector(normal,wallDepth/2).addScaledVector(right,-thickness/2);sideCenter.y=.45;
+  const side=box(sideCenter,[thickness,wallHeight,wallDepth],sideMat,'Perpendicular left wall behind the lava lamp',backdrop,0);side.rotation.y=theta;
   // A rectangular board stays rectangular under every camera angle.
-  const tw=1.18,td=.80,tt=.046;
-  const backRight=corner.clone().addScaledVector(normal,.012).addScaledVector(right,-.012);backRight.y=0;
+  const tw=1.40,td=1.02,tt=.046;
+  const backRight=corner.clone().addScaledVector(normal,.012).addScaledVector(right,.012+tw);backRight.y=0;
   const tableCenter=backRight.clone().addScaledVector(right,-tw/2).addScaledVector(normal,td/2);
   const table=group('Rectangular varnished walnut desk',assembly,tableCenter);table.rotation.y=theta;
   const tabletop=box(V(0,-tt/2,0),[tw,tt,td],mat.wood,'Rectangular solid tabletop with parallel opposite edges',table,.002);
@@ -29,15 +29,17 @@ export function buildProps(api){
   const wallPlane=new THREE.Plane().setFromNormalAndCoplanarPoint(normal,corner);
   function wallAt(u,v,offset=0){const ray=new THREE.Ray(api.refCamera.position,V(u/api.config.width*2-1,1-v/api.config.height*2,.5).unproject(api.refCamera).sub(api.refCamera.position).normalize());return ray.intersectPlane(wallPlane.clone().translate(normal.clone().multiplyScalar(offset)),V());}
   api.wallAt=wallAt;
+  const leftPlane=new THREE.Plane().setFromNormalAndCoplanarPoint(right,corner);
+  api.leftWallAt=(u,v,offset=0)=>{const ray=new THREE.Ray(api.refCamera.position,V(u/api.config.width*2-1,1-v/api.config.height*2,.5).unproject(api.refCamera).sub(api.refCamera.position).normalize());return ray.intersectPlane(leftPlane.clone().translate(right.clone().multiplyScalar(offset)),V());};
   box(V(0,-.728,0),[5,.035,4],new THREE.MeshStandardMaterial({color:0x1a1419,roughness:.94}),'Floor below desk',assembly,.001);
-  for(const [name,rect,id]of [['Rave poster',[465,-160,845,365],1],['Future Sound of London poster',[940,-150,1420,370],2]]){
+  for(const [name,rect,id]of [['Rave poster',[465,-160,845,365],1],['Future Sound of London poster',[940,-150,1444,370],2]]){
     const a=wallAt(rect[0],rect[1]),b=wallAt(rect[2],rect[3]),p=a.clone().add(b).multiplyScalar(.5),w=Math.abs(a.clone().sub(b).dot(right)),h=Math.abs(a.y-b.y);
     const edge=box(p.clone().addScaledVector(normal,.0005),[w,h,.0008],mat.rubber,name+' paper edge',backdrop,.0002);edge.rotation.y=theta;
     const printP=p.clone().addScaledVector(normal,.0012),printGeo=new THREE.PlaneGeometry(w-.001,h-.001,16,16);printGeo.rotateY(theta);
-    if(id===2){const pos=printGeo.attributes.position,uv=printGeo.attributes.uv;for(let i=0;i<pos.count;i++){const q=V().fromBufferAttribute(pos,i).add(printP).project(api.refCamera);const u=(q.x+1)/2;uv.setXY(i,(940+(u*1448-940)*(1444-940)/(1420-940))/1448,(q.y+1)/2);}}
+    if(id===2){const pos=printGeo.attributes.position,uv=printGeo.attributes.uv;for(let i=0;i<pos.count;i++){const q=V().fromBufferAttribute(pos,i).add(printP).project(api.refCamera);const u=(q.x+1)/2;uv.setXY(i,u,(q.y+1)/2);}}
     mesh(printGeo,printP,posterMaterial(id,id===2?api.posterTexture:null),name+' printed artwork',backdrop,false);
   }
-  const props=group('Separate tabletop props'),tapeCenter=at(303,782,'y',0),tapeTitles=['UNDERWORLD','MOBY','The Prodigy'];
+  const props=group('Separate tabletop props'),tapeCenter=at(303,730,'y',0),tapeTitles=['UNDERWORLD','MOBY','The Prodigy'];
   for(let i=0;i<3;i++){
     const root=group(tapeTitles[i]+' cassette case',props,V(tapeCenter.x,0,tapeCenter.z));root.rotation.y=-.06+i*.018;
     const baseY=i*.0182,w=.112,h=.0175,d=.071;

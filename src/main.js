@@ -101,9 +101,9 @@ renderer.domElement.addEventListener('pointerup',async e=>{
   if(action==='play'&&!sound.started)await sound.start();syncTransport();
 });
 const inspectionViews={
-  'view-table':{position:[-.25,1.35,.74],target:[-.02,-.04,.12],fov:61,label:'Стол сверху'},
-  'view-corner':{position:[.15,.40,.23],target:[.46,.17,-.29],fov:42,label:'Угол за лампой'},
-  'view-cassettes':{position:[-.30,.18,.32],target:[-.273,.032,.083],fov:40,label:'Кассеты'},
+  'view-table':{position:[.6,1.7,1.0],target:[.10,-.03,.00],fov:58,label:'Стол сверху'},
+  'view-corner':{position:[-.20,.40,.60],target:[-.55,.18,-.03],fov:45,label:'Угол за лавовой'},
+  'view-cassettes':{position:[-.25,.22,.50],target:[-.225,.027,.159],fov:35,label:'Кассеты'},
 };
 for(const [id,view]of Object.entries(inspectionViews))document.getElementById(id).onclick=()=>{
   comparing=false;compare.hidden=true;controls.enabled=true;document.getElementById('compare').setAttribute('aria-pressed','false');
@@ -153,6 +153,7 @@ function tick(){
 reset(true);tick();
 status.hidden=true;document.getElementById('interface').hidden=false;
 window.SCENE_READY=true;
+window.reelLocations=()=>{const locations=[];model.hero.traverse(m=>{if(m.name==='Rotating cassette reel'){const q=m.getWorldPosition(new THREE.Vector3()).project(camera),r=renderer.domElement.getBoundingClientRect();locations.push({x:r.left+(q.x+1)*r.width/2,y:r.top+(1-q.y)*r.height/2});}});return locations;};
 window.sceneDiagnostics=()=>({meshes:model.all.length,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,camera:camera.position.toArray(),referenceCamera:config.position,photoSurfaces:model.projected.length,errors:[],photoEnabled,wireframe,...model.audit(),transport:{...model.state},audioStarted:sound.started});
 window.resetScene=()=>reset(true);
 window.focusScene=focus;
@@ -175,7 +176,7 @@ window.exportScene=async heroOnly=>{
   const source=heroOnly?model.hero:model.assembly;
   const exportRoot=new THREE.Scene();
   exportRoot.add(source.clone(true));exportRoot.add(refCamera.clone());
-  exportRoot.userData={title:'Sharp QT88 procedural reconstruction',units:'metres',reference:'Composition inspired by the supplied photograph',materials:'Procedural geometry, original generated graphics and CC0 cassette by Oday Abuzaeed / Poly Haven'};
+  exportRoot.userData={title:'Sharp QT88 procedural reconstruction',units:'metres',reference:'Composition inspired by the supplied photograph',materials:'Procedural cassette shells, exposed tape and animated reels; original generated graphics'};
   const data=await new GLTFExporter().parseAsync(exportRoot,{binary:true,onlyVisible:true,maxTextureSize:2048});
   for(const [m,mat]of old){m.material.dispose();m.material=mat;}
   model.setPhoto(photoEnabled);model.setWireframe(wireframe);

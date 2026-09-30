@@ -17,37 +17,37 @@ export function buildRadio(api){
   for(let i=0;i<18;i++)box(V(-.105+i*.012,.142,-D-.005),[.006,.02,.002],mat.rubber,'Rear vent opening',hero,0);
   for(const x of [-.201,.201]){box(V(x,.004,-.050),[.041,.008,.037],mat.rubber,'Rubber supporting foot');const q=V(x,0,-.050).applyAxisAngle(V(0,1,0),config.heroYaw);contact(q,.037,.03,.26);}
   for(const x of [-.119,.119])box(V(x,RH/2,.001),[.001,RH-.017,.002],mat.rubber,'Fascia assembly seam',hero,0);
-  const grilleGeo=perforatedGrille(.063),speakerY=.078;
-  for(const x of [-.187,.187]){
-    cylinder(V(x,speakerY,.005),.069,.005,mat.rubber,'Speaker recess',hero,'z');
-    torus(V(x,speakerY,.010),.0677,.0025,mat.chrome,'Chromed speaker surround');
-    torus(V(x,speakerY,.011),.0637,.0012,mat.metal,'Speaker retaining ring');
-    const cone=mesh(new THREE.SphereGeometry(.060,36,20),V(x,speakerY,.003),mat.rubber,'Loudspeaker cone behind grille');cone.scale.z=.09;
+  const grilleGeo=perforatedGrille(.069),speakerY=.078;
+  for(const x of [-.207,.207]){
+    cylinder(V(x,speakerY,.005),.075,.005,mat.rubber,'Speaker recess',hero,'z');
+    torus(V(x,speakerY,.010),.0737,.0025,mat.chrome,'Chromed speaker surround');
+    torus(V(x,speakerY,.011),.0697,.0012,mat.metal,'Speaker retaining ring');
+    const cone=mesh(new THREE.SphereGeometry(.066,36,20),V(x,speakerY,.003),mat.rubber,'Loudspeaker cone behind grille');cone.scale.z=.09;
     const dust=mesh(new THREE.SphereGeometry(.013,24,16),V(x,speakerY,.008),mat.black,'Central dust cap');dust.scale.z=.25;
     mesh(grilleGeo,V(x,speakerY,.008),mat.grille,'Convex metal grille with actual holes');
-    for(const a of [Math.PI*.25,Math.PI*.75,Math.PI*1.25,Math.PI*1.75])screw(V(x+Math.cos(a)*.071,speakerY+Math.sin(a)*.071,.007));
+    for(const a of [Math.PI*.25,Math.PI*.75,Math.PI*1.25,Math.PI*1.75])screw(V(x+Math.cos(a)*.077,speakerY+Math.sin(a)*.077,.007));
     box(V(x,RH-.019,.003),[.045,.022,.004],mat.chrome,'Tweeter metal frame');
     box(V(x,RH-.019,.006),[.041,.019,.002],mat.rubber,'Tweeter cavity');
     for(let j=0;j<3;j++)box(V(x,RH-.025+j*.006,.007),[.037,.0014,.001],mat.metal,'Tweeter grille bar',hero,.0002);
   }
-  label('SHARP',V(-.238,RH-.027,.004),.031,.008,{color:'#9d9ba7',lit:true});
-  label('QT88',V(.233,RH-.026,.004),.034,.014,{color:'#9d9290',lit:true,font:'400 74px Arial'});
-  label('STEREO',V(.233,RH-.036,.004),.035,.003,{color:'#999493'});
+  label('SHARP',V(-.269,RH-.027,.004),.031,.008,{color:'#9d9ba7',lit:true});
+  label('QT88',V(.263,RH-.026,.004),.034,.014,{color:'#9d9290',lit:true,font:'400 74px Arial'});
+  label('STEREO',V(.263,RH-.036,.004),.035,.003,{color:'#999493'});
   const dy=RH-.020;
   box(V(0,dy,.002),[.254,.032,.004],mat.rubber,'Radio dial recess');
-  const dialMaterial=new THREE.MeshStandardMaterial({color:0x100806,emissive:0xff8109,emissiveIntensity:.28,roughness:.7});
+  const dialMaterial=new THREE.MeshStandardMaterial({color:0x080504,emissive:0xff8109,emissiveIntensity:.085,roughness:.7});
   dialMaterial.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vDialPoint;').replace('#include <begin_vertex>','#include <begin_vertex>\nvDialPoint=position;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vDialPoint;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance*=.20+.65*exp(-pow((vDialPoint.x+.060)/.035,2.))+.95*exp(-pow((vDialPoint.x-.060)/.055,2.));');};
   dialMaterial.customProgramCacheKey=()=> 'lit-analog-tuner-v2';
   box(V(0,dy,.0043),[.244,.026,.001],dialMaterial,'Warm graduated tuner backlight');
-  label('FM   88   92   96   100   104   108  MHz',V(.025,dy+.005,.0054),.190,.0105,{color:'#ffd452',lit:true,font:'700 66px Arial'});
+  label('FM   88   92   96   100   104   108  MHz',V(.025,dy+.005,.0054),.190,.0105,{color:'#ffc749',lit:true,font:'700 66px Arial'});
   label('AM  530   600   800   1000   1400   1600 kHz',V(.024,dy-.007,.0054),.193,.0045,{color:'#dba558',lit:true});
   for(let i=0;i<51;i++)box(V(-.068+i*.0036,dy-.001,.0054),[.00025,i%5===0?.003:.0015,.0003],mat.amber,'Frequency division',hero,0);
   for(const [i,band]of ['FM','AM','TAPE'].entries()){label(band,V(-.106,dy+.007-i*.007,.0055),.018,.0032,{color:'#e18147',lit:true});box(V(-.088,dy+.007-i*.007,.0055),[.006,.001,.0004],i===0?new THREE.MeshBasicMaterial({color:0xff8a14,toneMapped:false}):mat.rubber,'Radio band indicator',hero,.0001);}
   const needle=box(V(0,dy,.006),[.0007,.018,.0005],mat.warm,'Moving tuning needle',hero,.0001);needle.userData.dynamic=true;
   box(V(-.090,dy-.002,.0055),[.019,.0012,.0005],new THREE.MeshBasicMaterial({color:0xffb52d,toneMapped:false}),'Amber tuner backlight diffuser',hero,.0001);
   box(V(0,dy,.007),[.247,.028,.001],mat.glass,'Tuner protective glass',hero,.0003);
-  box(V(0,.134,.002),[.227,.014,.003],mat.black,'Graphic equalizer panel');
-  for(let i=0;i<8;i++){const x=-.095+i*.027;box(V(x,.133,.004),[.001,.009,.001],mat.rubber,'Equalizer track',hero,0);box(V(x,.133+Math.sin(i*1.5)*.002,.005),[.008,.0025,.003],mat.metal,'Low profile equalizer fader',hero,.0003);label(['60','150','400','1k','2.4k','6k','10k','16k'][i],V(x,.139,.0045),.017,.002,{color:'#aaa298'});}
+  box(V(0,.1335,.002),[.227,.0105,.003],mat.black,'Graphic equalizer panel');
+  for(let i=0;i<8;i++){const x=-.095+i*.027;box(V(x,.133,.004),[.001,.009,.001],mat.rubber,'Equalizer track',hero,0);box(V(x,.133+Math.sin(i*1.5)*.002,.005),[.008,.0025,.003],mat.metal,'Low profile equalizer fader',hero,.0003);label(['60','150','400','1k','2.4k','6k','10k','16k'][i],V(x,.138,.0045),.017,.002,{color:'#aaa298'});}
   for(let d=0;d<2;d++){
     const cx=d===0?-.055:.055,deck=group('Cassette deck '+(d===0?'A':'B'),hero);
     box(V(cx,.085,-.031),[.102,.078,.002],mat.metal,'Recessed cassette bay back plate',deck,.0004);
@@ -57,20 +57,19 @@ export function buildRadio(api){
     for(const x of [-.051,.051])box(V(cx+x,.085,-.015),[.001,.078,.030],mat.rubber,'Cassette bay inner side wall',deck,.0002);
     for(const y of [.046,.125])box(V(cx,y,-.015),[.102,.001,.030],mat.rubber,'Cassette bay inner top and floor',deck,.0002);
     for(const x of [-.023,.023]){cylinder(V(cx+x,.085,-.024),.0048,.010,mat.black,'Stationary reel drive socket',deck,'z');cylinder(V(cx+x,.085,-.017),.0021,.008,mat.chrome,'Reel drive spindle',deck,'z');}
-    box(V(cx,.052,-.022),[.011,.006,.008],mat.chrome,'Magnetic playback head',deck,.0005);
     for(const x of [-.044,.044]){cylinder(V(cx+x,.054,-.020),.0034,.005,mat.rubber,'Pressure roller',deck,'z');cylinder(V(cx+x*.82,.054,-.018),.0013,.005,mat.chrome,'Steel capstan',deck,'z');}
     const pivot=group('Cassette door lower hinge',deck,V(cx,.044,.003));pivot.userData.dynamic=true;doors.push(pivot);
     tube(V(-.051,.002,.002),V(.051,.002,.002),.0015,mat.metal,'Cassette door hinge pin',pivot);
     for(const x of [-.052,.052])box(V(x,.042,.003),[.006,.084,.010],mat.black,'Cassette door side frame',pivot,.0008);
     for(const y of [.004,.081])box(V(0,y,.003),[.11,.007,.010],mat.black,'Cassette door horizontal frame',pivot,.0008);
     for(const x of [-.047,.047])box(V(x,.014,-.0065),[.005,.015,.008],mat.metal,'Cradle holding cassette behind the door',pivot,.0005);
-    box(V(0,.077,-.006),[.013,.005,.005],mat.metal,'Spring door latch',pivot,.0004);
+    box(V(0,.077,-.006),[.007,.003,.004],mat.metal,'Spring door latch',pivot,.0004);
     buildCassette(api,pivot,V(0,.041,-.00365),{deck:d,reels,variant:d});
     box(V(0,.042,.008),[.101,.072,.001],mat.glass,'Clear door glass 5 mm in front of cassette',pivot,.0003);
     label(d===0?'A · RECORD / PLAY':'B · PLAYBACK',V(0,.081,.009),.094,.0032,{color:'#b4a99d'},pivot);
     label('SOFT TOUCH',V(0,.004,.009),.077,.0025,{color:'#9a8e85'},pivot);
     const led=mesh(new THREE.SphereGeometry(.0015,12,8),V(cx+.045,.120,.007),mat.amber,'Deck status light',deck,false);led.userData.dynamic=true;meters.push({mesh:led,deck:d,status:true});
-    const backlight=new THREE.PointLight(0xff9a19,.006,.11,2);backlight.position.set(cx,.115,.016);hero.add(backlight);
+    const backlight=new THREE.PointLight(0xff9a19,.009,.13,2);backlight.position.set(cx,.115,.029);hero.add(backlight);
     const pocketLight=new THREE.PointLight(0xffa941,.0035,.11,2);pocketLight.position.set(cx,.114,-.015);hero.add(pocketLight);
     const actions=['pause','stop','rewind','forward','play','eject'],glyphs=['Ⅱ','■','◀◀','▶▶','▶','⏏'];
     for(let i=0;i<6;i++){
@@ -118,6 +117,6 @@ export function buildRadio(api){
     needle.position.x=.022+(state.frequency-98)/10*.090;
     for(const knob of knobs)knob.rotation.y=knob.userData.action==='volume'?state.volume*Math.PI*1.5:knob.userData.action==='balance'?state.balance*Math.PI*.7:(state.frequency-88)/20*Math.PI*2;
   }
-  function audit(){return {reelAngles:reels.map(r=>r.wheel.rotation.z),doorAngles:doors.map(d=>d.rotation.x),internalCassetteThickness:.0127,cassetteBehindGlassGap:.0053,cassetteBackInsideDoor:.010,transportButtonProjection:.0065,radioWidth:W,radioHeight:RH,topIndicatorLights:2,antennaLeansBack:true,deckLightIntensity:.006,tunerLightIntensity:.0035};}
+  function audit(){return {reelAngles:reels.map(r=>r.wheel.rotation.z),doorAngles:doors.map(d=>d.rotation.x),internalCassetteThickness:.0127,cassetteBehindGlassGap:.0053,cassetteBackInsideDoor:.010,transportButtonProjection:.0065,radioWidth:W,radioHeight:RH,topIndicatorLights:2,antennaLeansBack:true,deckLightIntensity:.009,tunerLightIntensity:.0035};}
   return {state,update,transport,reels,doors,audit};
 }

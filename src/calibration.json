@@ -1,18 +1,18 @@
 {
   "width": 1448,
   "height": 1086,
-  "focalPixels": 1804.191470914854,
-  "fov": 33.5,
+  "focalPixels": 2528.4745658198367,
+  "fov": 24.24081377838426,
   "position": [
-    -0.04,
-    0.235,
-    1.07
+    0.7199553029105697,
+    0.1591483001401654,
+    1.382419175795102
   ],
   "quaternion": [
-    -0.05119942022154242,
-    -0.0009333524673076239,
-    -4.784988364678887e-05,
-    0.9986880123104204
+    -0.013758804587416372,
+    0.2437923259993219,
+    0.005662738964962452,
+    0.9697133238579227
   ],
   "referenceCorners": [
     [
@@ -32,8 +32,8 @@
       706
     ]
   ],
-  "radioWidth": 0.52,
-  "radioHeight": 0.18,
+  "radioWidth": 0.58,
+  "radioHeight": 0.1697328798026383,
   "radioDepth": 0.11,
   "target": [
     -0.038,
@@ -41,5 +41,6 @@
     0
   ],
   "heroYaw": 0.06,
-  "calibrationBasis": "Physical cassette dimensions and reference composition; photograph has inconsistent perspective."
+  "calibrationBasis": "Original photograph corner calibration, uniformly scaled physical cabinet.",
+  "cornerFitPixels": 0
 }

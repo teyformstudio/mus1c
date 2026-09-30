@@ -18,7 +18,7 @@ export function labelMaterial(text,{color='#c9c0b6',background=null,font='500 66
 }
 
 export function makeMaterials(){
-  const wood=new THREE.MeshPhysicalMaterial({color:0xa37851,roughness:.24,metalness:0,clearcoat:.88,clearcoatRoughness:.17});
+  const wood=new THREE.MeshPhysicalMaterial({color:0x87603e,roughness:.30,metalness:0,clearcoat:.78,clearcoatRoughness:.24});
   wood.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGrain; varying vec3 vGrainNormal;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvGrain = position; vGrainNormal = normal;');
@@ -60,7 +60,7 @@ export function makeMaterials(){
     grille:new THREE.MeshStandardMaterial({color:0x2b2e34,metalness:.72,roughness:.47,side:THREE.DoubleSide}),
     brass:new THREE.MeshStandardMaterial({color:0xbca282,metalness:.95,roughness:.24}),
     clear:new THREE.MeshPhysicalMaterial({color:0xc8d3dc,transparent:true,opacity:.25,roughness:.08,metalness:.03,clearcoat:1,depthWrite:false,side:THREE.DoubleSide}),
-    glass:new THREE.MeshPhysicalMaterial({color:0xc4bec7,transparent:true,opacity:.14,roughness:.08,metalness:.02,clearcoat:1,depthWrite:false,side:THREE.DoubleSide}),
+    glass:new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.065,roughness:.045,metalness:0,clearcoat:.8,specularIntensity:.5,depthWrite:false,side:THREE.FrontSide}),
     warm:new THREE.MeshBasicMaterial({color:0xffbd63,toneMapped:false}),
     amber:new THREE.MeshStandardMaterial({color:0xd96e1b,emissive:0xff5f04,emissiveIntensity:.72,roughness:.38}),
     leaf:new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.6,metalness:.02,side:THREE.DoubleSide}),
@@ -78,7 +78,8 @@ export function makeEnvironment(renderer,scene){
       const g=ctx.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,color);g.addColorStop(.6,color);g.addColorStop(1,'rgba(0,0,0,0)');
       ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
     };
-    softbox(180,210,48,180,'#4c518d');softbox(750,220,80,180,'#f5b461');
+    softbox(380,200,30,115,'#3e49ad');softbox(750,220,80,180,'#f5b461');
+    softbox(170,242,95,50,'#b97430');
     softbox(500,90,190,32,'#888690');softbox(30,320,15,100,'#ec8145');
     softbox(430,260,18,130,'#9492a3');
   });

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {canvasTexture} from './materials.js';
 
 // CC0 moulded contour by Oday Abuzaeed / Poly Haven. Fresh surface finishes,
@@ -11,8 +12,8 @@ export function prepareCassette(source){
   return {geo,material:original.material,finishes:new Map()};
 }
 const styles=[
- {name:'Amber chrome C60',shell:0xb96515,ink:'#392512',paper:'#eddbc1',stripe:'#e99625',title:'CHROME',length:'60',hub:0xe8d4a6},
- {name:'Smoke normal C90',shell:0x343b43,ink:'#202938',paper:'#e6e7df',stripe:'#dc8c35',title:'NORMAL',length:'90',hub:0xd6dbd7},
+ {name:'Amber chrome C60',shell:0xb96515,ink:'#392512',paper:'#d5b16d',stripe:'#e99625',title:'CHROME',length:'60',hub:0xe8d4a6},
+ {name:'Smoke normal C90',shell:0x9e6228,ink:'#3a2b19',paper:'#c5a56f',stripe:'#b97927',title:'NORMAL',length:'90',hub:0xd6dbd7},
  {name:'Underworld black C90',shell:0x20222b,ink:'#ddd9eb',paper:'#33303e',stripe:'#9883b2',title:'UNDERWORLD',length:'90',hub:0xc9c8d3},
  {name:'Moby ivory C60',shell:0xd3d4ca,ink:'#203536',paper:'#f1f1e8',stripe:'#66aaa7',title:'MOBY',length:'60',hub:0xf1ede1},
  {name:'Prodigy graphite C90',shell:0x4b474b,ink:'#242126',paper:'#dedbd5',stripe:'#af5465',title:'THE PRODIGY',length:'90',hub:0xd3d0c4},
@@ -20,16 +21,8 @@ const styles=[
 function freshMaterial(api,variant){
   if(api.cassetteAsset.finishes.has(variant))return api.cassetteAsset.finishes.get(variant);
   const style=styles[variant],m=new THREE.MeshPhysicalMaterial({color:style.shell,roughness:.31,metalness:.015,clearcoat:.55,clearcoatRoughness:.22,side:THREE.DoubleSide});
+  if(variant<2){m.emissive.setHex(0xff7b0e);m.emissiveIntensity=.13;}
   m.name='Fresh '+style.name;
-  // Cut the spindle and inspection apertures through both faces of the donor mesh.
-  m.onBeforeCompile=s=>{
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCassettePos;').replace('#include <begin_vertex>','#include <begin_vertex>\nvCassettePos=position;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCassettePos;').replace('#include <color_fragment>',`#include <color_fragment>
-      vec2 p=vCassettePos.xy-vec2(0.,.0005);
-      if(length(p-vec2(-.023,0.))<.00735||length(p-vec2(.023,0.))<.00735||(abs(p.x)<.0115&&abs(p.y)<.0045))discard;
-    `);
-  };
-  m.customProgramCacheKey=()=> 'fresh-cassette-through-apertures-v2';
   api.cassetteAsset.finishes.set(variant,m);return m;
 }
 function printedLabel(style,title,side){
@@ -48,38 +41,65 @@ export function buildCassette(api,parent,position,{deck=null,reels=[],title=null
   const {V,group,mesh,cylinder,torus,box,label,mat}=api,style=styles[variant],shellMat=freshMaterial(api,variant);
   const mouldMat=shellMat.clone();mouldMat.onBeforeCompile=()=>{};mouldMat.customProgramCacheKey=()=> 'fresh-solid-mould';
   const cassette=group(style.name+' · 100.4 × 63.8 × 12.7 mm',parent,position);
-  mesh(api.cassetteAsset.geo,V(),shellMat,'Clean moulded cassette shell with real thickness',cassette);
+  // Separate shell halves with a genuine through-window and head notches.
+  const outline=new THREE.Shape(),w=.0999,h=.0633,c=.002;
+  outline.moveTo(-w/2+c,-h/2);outline.lineTo(-.036,-h/2);outline.lineTo(-.036,-h/2+.0036);outline.lineTo(-.027,-h/2+.0036);outline.lineTo(-.027,-h/2);
+  outline.lineTo(-.010,-h/2);outline.lineTo(-.010,-h/2+.0040);outline.lineTo(.010,-h/2+.0040);outline.lineTo(.010,-h/2);
+  outline.lineTo(.027,-h/2);outline.lineTo(.027,-h/2+.0036);outline.lineTo(.036,-h/2+.0036);outline.lineTo(.036,-h/2);
+  outline.lineTo(w/2-c,-h/2);outline.lineTo(w/2,-h/2+c);outline.lineTo(w/2,h/2-c);outline.lineTo(w/2-c,h/2);outline.lineTo(-w/2+c,h/2);outline.lineTo(-w/2,h/2-c);outline.lineTo(-w/2,-h/2+c);outline.closePath();
+  const hole=new THREE.Path();hole.moveTo(-.043,-.018);hole.lineTo(-.043,.018);hole.lineTo(.043,.018);hole.lineTo(.043,-.018);hole.closePath();outline.holes.push(hole);
+  const half=new THREE.ExtrudeGeometry(outline,{depth:.00570,bevelEnabled:true,bevelThickness:.00025,bevelSize:.00025,bevelSegments:2,curveSegments:32});
+  mesh(half,V(0,0,.00040),shellMat,'Front moulded half with open reel window',cassette);
+  mesh(half,V(0,0,-.00610),shellMat,'Rear moulded half with open reel window',cassette);
   api.cassetteVariations=[...api.cassetteAsset.finishes.keys()].map(i=>styles[i].name);
   // The centre seam, screws and reinforcing ribs are geometry, not an aged bitmap.
   for(const x of [-.0499,.0499]){
     box(V(x,0,0),[.00045,.057,.0003],mat.rubber,'Join between two cassette shell halves',cassette,.0001);
     for(let k=0;k<5;k++)box(V(x, .009+k*.003,.003),[.0005,.0007,.006],shellMat,'Moulded grip rib',cassette,.0001);
   }
-  for(const z of [-.00575,.00575]){
-    const print=mesh(new THREE.PlaneGeometry(.087,.0155),V(0,.020,z),printedLabel(style,title,z>0?'A':'B'),'New crisp cassette label',cassette,false);
+  for(const z of [-.00638,.00638]){
+    const print=mesh(new THREE.PlaneGeometry(.084,.009),V(0,.025,z),printedLabel(style,title,z>0?'A':'B'),'New crisp cassette label',cassette,false);
     if(z<0)print.rotation.y=Math.PI;
     for(const x of [-.044,.044])for(const y of [-.026,.026]){
       cylinder(V(x,y,z),.00105,.0006,mat.metal,'Cassette shell fastening screw',cassette,'z');
       box(V(x,y,z+(z>0?.00035:-.00035)),[.0013,.00016,.00012],mat.rubber,'Cassette screw slot',cassette,0);
     }
-    const window=box(V(0,.0005,z),[.023,.009,.00035],new THREE.MeshPhysicalMaterial({color:0xa4b5ba,transparent:true,opacity:.20,roughness:.08,clearcoat:1,depthWrite:false}),'Clear tape inspection window',cassette,.00025);
-    window.castShadow=false;
+    const paneShape=new THREE.Shape();paneShape.moveTo(-.0435,-.0185);paneShape.lineTo(.0435,-.0185);paneShape.lineTo(.0435,.0185);paneShape.lineTo(-.0435,.0185);paneShape.closePath();
+    for(const x of [-.023,.023]){const spindle=new THREE.Path();spindle.absarc(x,.0005,.0103,0,Math.PI*2,true);paneShape.holes.push(spindle);}
+    const paneMat=new THREE.MeshPhysicalMaterial({color:deck===null?0xc3cdd2:0xe5ad42,transparent:true,opacity:deck===null?.11:.15,roughness:.045,clearcoat:1,depthWrite:false,side:THREE.DoubleSide});
+    mesh(new THREE.ShapeGeometry(paneShape,36),V(0,0,z),paneMat,'Transparent cassette window with open spindle holes',cassette,false);
     label(style.length==='60'?'HIGH BIAS · 70 μs':'NORMAL BIAS · 120 μs',V(0,-.020,z+(z>0?.0001:-.0001)),.066,.004,{color:variant===2?'#c9c1d2':'#7c705f'},cassette);
   }
   for(const [index,x] of [[0,-.023],[1,.023]]){
     const wheel=group('Rotating cassette reel',cassette,V(x,.0005,0));wheel.userData.dynamic=true;
-    const tape=cylinder(V(),.021,.0039,new THREE.MeshStandardMaterial({color:0x362517,roughness:.53}),'Wound magnetic tape inside cassette',wheel,'z');
+    const windingShape=new THREE.Shape();windingShape.absarc(0,0,.021,0,Math.PI*2);
+    const windingHole=new THREE.Path();windingHole.absarc(0,0,.0096,0,Math.PI*2,true);windingShape.holes.push(windingHole);
+    const windingGeo=new THREE.ExtrudeGeometry(windingShape,{depth:.0039,bevelEnabled:false,curveSegments:48});windingGeo.rotateX(-Math.PI/2);windingGeo.translate(0,-.00195,0);
+    const tape=mesh(windingGeo,V(),new THREE.MeshStandardMaterial({color:0x362517,roughness:.43}),'Actual annular magnetic tape winding',wheel);tape.rotation.x=Math.PI/2;
     const hubMat=new THREE.MeshStandardMaterial({color:style.hub,roughness:.36,metalness:0});
+    const hubShape=new THREE.Shape();hubShape.absarc(0,0,.0091,0,Math.PI*2);
+    const centreHole=new THREE.Path();centreHole.absarc(0,0,.0028,0,Math.PI*2,true);hubShape.holes.push(centreHole);
+    for(let i=0;i<6;i++){const a=i*Math.PI/3,slot=new THREE.Path();for(const [j,r,t]of [[0,.0044,a-.20],[1,.0078,a-.20],[2,.0078,a+.20],[3,.0044,a+.20]]){const x=r*Math.cos(t),y=r*Math.sin(t);if(j===0)slot.moveTo(x,y);else slot.lineTo(x,y);}slot.closePath();hubShape.holes.push(slot);}
+    const hubGeo=new THREE.ExtrudeGeometry(hubShape,{depth:.0010,bevelEnabled:false,curveSegments:36});
     for(const z of [-.0046,.0046]){
-      cylinder(V(0,0,z),.0061,.0010,hubMat,'Moulded plastic reel hub',wheel,'z');
-      cylinder(V(0,0,z+(z>0?.0006:-.0006)),.0025,.0004,mat.rubber,'Open spindle centre',wheel,'z');
-      for(let tooth=0;tooth<6;tooth++){const a=tooth*Math.PI/3,m=box(V(Math.cos(a)*.0043,Math.sin(a)*.0043,z+(z>0?.00055:-.00055)),[.0012,.0018,.0007],hubMat,'Reel drive tooth',wheel,.00015);m.rotation.z=a;}
-      torus(V(x,.0005,z+(z>0?.0007:-.0007)),.00745,.00045,shellMat,'Reinforced spindle opening',cassette);
+      mesh(hubGeo,V(0,0,z-.0005),hubMat,'Six spoke reel hub with genuine open apertures',wheel);
+      cylinder(V(0,0,z+(z>0?.0006:-.0006)),.0028,.0004,mat.rubber,'Open spindle centre',wheel,'z');
+      for(let tooth=0;tooth<6;tooth++){const a=tooth*Math.PI/3,m=box(V(Math.cos(a)*.0063,Math.sin(a)*.0063,z+(z>0?.00055:-.00055)),[.0015,.0030,.0007],hubMat,'Reel drive tooth',wheel,.00015);m.rotation.z=a;}
+      torus(V(x,.0005,z+(z>0?.0007:-.0007)),.0105,.00055,mouldMat,'Reinforced spindle opening',cassette);
     }
     // Open cylinders give the aperture walls actual depth.
-    const guide=mesh(new THREE.CylinderGeometry(.00735,.00735,.0105,36,1,true),V(x,.0005,0),mouldMat,'Deep spindle guide wall',cassette);guide.rotation.x=Math.PI/2;
+    const guide=mesh(new THREE.CylinderGeometry(.0103,.0103,.0105,36,1,true),V(x,.0005,0),mouldMat,'Deep spindle guide wall',cassette);guide.rotation.x=Math.PI/2;
+    // One index mark makes the physically spinning hub legible from the reference view.
+    for(const z of [-.0053,.0053]){const mark=box(V(.0063,0,z),[.0041,.0018,.00055],new THREE.MeshBasicMaterial({color:0xffd783,toneMapped:false}),'Rotating reel index mark',wheel,.00015);mark.castShadow=false;}
+    const layerGeos=[];for(let j=0;j<13;j++){const layer=new THREE.TorusGeometry(.0088+j*.00095,.00006,4,48);layer.rotateX(Math.PI/2);layer.translate(0,.00203,0);layerGeos.push(layer);}
+    mesh(mergeGeometries(layerGeos),V(),new THREE.MeshStandardMaterial({color:0x8c6133,roughness:.57}),'Visible concentric tape winding layers',tape,false);
     if(deck!==null)reels.push({wheel,tape,deck,index});
   }
-  for(const x of [-.041,-.019,0,.019,.041])cylinder(V(x,-.027,0),.00145,.0065,mat.rubber,'Tape head guide opening',cassette,'z');
+  // 3.81 mm wide tape reaches the open playback slot and both pinch-roller slots.
+  const tapePath=[[-.023,-.019],[-.044,-.023],[-.031,-.0302],[.031,-.0302],[.044,-.023],[.023,-.019]],stripPositions=[],stripIndex=[];
+  for(let i=0;i<tapePath.length-1;i++){const [ax,ay]=tapePath[i],[bx,by]=tapePath[i+1],n=stripPositions.length/3;stripPositions.push(ax,ay,-.001905,bx,by,-.001905,bx,by,.001905,ax,ay,.001905);stripIndex.push(n,n+1,n+2,n,n+2,n+3);}
+  const strip=new THREE.BufferGeometry();strip.setAttribute('position',new THREE.Float32BufferAttribute(stripPositions,3));strip.setIndex(stripIndex);strip.computeVertexNormals();
+  mesh(strip,V(),new THREE.MeshStandardMaterial({color:0x322018,roughness:.4,side:THREE.DoubleSide}),'Exposed 3.81 mm magnetic tape across the head aperture',cassette,false);
+  for(const x of [-.044,.044])cylinder(V(x,-.023,0),.0022,.006,mouldMat,'Tape guide roller',cassette,'z');
   return cassette;
 }

@@ -8,7 +8,7 @@ import {batchStatic} from './batching.js';
 
 export function buildScene({scene,refCamera,config,posterTexture,cassetteAsset}){
   const api=geometryTools({scene,refCamera,config,mat:makeMaterials()});
-  api.posterTexture=posterTexture;api.cassetteAsset=cassetteAsset;api.wallZ=-.345;api.roomYaw=.10;
+  api.posterTexture=posterTexture;api.cassetteAsset=cassetteAsset;api.wallZ=-.24;api.roomYaw=.40;
   const radio=buildRadio(api);buildProps(api);const organic=buildOrganic(api);
   const batch=batchStatic(api);
   const {all,assembly,hero,V}=api;
@@ -16,8 +16,8 @@ export function buildScene({scene,refCamera,config,posterTexture,cassetteAsset})
   function setPhoto(enabled){for(const m of all){if(!m.userData.material)m.userData.material=m.material;m.material=enabled?m.userData.material:clay;if(m.name==='Soft contact shadow')m.visible=enabled;}}
   function setWireframe(enabled){for(const m of all){if(m.isMarchingCubes)continue;if(enabled&&!m.userData.wire){const wire=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry,28),new THREE.LineBasicMaterial({color:0x70dcca,transparent:true,opacity:.6}));m.add(wire);m.userData.wire=wire;}if(m.userData.wire)m.userData.wire.visible=enabled;}}
   function update(time,lavaTime=time){radio.update(time);organic.update(lavaTime);assembly.updateMatrixWorld(true);}
-  function setCamera(position){if(api.backdrop)api.backdrop.visible=api.wallNormal.dot(position.clone().sub(api.roomCorner))>.015&&api.wallRight.dot(position.clone().sub(api.roomCorner))<-.014;}
-  function audit(){return {...api.auditSolids(),photoProjectedSurfaces:0,referencePrintedPosters:1,wallBehindRecorderZ:api.wallZ,roomCorner:true,wallCornerAngleDegrees:90,tableShape:api.tableAudit(),cassetteVariations:api.cassetteVariations,tableTopY:0,closedCDCases:2,cdCaseThickness:.0128,cassetteCaseThickness:.0175,cassetteCases:3,cassetteDecks:2,rotatingReels:4,individualLeaves:organic.leafCount,...organic.audit(),...radio.audit(),...batch};}
+  function setCamera(position){if(api.backdrop)api.backdrop.visible=api.wallNormal.dot(position.clone().sub(api.roomCorner))>.015&&api.wallRight.dot(position.clone().sub(api.roomCorner))>.014;}
+  function audit(){return {...api.auditSolids(),photoProjectedSurfaces:0,referencePrintedPosters:1,wallBehindRecorderZ:api.wallZ,roomCorner:true,cornerBehindLava:true,wallCornerAngleDegrees:90,tableShape:api.tableAudit(),cassetteVariations:api.cassetteVariations,tableTopY:0,closedCDCases:2,cdCaseThickness:.0128,cassetteCaseThickness:.0175,cassetteCases:3,cassetteDecks:2,rotatingReels:4,individualLeaves:organic.leafCount,...organic.audit(),...radio.audit(),...batch};}
   update(0);
   return {assembly,hero,all,projected:[],focus:V(0,config.radioHeight*.51,.015),interactive:api.interactive,state:radio.state,transport:radio.transport,update,setCamera,setPhoto,setWireframe,audit,at:api.at,organic};
 }
