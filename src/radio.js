@@ -15,7 +15,7 @@ export function buildRadio(api){
   box(V(0,.040,-D-.006),[.19,.057,.003],mat.plastic,'Removable battery compartment');
   for(const x of [-.229,.229])for(const y of [.022,RH-.022])screw(V(x,y,-D-.005));
   for(let i=0;i<18;i++)box(V(-.105+i*.012,.142,-D-.005),[.006,.02,.002],mat.rubber,'Rear vent opening',hero,0);
-  for(const x of [-.201,.201]){box(V(x,.004,-.050),[.041,.008,.037],mat.rubber,'Rubber supporting foot');const q=V(x,0,-.050).applyAxisAngle(V(0,1,0),config.heroYaw);contact(q,.037,.03,.26);}
+  for(const x of [-.201,.201]){box(V(x,.004,-.050),[.041,.008,.037],mat.rubber,'Rubber supporting foot');const q=hero.localToWorld(V(x,0,-.050));contact(q,.037,.03,.26);}
   for(const x of [-.119,.119])box(V(x,RH/2,.001),[.001,RH-.017,.002],mat.rubber,'Fascia assembly seam',hero,0);
   const grilleGeo=perforatedGrille(.069),speakerY=.078;
   for(const x of [-.207,.207]){
@@ -95,7 +95,7 @@ export function buildRadio(api){
   for(let i=0;i<18;i++)box(V(-.083+i*.01,RH+.0005,-.090),[.004,.001,.014],mat.rubber,'Cabinet top ventilation slot',hero,.0003);
   const dialLight=new THREE.PointLight(0xffa51c,.007,.28,2);dialLight.position.set(0,dy,.026);hero.add(dialLight);
   const redDialLight=new THREE.PointLight(0xff3018,.0018,.12,2);redDialLight.position.set(-.086,dy,.019);hero.add(redDialLight);
-  solids.push({name:'recorder',center:V(0,RH/2,-D/2).applyAxisAngle(V(0,1,0),config.heroYaw),half:V(W/2,RH/2,D/2),yaw:config.heroYaw});
+  solids.push({name:'recorder',center:hero.localToWorld(V(0,RH/2,-D/2)),half:V(W/2,RH/2,D/2),yaw:config.heroYaw});
   let lastTime=0;
   function transport(action,deck=state.deck){
     state.deck=deck;

@@ -4,7 +4,7 @@ import {labelMaterial,canvasTexture} from './materials.js';
 
 export function geometryTools({scene,refCamera,config,mat}){
   const assembly=new THREE.Group();assembly.name='Procedural tabletop reconstruction';scene.add(assembly);
-  const hero=new THREE.Group();hero.name='Working double cassette recorder';assembly.add(hero);
+  const hero=new THREE.Group();hero.name='Working double cassette recorder';hero.position.fromArray(config.heroPosition||[0,0,0]);assembly.add(hero);
   const all=[],solids=[],interactive=[],V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
   function at(u,v,axis='z',value=0){const dir=V(u/config.width*2-1,1-v/config.height*2,.5).unproject(refCamera).sub(refCamera.position).normalize();return refCamera.position.clone().addScaledVector(dir,(value-refCamera.position[axis])/dir[axis]);}
   function group(name,parent=assembly,p=V()){const g=new THREE.Group();g.name=name;g.position.copy(p);parent.add(g);return g;}

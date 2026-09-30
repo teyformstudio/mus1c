@@ -47,7 +47,7 @@ export function buildOrganic(api){
   contact(lavaPos,maxR*1.35,maxR*1.3,.32);solids.push({name:'lava lamp',center:lavaPos.clone().add(V(0,top/2,0)),half:V(maxR,top/2,maxR),yaw:0});
   const lavaPlug=api.leftWallAt(15,652,.008);
   const lavaCable=new THREE.CatmullRomCurve3([lavaPos.clone().add(V(0,.002,-maxR*.7)),lavaPos.clone().add(V(-.06,.002,-.1)),at(35,680,'y',.002),lavaPlug]);mesh(new THREE.TubeGeometry(lavaCable,60,.0017,8,false),V(),mat.rubber,'Lava lamp power cord',assembly);
-  const lampPos=at(1410,677,'y',0);lampPos.x-=.018;const lamp=group('Black metal desk lamp',assembly,lampPos),shadeWorld=at(1384,367,'z',lampPos.z+.080),shadeCenter=shadeWorld.clone().sub(lampPos),shadeR=radiusForPixels(shadeWorld,118);
+  let lampPos=at(1410,677,'y',0);lampPos.x-=.018;lampPos=api.keepOnTable(lampPos,.049,.049);const lamp=group('Black metal desk lamp',assembly,lampPos),shadeWorld=at(1384,367,'z',lampPos.z+.080),shadeCenter=shadeWorld.clone().sub(lampPos),shadeR=radiusForPixels(shadeWorld,118);
   cylinder(V(0,.006,0),.049,.012,mat.black,'Weighted circular lamp base',lamp);torus(V(0,.009,0),.047,.0011,mat.metal,'Lamp base rim',lamp,'y');
   const elbow=at(1444,479,'z',lampPos.z).sub(lampPos),upper=shadeCenter.clone().add(V(.024,.002,-.007));
   for(const dx of [-.007,.007]){tube(V(dx,.026,0),elbow.clone().add(V(dx,0,0)),.0041,mat.metal,'Paired lower lamp arm',lamp);tube(elbow.clone().add(V(dx,0,0)),upper.clone().add(V(dx,0,0)),.0038,mat.metal,'Paired upper lamp arm',lamp);}

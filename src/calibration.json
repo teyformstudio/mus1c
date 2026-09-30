@@ -1,18 +1,18 @@
 {
   "width": 1448,
   "height": 1086,
-  "focalPixels": 2528.4745658198367,
-  "fov": 24.24081377838426,
+  "focalPixels": 2080.184294643377,
+  "fov": 29.259449987638284,
   "position": [
-    0.7199553029105697,
-    0.1591483001401654,
-    1.382419175795102
+    0.9593850511618779,
+    0.2402584898688799,
+    1.0578193268119784
   ],
   "quaternion": [
-    -0.013758804587416372,
-    0.2437923259993219,
-    0.005662738964962452,
-    0.9697133238579227
+    -0.050571406669550734,
+    0.30254179105443035,
+    0.0025824142800970236,
+    0.9517900654185912
   ],
   "referenceCorners": [
     [
@@ -40,7 +40,26 @@
     0.125,
     0
   ],
-  "heroYaw": 0.06,
-  "calibrationBasis": "Original photograph corner calibration, uniformly scaled physical cabinet.",
-  "cornerFitPixels": 0
+  "heroYaw": 0.19414155584904122,
+  "calibrationBasis": "Fixed 1.60 x 0.80 x 0.75 m desk aligned to perpendicular walls; lens and camera solved against the reference.",
+  "cornerFitPixels": 4.678193407058744,
+  "heroPosition": [
+    0.22949497987364437,
+    0,
+    0.002772196786094058
+  ],
+  "roomYaw": 0,
+  "roomCorner": [
+    -0.8,
+    0,
+    -0.4
+  ],
+  "tableSize": [
+    1.6,
+    0.8,
+    0.75
+  ],
+  "focalLength35mm": 51.717289093343624,
+  "cameraHeightAboveFloor": 0.9902584898688799,
+  "cameraDistanceFromRecorder": 1.3052157310939339
 }

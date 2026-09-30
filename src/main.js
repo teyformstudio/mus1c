@@ -101,9 +101,9 @@ renderer.domElement.addEventListener('pointerup',async e=>{
   if(action==='play'&&!sound.started)await sound.start();syncTransport();
 });
 const inspectionViews={
-  'view-table':{position:[.6,1.7,1.0],target:[.10,-.03,.00],fov:58,label:'Стол сверху'},
-  'view-corner':{position:[-.20,.40,.60],target:[-.55,.18,-.03],fov:45,label:'Угол за лавовой'},
-  'view-cassettes':{position:[-.25,.22,.50],target:[-.225,.027,.159],fov:35,label:'Кассеты'},
+  'view-table':{position:[1.15,1.4,1.8],target:[0,-.03,0],fov:55,label:'Стол сверху'},
+  'view-corner':{position:[.16,.60,.90],target:[-.60,.13,-.24],fov:50,label:'Угол за лавовой'},
+  'view-cassettes':{position:[-.035,.22,.50],target:[-.014,.027,.152],fov:35,label:'Кассеты'},
 };
 for(const [id,view]of Object.entries(inspectionViews))document.getElementById(id).onclick=()=>{
   comparing=false;compare.hidden=true;controls.enabled=true;document.getElementById('compare').setAttribute('aria-pressed','false');

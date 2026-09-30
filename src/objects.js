@@ -9,7 +9,7 @@ import {installLacquerReflections} from './light-effects.js';
 
 export function buildScene({scene,refCamera,config,posterTexture,cassetteAsset}){
   const api=geometryTools({scene,refCamera,config,mat:makeMaterials()});
-  api.posterTexture=posterTexture;api.cassetteAsset=cassetteAsset;api.wallZ=-.70;api.roomYaw=.40;api.reflectionSources=[];
+  api.posterTexture=posterTexture;api.cassetteAsset=cassetteAsset;api.wallZ=config.roomCorner[2];api.roomYaw=config.roomYaw;api.reflectionSources=[];
   const radio=buildRadio(api);buildProps(api);const organic=buildOrganic(api);
   installLacquerReflections(api.mat.wood,api.reflectionSources);
   scene.fog=new THREE.FogExp2(0x392736,.09);
@@ -20,7 +20,8 @@ export function buildScene({scene,refCamera,config,posterTexture,cassetteAsset})
   function setWireframe(enabled){for(const m of all){if(m.isMarchingCubes)continue;if(enabled&&!m.userData.wire){const wire=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry,28),new THREE.LineBasicMaterial({color:0x70dcca,transparent:true,opacity:.6}));m.add(wire);m.userData.wire=wire;}if(m.userData.wire)m.userData.wire.visible=enabled;}}
   function update(time,lavaTime=time){radio.update(time);organic.update(lavaTime);assembly.updateMatrixWorld(true);}
   function setCamera(position){if(api.backdrop)api.backdrop.visible=api.wallNormal.dot(position.clone().sub(api.roomCorner))>.015&&api.wallRight.dot(position.clone().sub(api.roomCorner))>.014;}
-  function audit(){return {...api.auditSolids(),photoProjectedSurfaces:0,referencePrintedPosters:0,rebuiltPrintedPosters:1,smallSidePosters:2,wallBehindRecorderZ:api.wallZ,roomCorner:true,cornerBehindLava:true,cornerReferencePixelX:169,wallCornerAngleDegrees:90,tableShape:api.tableAudit(),cassetteVariations:api.cassetteVariations,tableTopY:0,closedCDCases:2,cdCaseThickness:.0128,cassetteCaseThickness:.0175,cassetteCases:3,cassetteDecks:2,rotatingReels:4,individualLeaves:organic.leafCount,...organic.audit(),...radio.audit(),...batch};}
+  function projectedCornerX(){const a=api.roomCorner.clone().project(refCamera),b=api.roomCorner.clone().add(V(0,.6,0)).project(refCamera),x0=(a.x+1)*config.width/2,x1=(b.x+1)*config.width/2,y0=(1-a.y)*config.height/2,y1=(1-b.y)*config.height/2;return x0+(450-y0)*(x1-x0)/(y1-y0);}
+  function audit(){return {...api.auditSolids(),photoProjectedSurfaces:0,referencePrintedPosters:0,rebuiltPrintedPosters:1,smallSidePosters:2,wallBehindRecorderZ:api.wallZ,roomCorner:true,cornerBehindLava:true,cornerReferencePixelX:projectedCornerX(),wallCornerAngleDegrees:90,tableShape:api.tableAudit(),cassetteVariations:api.cassetteVariations,tableTopY:0,closedCDCases:2,cdCaseThickness:.0128,cassetteCaseThickness:.0175,cassetteCases:3,cassetteDecks:2,rotatingReels:4,individualLeaves:organic.leafCount,...organic.audit(),...radio.audit(),...batch};}
   update(0);
-  return {assembly,hero,all,projected:[],focus:V(0,config.radioHeight*.51,.015),interactive:api.interactive,state:radio.state,transport:radio.transport,update,setCamera,setPhoto,setWireframe,audit,at:api.at,organic};
+  return {assembly,hero,all,projected:[],focus:hero.position.clone().add(V(0,config.radioHeight*.51,.015)),interactive:api.interactive,state:radio.state,transport:radio.transport,update,setCamera,setPhoto,setWireframe,audit,at:api.at,organic};
 }
