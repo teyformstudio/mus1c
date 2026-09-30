@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 import {MarchingCubes} from 'three/addons/objects/MarchingCubes.js';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
+
+function subdividedLeaf(shape){
+  const source=new THREE.ShapeGeometry(shape,16),p=source.attributes.position,idx=source.index.array;let triangles=[];
+  for(let i=0;i<idx.length;i+=3)triangles.push([0,1,2].map(j=>new THREE.Vector3().fromBufferAttribute(p,idx[i+j])));
+  for(let level=0;level<2;level++){
+    const next=[];for(const [a,b,c]of triangles){const ab=a.clone().add(b).multiplyScalar(.5),bc=b.clone().add(c).multiplyScalar(.5),ca=c.clone().add(a).multiplyScalar(.5);next.push([a,ab,ca],[ab,b,bc],[ca,bc,c],[ab,bc,ca]);}triangles=next;
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(triangles.flatMap(t=>t.flatMap(p=>p.toArray())),3));source.dispose();return g;
+}
 
 export function buildOrganic(api){
   const {scene,assembly,mat,V,mesh,box,tube,torus,cylinder,lathe,group,at,radiusForPixels,contact,all,solids}=api;
@@ -35,17 +44,20 @@ export function buildOrganic(api){
   box(shelfP,[.44,.022,.17],mat.wood,'Wooden wall shelf',assembly,.001);
   for(const x of [-.16,.16]){box(shelfP.clone().add(V(x,-.042,-.057)),[.008,.066,.018],mat.black,'Shelf wall bracket',assembly,.001);tube(shelfP.clone().add(V(x,-.062,-.055)),shelfP.clone().add(V(x,-.011,.053)),.003,mat.black,'Shelf diagonal brace',assembly);}
   const plant=group('Potted trailing heart leaf plant',assembly),leafGeos=[],veinGeos=[];
-  for(const [u,r]of [[50,.043],[178,.052]]){const p=at(u,119,'z',-.814);p.y=shelfTop;lathe([[0,0],[r*.66,0],[r*.75,.004],[r,.075],[r,.081],[r-.002,.081],[r-.006,.072],[r*.66,.008],[0,.008]],p,mat.brass,'Hollow metal plant pot',plant);cylinder(p.clone().add(V(0,.072,0)),r-.005,.003,mat.soil,'Potting soil',plant);torus(p.clone().add(V(0,.078,0)),r-.001,.0018,mat.brass,'Folded pot rim',plant,'y');}
+  let plantRoot;
+  for(const [u,r]of [[50,.043],[178,.052]]){const p=at(u,119,'z',-.814);p.y=shelfTop;lathe([[0,0],[r*.66,0],[r*.75,.004],[r,.075],[r,.081],[r-.002,.081],[r-.006,.072],[r*.66,.008],[0,.008]],p,mat.brass,'Hollow metal plant pot',plant);cylinder(p.clone().add(V(0,.072,0)),r-.005,.003,mat.soil,'Potting soil',plant);torus(p.clone().add(V(0,.078,0)),r-.001,.0018,mat.brass,'Folded pot rim',plant,'y');plantRoot=p.clone().add(V(0,.073,0));}
   const anchors=[[252,64,49,60],[327,44,53,49],[407,114,53,107],[322,171,64,90],[273,213,48,67],[401,224,36,71],[312,270,47,96],[427,270,53,113],[266,354,32,55],[350,324,43,95],[285,426,58,78],[390,415,69,64],[253,488,44,68],[329,517,47,89],[251,562,65,63],[292,602,49,64],[378,27,49,92],[143,17,66,55],[27,31,67,49],[275,35,48,58],[194,24,63,52],[93,10,58,56],[310,388,32,64],[307,102,51,55]];
-  const points=[[280,68,-.81],[303,108,-.58],[305,206,-.49],[291,306,-.39],[310,399,-.31],[283,481,-.27],[276,571,-.22],[300,627,-.17]].map(([u,v,z])=>at(u,v,'z',z)),vine=new THREE.CatmullRomCurve3(points);mesh(new THREE.TubeGeometry(vine,100,.0011,8,false),V(),mat.veins,'Continuous trailing vine',plant);
+  const points=[plantRoot,plantRoot.clone().add(V(.035,.040,.012)),...[[280,68,-.81],[303,108,-.58],[305,206,-.49],[291,306,-.39],[310,399,-.31],[283,481,-.27],[276,571,-.22],[300,627,-.17]].map(([u,v,z])=>at(u,v,'z',z))],vine=new THREE.CatmullRomCurve3(points);mesh(new THREE.TubeGeometry(vine,110,.0011,8,false),V(),mat.veins,'Vine growing from the soil',plant);
   for(let i=0;i<anchors.length;i++){
     const [u,v,pw,ph]=anchors[i],z=v<90?-.77:-.56+Math.min(v,600)/1800+(i%3)*.025,p=at(u,v,'z',z),width=Math.abs(at(u+pw/2,v,'z',z).x-at(u-pw/2,v,'z',z).x),height=Math.abs(at(u,v+ph/2,'z',z).y-at(u,v-ph/2,'z',z).y);
     const s=new THREE.Shape();s.moveTo(0,.05);s.bezierCurveTo(.17,.24,.5,.17,.48,-.14);s.bezierCurveTo(.46,-.43,.18,-.54,0,-.66);s.bezierCurveTo(-.19,-.53,-.47,-.43,-.48,-.14);s.bezierCurveTo(-.5,.17,-.17,.24,0,.05);
-    const g=new THREE.ShapeGeometry(s,22),pos=g.attributes.position,color=[],c=new THREE.Color().setHSL(.22+(i%4)*.018,.43,.16+(i%3)*.025);
-    for(let j=0;j<pos.count;j++){const x=pos.getX(j),y=pos.getY(j),curve=.14*Math.max(0,1-(x/.50)**2)*Math.sin((y+.66)/.9*Math.PI);pos.setXYZ(j,x*width/.96,(y+.21)*height/.85,curve*height);color.push(c.r,c.g,c.b);}g.setAttribute('color',new THREE.Float32BufferAttribute(color,3));g.computeVertexNormals();
+    let g=subdividedLeaf(s);const pos=g.attributes.position,color=[],c=new THREE.Color().setHSL(.245+(i%4)*.016,.5,.145+(i%3)*.02);
+    for(let j=0;j<pos.count;j++){const x=pos.getX(j),y=pos.getY(j),curve=.17*Math.max(0,1-(x/.50)**2)*Math.sin((y+.66)/.9*Math.PI)+.012*Math.sin(x*8+y*6);pos.setXYZ(j,x*width/.96,(y+.21)*height/.85,curve*height);const shade=.91+.07*Math.sin(y*13)+.025*Math.cos(x*24);color.push(c.r*shade,c.g*shade,c.b*shade);}g.setAttribute('color',new THREE.Float32BufferAttribute(color,3));g=mergeVertices(g,1e-7);g.computeVertexNormals();
     const matrix=new THREE.Matrix4().compose(p,new THREE.Quaternion().setFromEuler(new THREE.Euler((i%4-1.5)*.15,(i%3-1)*.25,(i%5-2)*.14)),V(1,1,1));g.applyMatrix4(matrix);leafGeos.push(g);
-    const vp=[V(0,height*.25,0),V(0,0,height*.12),V(0,-height*.49,0)].map(q=>q.applyMatrix4(matrix));veinGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(vp),12,.00032,5,false));
-    const start=vine.getPoint(THREE.MathUtils.clamp(v/660,0,1)),end=vp[0];veinGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([start,start.clone().lerp(end,.65).add(V(0,.002,.006)),end]),10,.00048,5,false));
+    const surface=(x,y)=>{const xx=x/width*.96,yy=y/height*.85-.21,z=(.17*Math.max(0,1-(xx/.5)**2)*Math.sin((yy+.66)/.9*Math.PI)+.012*Math.sin(xx*8+yy*6))*height+.00012;return V(x,y,z).applyMatrix4(matrix);};
+    const vp=[surface(0,height*.26),surface(0,0),surface(0,-height*.49)];veinGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(vp),15,.00028,5,false));
+    for(const t of [.25,.4,.56,.7])for(const side of [-1,1]){const y=height*(.3-.8*t),x=side*width*.39*(1-t),branch=[surface(0,y),surface(x*.55,y+height*.035),surface(x,y+height*.07)];veinGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(branch),6,.00013,4,false));}
+    const start=vine.getPoint(THREE.MathUtils.clamp(.12+v/750,0,1)),end=vp[0];veinGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([start,start.clone().lerp(end,.65).add(V(0,.002,.006)),end]),10,.00048,5,false));
   }
   mesh(mergeGeometries(leafGeos),V(),mat.leaf,'Twenty four separate curved leaves',plant);mesh(mergeGeometries(veinGeos),V(),mat.veins,'Leaf veins and petioles',plant);
   let lastWaxTime=-100;
