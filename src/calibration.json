@@ -1,39 +1,45 @@
 {
   "width": 1448,
   "height": 1086,
-  "focalPixels": 2528.4745658198367,
-  "fov": 24.24081377838426,
+  "focalPixels": 1804.191470914854,
+  "fov": 33.5,
   "position": [
-    0.8549934761211887,
-    0.21402702432642934,
-    1.913828134952398
+    -0.04,
+    0.235,
+    1.07
   ],
   "quaternion": [
-    -0.01392247027746797,
-    0.21459559147822332,
-    0.005247488697751979,
-    0.976589658352909
+    -0.05119942022154242,
+    -0.0009333524673076239,
+    -4.784988364678887e-05,
+    0.9986880123104204
   ],
   "referenceCorners": [
     [
-      357.0,
-      451.0
+      357,
+      451
     ],
     [
-      1222.0,
-      452.0
+      1222,
+      452
     ],
     [
-      1219.0,
-      750.0
+      1219,
+      750
     ],
     [
-      357.0,
-      706.0
+      357,
+      706
     ]
   ],
-  "cornerFitPixels": 0.0,
-  "radioWidth": 0.78,
-  "radioHeight": 0.2282614590449274,
-  "radioDepth": 0.14
+  "radioWidth": 0.52,
+  "radioHeight": 0.18,
+  "radioDepth": 0.11,
+  "target": [
+    -0.038,
+    0.125,
+    0
+  ],
+  "heroYaw": 0.06,
+  "calibrationBasis": "Physical cassette dimensions and reference composition; photograph has inconsistent perspective."
 }

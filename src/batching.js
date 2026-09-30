@@ -15,7 +15,7 @@ export function batchStatic(api){
   for(const set of sets.values()){
     if(set.meshes.length<2)continue;
     const geos=set.meshes.map(m=>{
-      const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();g.applyMatrix4(m.matrixWorld);
+      const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();g.applyMatrix4(new THREE.Matrix4().copy(set.parent.matrixWorld).invert().multiply(m.matrixWorld));
       if(!g.attributes.uv)g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count*2),2));
       return g;
     });

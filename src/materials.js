@@ -18,7 +18,7 @@ export function labelMaterial(text,{color='#c9c0b6',background=null,font='500 66
 }
 
 export function makeMaterials(){
-  const wood=new THREE.MeshPhysicalMaterial({color:0x875036,roughness:.32,metalness:0,clearcoat:.5,clearcoatRoughness:.29});
+  const wood=new THREE.MeshPhysicalMaterial({color:0xa37851,roughness:.24,metalness:0,clearcoat:.88,clearcoatRoughness:.17});
   wood.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGrain; varying vec3 vGrainNormal;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvGrain = position; vGrainNormal = normal;');
@@ -27,14 +27,14 @@ export function makeMaterials(){
       float grainNoise(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float grainValue(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(grainNoise(i),grainNoise(i+vec2(1.,0.)),f.x),mix(grainNoise(i+vec2(0.,1.)),grainNoise(i+1.),f.x),f.y);}
       vec2 woodUV(){vec3 n=abs(vGrainNormal);return n.y>n.z&&n.y>n.x?vGrain.xz:(n.z>n.x?vGrain.xy:vGrain.zy);}
-      float woodLine(vec2 p){float drift=grainValue(p*vec2(1.3,9.))*.034+grainValue(p*vec2(4.,24.))*.008;return pow(.5+.5*sin((p.y+drift)*480.),9.);}
+      float woodLine(vec2 p){float drift=.018*sin(p.x*9.+p.y*3.)+grainValue(p*vec2(1.1,4.))*.034+grainValue(p*vec2(3.,12.))*.008;return pow(.5+.5*sin((p.y+drift)*145.),9.);}
     `).replace('#include <color_fragment>',`#include <color_fragment>
       vec2 p=woodUV();
-      float rings=woodLine(p),fibres=grainValue(p*vec2(35.,1700.)),broad=grainValue(p*vec2(1.1,13.));
+      float rings=woodLine(p),fibres=grainValue(p*vec2(35.,1700.)),broad=grainValue(p*vec2(1.1,5.));
       float knot=exp(-dot((p-vec2(-.35,.43))*vec2(3.,14.),(p-vec2(-.35,.43))*vec2(3.,14.)));
-      diffuseColor.rgb*=mix(vec3(.38,.25,.17),vec3(1.13,.97,.78),broad)*(.86+.21*fibres-.30*rings-.17*knot);
+      diffuseColor.rgb*=mix(vec3(.65,.52,.40),vec3(1.08,1.,.89),broad)*(.86+.21*fibres-.16*rings-.17*knot);
     `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-      roughnessFactor=clamp(roughnessFactor+.075*woodLine(woodUV())+.04*grainValue(woodUV()*vec2(16.,280.)),.23,.46);
+      roughnessFactor=clamp(roughnessFactor+.075*woodLine(woodUV())+.04*grainValue(woodUV()*vec2(16.,280.)),.20,.34);
     `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
       float relief=woodLine(woodUV())*.00007+grainValue(woodUV()*vec2(35.,1700.))*.000022;
       vec3 wx=dFdx(-vViewPosition),wy=dFdy(-vViewPosition),r1=cross(wy,normal),r2=cross(normal,wx);
@@ -42,7 +42,7 @@ export function makeMaterials(){
       normal=normalize(abs(determinant)*normal-sign(determinant)*(dFdx(relief)*r1+dFdy(relief)*r2));
     `);
   };
-  wood.customProgramCacheKey=()=> 'procedural-walnut-v3';
+  wood.customProgramCacheKey=()=> 'procedural-lacquer-walnut-v4';
   const wall=new THREE.MeshStandardMaterial({color:0x82776d,roughness:.94});
   const plaster=canvasTexture(256,256,(ctx,w,h)=>{
     const data=ctx.createImageData(w,h),hash=(x,y)=>{const q=Math.sin(x*127.1+y*311.7)*43758.5453;return q-Math.floor(q);};
@@ -52,8 +52,8 @@ export function makeMaterials(){
   plaster.colorSpace=THREE.NoColorSpace;plaster.wrapS=plaster.wrapT=THREE.RepeatWrapping;plaster.repeat.set(15,11);
   wall.bumpMap=plaster;wall.bumpScale=.0016;
   return {
-    black:new THREE.MeshStandardMaterial({color:0x292b30,roughness:.43,metalness:.16}),
-    plastic:new THREE.MeshStandardMaterial({color:0x292b2e,roughness:.61,metalness:.06}),
+    black:new THREE.MeshStandardMaterial({color:0x444449,roughness:.36,metalness:.28}),
+    plastic:new THREE.MeshStandardMaterial({color:0x3a3a40,roughness:.61,metalness:.06}),
     rubber:new THREE.MeshStandardMaterial({color:0x08090d,roughness:.91}),
     chrome:new THREE.MeshStandardMaterial({color:0xc3c3bf,metalness:1,roughness:.19}),
     metal:new THREE.MeshStandardMaterial({color:0x343238,metalness:.83,roughness:.31}),
@@ -78,7 +78,7 @@ export function makeEnvironment(renderer,scene){
       const g=ctx.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,color);g.addColorStop(.6,color);g.addColorStop(1,'rgba(0,0,0,0)');
       ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
     };
-    softbox(180,210,72,180,'#7b67b3');softbox(750,220,38,180,'#e5a55a');
+    softbox(180,210,48,180,'#4c518d');softbox(750,220,80,180,'#f5b461');
     softbox(500,90,190,32,'#888690');softbox(30,320,15,100,'#ec8145');
     softbox(430,260,18,130,'#9492a3');
   });
@@ -89,7 +89,7 @@ export function makeEnvironment(renderer,scene){
 }
 
 export function posterMaterial(which,sourceTexture=null){
-  if(sourceTexture){const m=new THREE.MeshBasicMaterial({map:sourceTexture,side:THREE.DoubleSide,toneMapped:false});m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n if(vMapUv.x>1260.0/1448.0 && vMapUv.y<1.0-262.0/1086.0)diffuseColor.rgb=vec3(.001,.0005,.0006);');};m.customProgramCacheKey=()=> 'reference-printed-poster-v1';return m;}
+  if(sourceTexture){const m=new THREE.MeshBasicMaterial({map:sourceTexture,side:THREE.DoubleSide,toneMapped:false});m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n if(vMapUv.x>1278.0/1448.0){float ink=vMapUv.y>1.0-175.0/1086.0?smoothstep(.014,.05,max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)):0.;diffuseColor.rgb=mix(vec3(.001,.0005,.0006),diffuseColor.rgb,ink);}');};m.customProgramCacheKey=()=> 'reference-printed-poster-v2';return m;}
   const texture=canvasTexture(which===1?800:1024,1104,(ctx,w,h)=>{
     ctx.fillStyle=which===1?'#07060b':'#080609';ctx.fillRect(0,0,w,h);
     if(which===1){

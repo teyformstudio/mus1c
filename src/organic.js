@@ -18,19 +18,19 @@ export function buildOrganic(api){
   const base=profile([[0,700],[77,700],[77,695],[40,605],[75,522]]),vessel=profile([[75,522],[75,519],[40,290],[40,287]]),cap=profile([[42,290],[28,207],[26,204],[0,204]]);
   lathe(base,V(),mat.chrome,'Polished metal lava base',lava);
   const bottom=vessel[0][1],top=vessel.at(-1)[1],height=top-bottom,maxR=vessel[0][0],topR=vessel.at(-1)[0];
-  const glassMat=new THREE.MeshPhysicalMaterial({color:0xffffff,emissive:0x8c095d,emissiveIntensity:.12,transmission:.93,ior:1.46,thickness:.0015,roughness:.035,metalness:0,attenuationColor:0xd2b2e5,attenuationDistance:.30,side:THREE.DoubleSide,clearcoat:.5});
+  const glassMat=new THREE.MeshPhysicalMaterial({color:0x7b225a,emissive:0x460039,emissiveIntensity:.06,transparent:true,opacity:.14,transmission:0,ior:1.46,roughness:.025,metalness:.04,depthWrite:false,side:THREE.FrontSide,clearcoat:1});
   const glass=lathe([...vessel,...vessel.slice().reverse().map(([r,y])=>[r-.0012,y]),vessel[0]],V(),glassMat,'Hollow purple glass vessel',lava);glass.castShadow=false;
   lathe(cap,V(),mat.chrome,'Closed metal lava cap',lava);torus(V(0,bottom,0),maxR,.001,mat.brass,'Lower glass seat',lava,'y');torus(V(0,top,0),topR,.001,mat.brass,'Upper glass seat',lava,'y');
-  const waxMaterial=new THREE.MeshPhysicalMaterial({color:0xffbf36,emissive:0xff7617,emissiveIntensity:1.45,roughness:.38,clearcoat:.22});
+  const waxMaterial=new THREE.MeshBasicMaterial({color:0xff9a14,toneMapped:false});
   const wax=new MarchingCubes(32,waxMaterial,false,false,12000);wax.name='Continuous flowing and merging lava wax';wax.position.set(0,bottom+height/2,0);wax.scale.set(maxR-.002,height/2,maxR-.002);lava.add(wax);wax.castShadow=false;all.push(wax);
   const pool=cylinder(V(0,bottom+.002,0),maxR-.004,.003,mat.warm,'Lava heating glow',lava);pool.castShadow=false;
-  const lavaLight=new THREE.PointLight(0xff520c,.095,.75,2);lavaLight.position.copy(lavaPos).add(V(0,bottom+.01,0));scene.add(lavaLight);
-  const purple=new THREE.PointLight(0x3931ff,.17,2.1,2);purple.position.set(lavaPos.x-.035,.29,api.wallZ+.33);scene.add(purple);
-  const blue=new THREE.PointLight(0x163fff,.10,1.6,2);blue.position.copy(lavaPos).add(V(.075,.15,.025));scene.add(blue);
+  const lavaLight=new THREE.PointLight(0xff6412,.04,.75,2);lavaLight.position.copy(lavaPos).add(V(0,bottom+.01,0));scene.add(lavaLight);
+  const purple=new THREE.PointLight(0x3420ff,.085,2.1,2);purple.position.set(lavaPos.x-.035,.29,api.wallZ+.33);scene.add(purple);
+  const blue=new THREE.PointLight(0x163fff,.035,1.6,2);blue.position.copy(lavaPos).add(V(.075,.15,.025));scene.add(blue);
   contact(lavaPos,maxR*1.35,maxR*1.3,.32);solids.push({name:'lava lamp',center:lavaPos.clone().add(V(0,top/2,0)),half:V(maxR,top/2,maxR),yaw:0});
-  const lavaCable=new THREE.CatmullRomCurve3([lavaPos.clone().add(V(0,.002,-maxR*.7)),lavaPos.clone().add(V(-.06,.002,-.1)),V(-.79,.002,-.21),V(-.89,.026,api.wallZ+.004)]);mesh(new THREE.TubeGeometry(lavaCable,60,.0017,8,false),V(),mat.rubber,'Lava lamp power cord',assembly);
-  const lampPos=at(1410,677,'z',api.wallZ+.11);lampPos.y=0;lampPos.x-=.020;const lamp=group('Black metal desk lamp',assembly,lampPos),shadeWorld=at(1384,367,'z',lampPos.z),shadeCenter=shadeWorld.clone().sub(lampPos),shadeR=radiusForPixels(shadeWorld,118);
-  cylinder(V(0,.006,0),.064,.012,mat.black,'Weighted circular lamp base',lamp);torus(V(0,.009,0),.061,.0011,mat.metal,'Lamp base rim',lamp,'y');
+  const lavaCable=new THREE.CatmullRomCurve3([lavaPos.clone().add(V(0,.002,-maxR*.7)),lavaPos.clone().add(V(-.06,.002,-.1)),at(35,680,'y',.002),at(15,652,'z',api.wallZ+.004)]);mesh(new THREE.TubeGeometry(lavaCable,60,.0017,8,false),V(),mat.rubber,'Lava lamp power cord',assembly);
+  const lampPos=at(1410,677,'y',0);const lamp=group('Black metal desk lamp',assembly,lampPos),shadeWorld=at(1384,367,'z',lampPos.z),shadeCenter=shadeWorld.clone().sub(lampPos),shadeR=radiusForPixels(shadeWorld,118);
+  cylinder(V(0,.006,0),.049,.012,mat.black,'Weighted circular lamp base',lamp);torus(V(0,.009,0),.047,.0011,mat.metal,'Lamp base rim',lamp,'y');
   const elbow=at(1444,479,'z',lampPos.z).sub(lampPos),upper=shadeCenter.clone().add(V(.024,.002,-.007));
   for(const dx of [-.007,.007]){tube(V(dx,.026,0),elbow.clone().add(V(dx,0,0)),.0041,mat.metal,'Paired lower lamp arm',lamp);tube(elbow.clone().add(V(dx,0,0)),upper.clone().add(V(dx,0,0)),.0038,mat.metal,'Paired upper lamp arm',lamp);}
   cylinder(elbow,.009,.026,mat.black,'Adjustable arm hinge',lamp,'z');cylinder(V(0,.019,0),.010,.024,mat.black,'Lower lamp collar',lamp,'y',.006);
@@ -40,26 +40,29 @@ export function buildOrganic(api){
   const outer=[];for(let i=0;i<=32;i++){const a=i/32*Math.PI/2;outer.push([Math.max(.001,Math.sin(a)*shadeR),Math.cos(a)*shadeR*.82]);}const inner=outer.slice().reverse().map(([r,y])=>[Math.max(.0005,r-.0017),Math.max(.001,y-.0017)]);
   lathe([...outer,...inner],shadeCenter,mat.black,'Hollow domed metal shade',lamp);
   const bulb=mesh(new THREE.SphereGeometry(.011,32,18),shadeCenter.clone().add(V(0,-.006,0)),mat.warm,'Glowing desk lamp bulb',lamp,false);bulb.scale.y=.6;
-  const reflector=cylinder(shadeCenter.clone().add(V(0,.009,0)),shadeR*.72,.001,new THREE.MeshStandardMaterial({color:0xc7aa78,metalness:.88,roughness:.36,side:THREE.DoubleSide}),'Metal shade reflector',lamp);reflector.castShadow=false;
-  const warm=new THREE.PointLight(0xff9628,.85,2.5,2);warm.position.copy(shadeWorld).add(V(0,-.027,0));scene.add(warm);
-  const spot=new THREE.SpotLight(0xff9b32,1.25,3,Math.PI*.39,.75,2);spot.position.copy(shadeWorld).add(V(0,-.025,0));spot.target.position.set(.12,0,.11);scene.add(spot,spot.target);spot.castShadow=true;spot.shadow.mapSize.set(1024,1024);spot.shadow.bias=-.00012;spot.shadow.normalBias=.0013;spot.shadow.camera.near=.03;spot.shadow.camera.far=3;
-  const key=new THREE.DirectionalLight(0xb7adca,.58);key.position.set(-.3,.8,1.3);scene.add(key);scene.add(new THREE.HemisphereLight(0x5d4a8d,0x211113,.28));
-  const bounce=new THREE.PointLight(0xff8125,.070,1.4,2);bounce.position.set(.015,.13,.21);scene.add(bounce);
-  const cable=new THREE.CatmullRomCurve3([lampPos.clone().add(V(.020,.002,.020)),lampPos.clone().add(V(-.025,.002,-.018)),V(.377,.002,api.wallZ+.025),V(.376,.034,api.wallZ+.004)]);mesh(new THREE.TubeGeometry(cable,45,.0017,8,false),V(),mat.rubber,'Desk lamp power cord',assembly);contact(lampPos,.079,.079,.34);solids.push({name:'desk lamp base',center:lampPos.clone().add(V(0,.006,0)),half:V(.064,.006,.064),yaw:0});
+  const reflector=cylinder(shadeCenter.clone().add(V(0,.009,0)),shadeR*.72,.001,new THREE.MeshStandardMaterial({color:0xc7aa78,emissive:0xff7510,emissiveIntensity:.8,metalness:.25,roughness:.36,side:THREE.DoubleSide}),'Metal shade reflector',lamp);reflector.castShadow=false;
+  cylinder(shadeCenter.clone().add(V(0,-.001,0)),shadeR*.94,.0005,new THREE.MeshBasicMaterial({color:0xffa62b,toneMapped:false}),'Warm lit underside of the lamp shade',lamp);
+  const warm=new THREE.PointLight(0xff8614,.20,2.5,2);warm.position.copy(shadeWorld).add(V(0,-.027,0));scene.add(warm);
+  const spot=new THREE.SpotLight(0xff941c,.82,3,Math.PI*.39,.75,2);spot.position.copy(shadeWorld).add(V(0,-.025,0));spot.target.position.set(.10,0,.09);scene.add(spot,spot.target);spot.castShadow=true;spot.shadow.mapSize.set(1024,1024);spot.shadow.bias=-.00012;spot.shadow.normalBias=.0013;spot.shadow.camera.near=.03;spot.shadow.camera.far=3;
+  const key=new THREE.DirectionalLight(0xc0bad8,.92);key.position.set(-.3,.8,1.3);scene.add(key);scene.add(new THREE.HemisphereLight(0x8b7a9d,0x382113,.24));
+  const frontBlue=new THREE.PointLight(0x2545ff,.014,.65,2);frontBlue.position.set(-.29,.135,.16);scene.add(frontBlue);
+  const frontAmber=new THREE.PointLight(0xff9b27,.008,.65,2);frontAmber.position.set(.29,.14,.15);scene.add(frontAmber);
+  const bounce=new THREE.PointLight(0xff9824,.045,1.4,2);bounce.position.set(.015,.13,.21);scene.add(bounce);
+  const cable=new THREE.CatmullRomCurve3([lampPos.clone().add(V(.020,.002,.020)),lampPos.clone().add(V(-.025,.002,-.018)),V(.377,.002,api.wallZ+.025),V(.376,.034,api.wallZ+.004)]);mesh(new THREE.TubeGeometry(cable,45,.0017,8,false),V(),mat.rubber,'Desk lamp power cord',assembly);contact(lampPos,.062,.062,.34);solids.push({name:'desk lamp base',center:lampPos.clone().add(V(0,.006,0)),half:V(.049,.006,.049),yaw:0});
   for(const [x,y]of [[-.89,.026],[.376,.034]])box(V(x,y,api.wallZ+.004),[.018,.024,.008],mat.black,'Power plug at the wall',assembly,.002);
   const wallShift=api.wallZ+.938,shelfP=at(164,146,'z',api.wallZ+.10),shelfTop=shelfP.y+.011;
-  box(shelfP,[.44,.022,.17],mat.wood,'Wooden wall shelf',assembly,.001);
-  for(const x of [-.16,.16]){box(shelfP.clone().add(V(x,-.042,-.091)),[.008,.066,.016],mat.black,'Shelf wall bracket',assembly,.001);tube(shelfP.clone().add(V(x,-.062,-.090)),shelfP.clone().add(V(x,-.011,.053)),.003,mat.black,'Shelf diagonal brace',assembly);}
+  box(shelfP,[.285,.016,.13],mat.wood,'Wooden wall shelf',assembly,.001);
+  for(const x of [-.11,.11]){box(shelfP.clone().add(V(x,-.042,-.091)),[.008,.066,.016],mat.black,'Shelf wall bracket',assembly,.001);tube(shelfP.clone().add(V(x,-.062,-.090)),shelfP.clone().add(V(x,-.011,.053)),.003,mat.black,'Shelf diagonal brace',assembly);}
   const plant=group('Potted trailing heart leaf plant',assembly),leafGeos=[],veinGeos=[];
   let plantRoot;const plantRoots=[];
-  for(const [u,r]of [[50,.043],[178,.052]]){const p=at(u,119,'z',api.wallZ+.124);p.y=shelfTop;lathe([[0,0],[r*.66,0],[r*.75,.004],[r,.075],[r,.081],[r-.002,.081],[r-.006,.072],[r*.66,.008],[0,.008]],p,mat.brass,'Hollow metal plant pot',plant);cylinder(p.clone().add(V(0,.072,0)),r-.005,.003,mat.soil,'Potting soil',plant);torus(p.clone().add(V(0,.078,0)),r-.001,.0018,mat.brass,'Folded pot rim',plant,'y');plantRoot=p.clone().add(V(0,.073,0));plantRoots.push(plantRoot);}
+  for(const [u,r]of [[50,.029],[178,.035]]){const p=at(u,119,'z',api.wallZ+.124);p.y=shelfTop;lathe([[0,0],[r*.66,0],[r*.75,.004],[r,.075],[r,.081],[r-.002,.081],[r-.006,.072],[r*.66,.008],[0,.008]],p,mat.brass,'Hollow metal plant pot',plant);cylinder(p.clone().add(V(0,.072,0)),r-.005,.003,mat.soil,'Potting soil',plant);torus(p.clone().add(V(0,.078,0)),r-.001,.0018,mat.brass,'Folded pot rim',plant,'y');plantRoot=p.clone().add(V(0,.073,0));plantRoots.push(plantRoot);}
   const anchors=[[252,64,49,60],[327,44,53,49],[407,114,53,107],[322,171,64,90],[273,213,48,67],[401,224,36,71],[312,270,47,96],[427,270,53,113],[266,354,32,55],[350,324,43,95],[285,426,58,78],[390,415,69,64],[253,488,44,68],[329,517,47,89],[251,562,65,63],[292,602,49,64],[378,27,49,92],[143,17,66,55],[27,31,67,49],[275,35,48,58],[194,24,63,52],[93,10,58,56],[310,388,32,64],[307,102,51,55]];
-  const points=[plantRoot,plantRoot.clone().add(V(.035,.040,.012)),...[[280,68,-.81],[303,108,-.58],[305,206,-.49],[291,306,-.39],[310,399,-.31],[283,481,-.27],[276,571,-.22],[300,627,-.17]].map(([u,v,z])=>at(u,v,'z',z+wallShift))],vine=new THREE.CatmullRomCurve3(points);mesh(new THREE.TubeGeometry(vine,110,.0017,8,false),V(),mat.veins,'Vine growing from the soil',plant);
+  const points=[plantRoot,plantRoot.clone().add(V(.035,.040,.012)),...[[280,68,-.81],[303,108,-.58],[305,206,-.49],[291,306,-.39],[310,399,-.31],[283,481,-.27],[276,571,-.22],[300,627,-.17]].map(([u,v,z])=>at(u,v,'z',api.wallZ+.13+v/600*.20))],vine=new THREE.CatmullRomCurve3(points);mesh(new THREE.TubeGeometry(vine,110,.0017,8,false),V(),mat.veins,'Vine growing from the soil',plant);
   const canopy=new THREE.CatmullRomCurve3([plantRoots[0],plantRoots[0].clone().add(V(0,.07,.016)),...[[85,15],[170,12],[260,25],[325,45]].map(([u,v])=>at(u,v,'z',api.wallZ+.19))]);mesh(new THREE.TubeGeometry(canopy,70,.0014,7,false),V(),mat.veins,'Canopy branches connected to the left pot',plant);
   const upperVine=new THREE.CatmullRomCurve3([plantRoot,plantRoot.clone().add(V(.03,.07,.01)),...[[275,35],[355,25],[407,114],[390,220]].map(([u,v])=>at(u,v,'z',api.wallZ+.22))]);mesh(new THREE.TubeGeometry(upperVine,70,.0014,7,false),V(),mat.veins,'Upper plant stems rooted in the right pot',plant);
   const branchCurves=[vine,canopy,upperVine];let maxLeafAttachmentGap=0;
   for(let i=0;i<anchors.length;i++){
-    const [u,v,pw,ph]=anchors[i],z=(v<90?-.77:-.56+Math.min(v,600)/1800+(i%3)*.025)+wallShift,p=at(u,v,'z',z),width=Math.abs(at(u+pw/2,v,'z',z).x-at(u-pw/2,v,'z',z).x),height=Math.abs(at(u,v+ph/2,'z',z).y-at(u,v-ph/2,'z',z).y);
+    const [u,v,pw,ph]=anchors[i],z=api.wallZ+.13+Math.min(v,600)/600*.20+(i%3)*.012,p=at(u,v,'z',z),width=Math.abs(at(u+pw/2,v,'z',z).x-at(u-pw/2,v,'z',z).x),height=Math.abs(at(u,v+ph/2,'z',z).y-at(u,v-ph/2,'z',z).y);
     const s=new THREE.Shape();s.moveTo(0,.05);s.bezierCurveTo(.17,.24,.5,.17,.48,-.14);s.bezierCurveTo(.46,-.43,.18,-.54,0,-.66);s.bezierCurveTo(-.19,-.53,-.47,-.43,-.48,-.14);s.bezierCurveTo(-.5,.17,-.17,.24,0,.05);
     let g=subdividedLeaf(s);const pos=g.attributes.position,color=[],c=new THREE.Color().setHSL(.245+(i%4)*.016,.5,.145+(i%3)*.02);
     for(let j=0;j<pos.count;j++){const x=pos.getX(j),y=pos.getY(j),curve=.17*Math.max(0,1-(x/.50)**2)*Math.sin((y+.66)/.9*Math.PI)+.012*Math.sin(x*8+y*6);pos.setXYZ(j,x*width/.96,(y+.21)*height/.85,curve*height);const shade=.91+.07*Math.sin(y*13)+.025*Math.cos(x*24);color.push(c.r*shade,c.g*shade,c.b*shade);}g.setAttribute('color',new THREE.Float32BufferAttribute(color,3));g=mergeVertices(g,1e-7);g.computeVertexNormals();
@@ -70,9 +73,9 @@ export function buildOrganic(api){
     const end=vp[0];let start,nearest=Infinity;for(const curve of branchCurves)for(let k=0;k<=160;k++){const q=curve.getPoint(k/160),distance=q.distanceToSquared(end);if(distance<nearest){nearest=distance;start=q;}}const petiole=new THREE.CatmullRomCurve3([start,start.clone().lerp(end,.65).add(V(0,.005,.008)),end]);maxLeafAttachmentGap=Math.max(maxLeafAttachmentGap,petiole.getPoint(1).distanceTo(end));veinGeos.push(new THREE.TubeGeometry(petiole,12,.0010,7,false));
   }
   mesh(mergeGeometries(leafGeos),V(),mat.leaf,'Twenty four separate curved leaves',plant);mesh(mergeGeometries(veinGeos),V(),mat.veins,'Leaf veins and petioles',plant);
-  const smallBubbles=[];const bubbleMat=new THREE.MeshPhysicalMaterial({color:0xffc277,emissive:0xff7516,emissiveIntensity:.25,transparent:true,opacity:.34,roughness:.13,metalness:0,clearcoat:1,depthWrite:false});
+  const smallBubbles=[];const bubbleMat=new THREE.MeshPhysicalMaterial({color:0xffc277,emissive:0xff7516,emissiveIntensity:.9,transparent:true,opacity:.58,roughness:.045,metalness:0,clearcoat:1,depthWrite:false});
   const bubbles=group('Small slow rising bubbles inside the lava liquid',lava);bubbles.userData.dynamic=true;
-  for(let i=0;i<12;i++){const r=.00065+(i%4)*.00032,b=mesh(new THREE.SphereGeometry(r,12,8),V(),bubbleMat,'Small liquid bubble',bubbles,false);smallBubbles.push({mesh:b,phase:i*.137,r});}
+  for(let i=0;i<20;i++){const r=.0011+(i%4)*.00042,b=mesh(new THREE.SphereGeometry(r,12,8),V(),bubbleMat,'Small liquid bubble',bubbles,false);smallBubbles.push({mesh:b,phase:i*.137,r});}
   const dustCount=100,dustGeo=new THREE.BufferGeometry(),dustPositions=new Float32Array(dustCount*3),dustColors=new Float32Array(dustCount*3),dustSeeds=[];
   let seed=91;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
   for(let i=0;i<dustCount;i++){const p=[-.76+random()*1.35,.04+random()*.62,api.wallZ+.10+random()*.95];dustSeeds.push(p);dustPositions.set(p,i*3);const c=new THREE.Color(p[0]>.1?0xffb464:0x8d79ea);dustColors.set(c.toArray(),i*3);}
@@ -81,10 +84,10 @@ export function buildOrganic(api){
   const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({map:new THREE.CanvasTexture(dustCanvas),size:.0016,vertexColors:true,transparent:true,opacity:.31,depthWrite:false,blending:THREE.AdditiveBlending}));dust.name='Subtle floating dust in the colored light';assembly.add(dust);
   let lastWaxTime=-100;
   function update(time){
-    for(let i=0;i<smallBubbles.length;i++){const b=smallBubbles[i],t=(time*.017+b.phase)%1,y=bottom+.007+t*(height-.016),allowed=maxR+(topR-maxR)*t-.006,angle=i*2.399+time*.018;b.mesh.position.set(Math.cos(angle)*allowed*.52,y,Math.sin(angle)*allowed*.52);}
+    for(let i=0;i<smallBubbles.length;i++){const b=smallBubbles[i],t=(time*.017+b.phase)%1,y=bottom+.007+t*(height-.016),allowed=maxR+(topR-maxR)*t-.006,angle=i*2.399+time*.018;b.mesh.position.set(Math.cos(angle)*allowed*.40,y,allowed*.78);}
     for(let i=0;i<dustCount;i++){const p=dustSeeds[i];dustPositions[i*3]=p[0]+Math.sin(time*.035+i)*.012;dustPositions[i*3+1]=.04+(p[1]-.04+time*.0015)%.62;dustPositions[i*3+2]=p[2]+Math.cos(time*.027+i)*.009;}dustGeo.attributes.position.needsUpdate=true;
     if(Math.abs(time-lastWaxTime)<1/24)return;lastWaxTime=time;wax.reset();wax.addBall(.5,.105,.5,.90,12);
-    for(let i=0;i<3;i++){const phase=time*.064+[-.9,.16,1.1][i],y=.18+.64*(.5+.5*Math.sin(phase));wax.addBall(.5+.13*Math.sin(phase*1.23+i),y,.5+.085*Math.cos(phase*.91+i),[.9,1.1,.8][i]+.13*Math.sin(phase*.8+i),12);}
+    for(let i=0;i<3;i++){const phase=time*.084+[-.9,.16,1.1][i],y=.18+.64*(.5+.5*Math.sin(phase));wax.addBall(.5+.13*Math.sin(phase*1.23+i),y,.5+.085*Math.cos(phase*.91+i),[.9,1.1,.8][i]+.13*Math.sin(phase*.8+i),12);}
     const size=wax.size;for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){const yy=y/size,xx=(x/size-.5)*2,zz=(z/size-.5)*2,r=(maxR+(topR-maxR)*yy-.0025)/(maxR-.002);if(yy<.022||yy>.975||xx*xx+zz*zz>r*r)wax.field[z*size*size+y*size+x]=0;}wax.update();
   }
   function audit(){const pos=wax.geometry.attributes.position;let overflow=0;for(let i=0;i<wax.geometry.drawRange.count;i++){const y=(pos.getY(i)+1)/2,r=(maxR+(topR-maxR)*y-.001)/(maxR-.002);overflow=Math.max(overflow,Math.hypot(pos.getX(i),pos.getZ(i))-r);}return {waxVertices:wax.geometry.drawRange.count,waxOverflow:overflow,lavaGlassHeight:height,smallLavaBubbles:smallBubbles.length,dustParticles:dustCount,maxLeafAttachmentGap};}

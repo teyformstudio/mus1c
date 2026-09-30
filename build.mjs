@@ -9,6 +9,7 @@ for(const name of ['reference','posters']){
   const ext=['grille','foliage','foliageResidual'].includes(name)?'png':'jpg';
   assets[name]=`data:image/${ext==='jpg'?'jpeg':'png'};base64,${fs.readFileSync(path.join(root,'public',`${name}.${ext}`)).toString('base64')}`;
 }
+assets.cassette='data:model/gltf-binary;base64,'+fs.readFileSync(path.join(root,'public/assets/cassette.glb')).toString('base64');
 const bundle=fs.readFileSync(path.join(root,'bundle.js'),'utf8').replaceAll('</script','<\\/script');
 const html=fs.readFileSync(path.join(root,'template.html'),'utf8').replace('__ASSETS__',()=>JSON.stringify(assets)).replace('__BUNDLE__',()=>bundle);
 fs.writeFileSync(path.join(root,'../output/sharp-qt88-scene.html'),html);

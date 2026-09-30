@@ -22,7 +22,7 @@ const chromium=require('@sparticuz/chromium');
  await page.click('#compare');await page.click('#options');await page.uncheck('#photo-texture');await page.waitForTimeout(250);
  await page.check('#photo-texture');await page.check('#wireframe');await page.waitForTimeout(250);await page.uncheck('#wireframe');await page.click('#close-settings');
  await page.click('#reset');await page.waitForTimeout(800);
- const position=await page.evaluate(()=>window.sceneDiagnostics().camera);if(position.some((v,i)=>Math.abs(v-[.8549934761211887,.21402702432642934,1.913828134952398][i])>1e-5))throw Error('Camera reset did not restore the original pose');
+ const pose=await page.evaluate(()=>window.sceneDiagnostics());if(pose.camera.some((v,i)=>Math.abs(v-pose.referenceCamera[i])>1e-5))throw Error('Camera reset did not restore the original pose');
  if(process.argv.includes('--export')){
   const full=await page.evaluate(()=>window.exportScene(false));fs.writeFileSync('/workspace/scratch/d927402bf6c7/output/sharp-qt88-scene.glb',Buffer.from(full,'base64'));
   const hero=await page.evaluate(()=>window.exportScene(true));fs.writeFileSync('/workspace/scratch/d927402bf6c7/output/sharp-qt88-recorder.glb',Buffer.from(hero,'base64'));

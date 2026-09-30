@@ -6,9 +6,9 @@ import {buildProps} from './props.js';
 import {buildOrganic} from './organic.js';
 import {batchStatic} from './batching.js';
 
-export function buildScene({scene,refCamera,config,posterTexture}){
+export function buildScene({scene,refCamera,config,posterTexture,cassetteAsset}){
   const api=geometryTools({scene,refCamera,config,mat:makeMaterials()});
-  api.posterTexture=posterTexture;api.wallZ=-.65;
+  api.posterTexture=posterTexture;api.cassetteAsset=cassetteAsset;api.wallZ=-.38;
   const radio=buildRadio(api);buildProps(api);const organic=buildOrganic(api);
   const batch=batchStatic(api);
   const {all,assembly,hero,V}=api;
@@ -17,7 +17,7 @@ export function buildScene({scene,refCamera,config,posterTexture}){
   function setWireframe(enabled){for(const m of all){if(m.isMarchingCubes)continue;if(enabled&&!m.userData.wire){const wire=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry,28),new THREE.LineBasicMaterial({color:0x70dcca,transparent:true,opacity:.6}));m.add(wire);m.userData.wire=wire;}if(m.userData.wire)m.userData.wire.visible=enabled;}}
   function update(time,lavaTime=time){radio.update(time);organic.update(lavaTime);assembly.updateMatrixWorld(true);}
   function setCamera(position){if(api.backdrop)api.backdrop.visible=position.z>api.wallZ+.015&&position.x<api.cornerX+Math.tan(.30)*(position.z-api.wallZ)-.014;}
-  function audit(){return {...api.auditSolids(),photoProjectedSurfaces:0,referencePrintedPosters:1,wallBehindRecorderZ:api.wallZ,roomCorner:true,tableTopY:0,closedCDCases:2,cdCaseThickness:.0128,cassetteCaseThickness:.0205,cassetteCases:3,cassetteDecks:2,rotatingReels:4,individualLeaves:organic.leafCount,...organic.audit(),...radio.audit(),...batch};}
+  function audit(){return {...api.auditSolids(),photoProjectedSurfaces:0,referencePrintedPosters:1,wallBehindRecorderZ:api.wallZ,roomCorner:true,tableTopY:0,closedCDCases:2,cdCaseThickness:.0128,cassetteCaseThickness:.0175,cassetteCases:3,cassetteDecks:2,rotatingReels:4,individualLeaves:organic.leafCount,...organic.audit(),...radio.audit(),...batch};}
   update(0);
   return {assembly,hero,all,projected:[],focus:V(0,config.radioHeight*.51,.015),interactive:api.interactive,state:radio.state,transport:radio.transport,update,setCamera,setPhoto,setWireframe,audit,at:api.at,organic};
 }

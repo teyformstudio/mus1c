@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import {prepareCassette} from './cassette.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { buildScene } from './objects.js';
 import config from './calibration.json';
@@ -38,7 +40,7 @@ controls.maxPolarAngle=Math.PI*.56;controls.minPolarAngle=.08;controls.zoomSpeed
 controls.screenSpacePanning=true;
 const initialPosition=refCamera.position.clone();
 const originalForward=new THREE.Vector3(0,0,-1).applyQuaternion(refCamera.quaternion);
-const originalTarget=initialPosition.clone().addScaledVector(originalForward,2.1);
+const originalTarget=initialPosition.clone().addScaledVector(originalForward,config.position[2]);
 // Matching the reference camera's roll is necessary for pixel-aligned reset.
 camera.up.set(0,1,0).applyQuaternion(refCamera.quaternion);
 controls.target.copy(originalTarget);
@@ -46,7 +48,9 @@ controls.update();
 
 makeEnvironment(renderer,scene);
 const posterTexture=await new THREE.TextureLoader().loadAsync(assets.posters);posterTexture.colorSpace=THREE.SRGBColorSpace;posterTexture.anisotropy=8;
-const model=buildScene({scene,refCamera,config,posterTexture});
+const cassetteGLTF=await new GLTFLoader().loadAsync(assets.cassette);
+const cassetteAsset=prepareCassette(cassetteGLTF.scene);
+const model=buildScene({scene,refCamera,config,posterTexture,cassetteAsset});
 const sound=new SoundDeck();
 let startTime=performance.now(),fixedTime=null,lavaPaused=false,lavaPauseTime=0,lavaOffset=0;
 const compare=document.getElementById('comparison');compare.src=assets.reference;
@@ -65,7 +69,7 @@ function reset(instant=false){
 }
 function focus(){
   camera.up.set(0,1,0);
-  goTo(new THREE.Vector3(.38,.26,1.55),model.focus);
+  goTo(new THREE.Vector3(-.15,.23,.78),model.focus);
   document.getElementById('view-label').textContent='Магнитофон';
 }
 document.getElementById('reset').onclick=()=>reset();
@@ -148,7 +152,7 @@ window.setInspectionCamera=(position,target,fov=config.fov)=>{animation=null;cam
 window.controlLocations=()=>model.interactive.map(m=>{const p=m.getWorldPosition(new THREE.Vector3()).project(camera),r=renderer.domElement.getBoundingClientRect();return {action:m.userData.action,deck:m.userData.deck,x:r.left+(p.x+1)*r.width/2,y:r.top+(1-p.y)*r.height/2};});
 window.inspectAngle=(angle)=>{
   animation=null;camera.up.set(0,1,0);controls.target.copy(model.focus);
-  camera.position.set(Math.sin(angle)*1.7,.38,Math.cos(angle)*1.7);controls.update();renderer.render(scene,camera);
+  camera.position.set(Math.sin(angle)*.94,.30,Math.cos(angle)*.94);controls.update();renderer.render(scene,camera);
 };
 window.exportScene=async heroOnly=>{
   model.setWireframe(false);model.setPhoto(true);
@@ -161,7 +165,7 @@ window.exportScene=async heroOnly=>{
   const source=heroOnly?model.hero:model.assembly;
   const exportRoot=new THREE.Scene();
   exportRoot.add(source.clone(true));exportRoot.add(refCamera.clone());
-  exportRoot.userData={title:'Sharp QT88 procedural reconstruction',units:'metres',reference:'Composition inspired by the supplied photograph',materials:'Procedural geometry and original generated graphics'};
+  exportRoot.userData={title:'Sharp QT88 procedural reconstruction',units:'metres',reference:'Composition inspired by the supplied photograph',materials:'Procedural geometry, original generated graphics and CC0 cassette by Oday Abuzaeed / Poly Haven'};
   const data=await new GLTFExporter().parseAsync(exportRoot,{binary:true,onlyVisible:true,maxTextureSize:2048});
   for(const [m,mat]of old){m.material.dispose();m.material=mat;}
   model.setPhoto(photoEnabled);model.setWireframe(wireframe);
