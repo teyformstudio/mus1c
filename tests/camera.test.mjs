@@ -45,11 +45,11 @@ test('Esc releases pointer lock, blocks menu shortcuts and restores orbit withou
   installDOM();const element=pointerLockElement(),ref=createReferenceCamera(config),rig=createCameraController(ref,element,config);
   const model={focus:new THREE.Vector3(),interactive:[],state:{},setPhoto(){},setWireframe(){}},sound={};
   const ui=bindSceneUI({renderer:{domElement:element},cameraRig:rig,refCamera:ref,config,model,sound,assets:{reference:'test'},setLavaPaused(){},render(){}});
-  document.getElementById('compare').onclick();assert.equal(rig.controls.enabled,false);
+  document.getElementById('camera-menu').onclick();assert.equal(ui.getState().menu,'camera');assert.equal(rig.controls.enabled,true);
   ui.reset(true);assert.equal(rig.controls.enabled,true);assert.equal(ui.getState().comparing,false);
-  document.getElementById('settings').hidden=false;document.getElementById('fly').onclick();
+  document.getElementById('camera-menu').onclick();document.getElementById('fly').onclick();
   assert.equal(ui.getState().cameraMode,'fly');assert.equal(element.style.cursor,'none');assert.equal(rig.controls.enabled,false);
-  assert(!document.getElementById('settings').hidden);assert(document.getElementById('controls-dock').inert);assert(document.getElementById('interface').classList.contains('fly-mode'));
+  assert(document.getElementById('camera-panel').hidden);assert(document.getElementById('controls-dock').inert);assert(document.getElementById('interface').classList.contains('fly-mode'));
   rig.update(0);document.dispatch('mousemove',{movementX:-250,movementY:200});
   for(let frame=1;frame<=60;frame++)rig.update(frame*1000/60);
   const position=rig.camera.position.clone(),rotation=rig.camera.quaternion.clone();

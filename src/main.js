@@ -30,7 +30,7 @@ async function start(){
   scene.traverse(light=>{if(light.isLight&&light.castShadow){const size=Math.min(4096,renderer.capabilities.maxTextureSize);light.shadow.mapSize.set(size,size);}});
   const reflections=createLacquerReflectionPass({scene,model,renderer});
   const resolution=createResolutionController(renderer,viewport,cameraRig.camera,config.width/config.height);
-  const cinematic=createCinematicRenderer({renderer,scene,model,camera:cameraRig.camera,config});
+  const cinematic=createCinematicRenderer({renderer,scene,model,camera:cameraRig.camera,config,onStyleChange:()=>reflections.reset()});
   let ui;
   const loop=createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,reflections,cinematic,status,getViewState:()=>ui.getState()});
   ui=bindSceneUI({renderer,cameraRig,refCamera,config,model,sound,assets,cinematic,setLavaPaused:loop.setLavaPaused,render:loop.render});

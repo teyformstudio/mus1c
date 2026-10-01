@@ -12,8 +12,10 @@ test('the hosted page is complete and its runtime and images are present without
   assert(Buffer.byteLength(html)<32*1024);
   assert(!html.includes('id="options"'));assert(!html.includes('id="close-settings"'));
   const dock=html.slice(html.indexOf('<section id="controls-dock"'),html.indexOf('</section>'));
-  for(const id of ['reset','focus','compare','fly','sound','info','preset-0','preset-1','fullscreen','view-table','view-corner','view-cassettes','view-collection','photo-texture','wireframe','motion','volume'])assert(dock.includes(`id="${id}"`),`${id} is visible in the bottom dock`);
-  assert(!dock.includes(' hidden'));
+  const toolbar=dock.match(/<nav class="toolbar"[^>]*>([\s\S]*?)<\/nav>/)[1];
+  assert.equal((toolbar.match(/<button /g)||[]).length,2);assert(toolbar.includes('id="camera-menu"'));assert(toolbar.includes('id="presets-menu"'));
+  for(const id of ['camera-panel','presets-panel'])assert(dock.match(new RegExp(`<div id="${id}"[^>]* hidden`)));
+  for(const id of ['compare','sound','info','fullscreen','photo-texture','wireframe','motion','volume','hint'])assert(!html.includes(`id="${id}"`));
   const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];assert.equal(scripts.length,2);
   const context={window:{}};vm.runInNewContext(scripts[0][2],context);
   const {reference,posters,clubPosters,gumInserts}=context.window.SCENE_ASSETS;
@@ -48,5 +50,5 @@ test('project statistics report the actual packaged bytes and source lines witho
   }
   assert.equal(stats.projectBytes,total);assert.equal(stats.deploymentBytes,deployment);
   assert.equal(stats.codeLines,code);assert.equal(stats.sceneLines,scene);assert.equal(stats.projectFiles,files.length);
-  assert(html.includes('<aside id="project-info" hidden'));assert(!html.includes('__PROJECT_INFO__'));
+  assert(!html.includes('id="project-info"'));assert(!html.includes('__PROJECT_INFO__'));
 });

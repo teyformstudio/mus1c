@@ -5,13 +5,14 @@ import {createCinematicRenderer} from '../src/cinematic.js';
 
 function recordingRenderer(scene){
   let target=null,color=new T.Color(0x090709),alpha=1;
-  const focusDraws=[],depthDraws=[];
-  return {focusDraws,depthDraws,capabilities:{maxSamples:2},autoClear:true,outputColorSpace:T.SRGBColorSpace,toneMapping:T.ACESFilmicToneMapping,toneMappingExposure:.9,
+  const focusDraws=[],depthDraws=[],paintDraws=[];
+  return {focusDraws,depthDraws,paintDraws,capabilities:{maxSamples:2},autoClear:true,outputColorSpace:T.SRGBColorSpace,toneMapping:T.ACESFilmicToneMapping,toneMappingExposure:.9,
     getPixelRatio:()=>1,getSize:v=>v.set(900,675),getDrawingBufferSize:v=>v.set(900,675),getRenderTarget:()=>target,setRenderTarget(value){target=value;},
     getClearColor:c=>c.copy(color),getClearAlpha:()=>alpha,setClearAlpha:value=>{alpha=value;},setClearColor:(c,a=alpha)=>{color.set(c);alpha=a;},clear(){},
     render(object){
       if(object===scene){if(scene.overrideMaterial)depthDraws.push(scene.overrideMaterial);return;}
-      if(object.material?.uniforms?.focus)focusDraws.push(object.material.uniforms.focus.value);
+      if(object.material?.uniforms?.focus&&object.material.uniforms.tColor)focusDraws.push(object.material.uniforms.focus.value);
+      if(object.material?.uniforms?.focusBand)paintDraws.push(object.material.uniforms.focus.value);
     }
   };
 }
@@ -32,11 +33,13 @@ test('focus stays fixed when the camera moves, the recorder moves and presets sw
   presentation.dispose();hero.geometry.dispose();hero.material.dispose();
 });
 
-test('default presentation uses the existing direct renderer without allocating postprocessing',()=>{
-  let renders=0;
-  const renderer={render(){renders++;}},scene=new T.Scene(),camera=new T.PerspectiveCamera();
-  const presentation=createCinematicRenderer({renderer,scene,camera});
-  presentation.render(0);presentation.setPreset(0);presentation.render(10);
-  assert.equal(renders,2);assert.equal(presentation.audit().postProcessingPixels,0);
-  assert.equal(presentation.preset,0);presentation.dispose();
+test('main view uses cinematic processing and cartoon layers over its fixed lens without moving the camera',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,4/3,.005,12),renderer=recordingRenderer(scene);
+  const presentation=createCinematicRenderer({renderer,scene,camera}),pose=camera.position.clone();
+  presentation.render(0);assert.equal(presentation.preset,0);assert(presentation.audit().cinematic);
+  assert.equal(presentation.audit().postProcessingPixels,900*675);assert.equal(renderer.paintDraws.length,0);
+  presentation.setPreset(1);presentation.render(10);assert(presentation.audit().cartoon);assert.deepEqual(renderer.paintDraws,[.8]);
+  presentation.setPreset(0);presentation.render(20);assert(!presentation.audit().cartoon);assert.deepEqual(renderer.paintDraws,[.8]);
+  assert.deepEqual(renderer.focusDraws,[.8,.8,.8]);assert(camera.position.equals(pose));assert.equal(presentation.audit().bloomStrength,.085);
+  presentation.dispose();
 });
