@@ -58,13 +58,17 @@ test('local reflections capture the room once and restore the recorder, render t
     getRenderTarget:()=>target,getActiveCubeFace:()=>face,getActiveMipmapLevel:()=>mip,
     setRenderTarget(next,nextFace=0,nextMip=0){target=next;face=nextFace;mip=nextMip;},
     compile(){},
-    render(object,camera){if(object===scene){assert.equal(model.hero.visible,false);assert.equal(this.shadowMap.needsUpdate,false);calls.push(camera.getWorldPosition(new T.Vector3()));}},
+    render(object,camera){if(object===scene){assert.equal(model.hero.visible,false);assert.equal(this.shadowMap.needsUpdate,false);
+      const cards=scene.getObjectByName('Optical reflection cards');assert.equal(cards.children.length,3);
+      for(const card of cards.children){assert(card.material.color.r>1&&card.material.color.b>1);assert.equal(card.castShadow,false);}
+      calls.push(camera.getWorldPosition(new T.Vector3()));}},
   };
-  const environment=captureCassetteReflections(renderer,scene,model);
+  const environment=captureCassetteReflections(renderer,scene,model,createReferenceCamera(config));
   assert.equal(calls.length,6);
   const expected=model.hero.localToWorld(new T.Vector3(0,.085,.035));
   for(const position of calls)assert(position.distanceTo(expected)<1e-8);
   assert(model.hero.visible);assert.equal(renderer.shadowMap.needsUpdate,true);assert.equal(renderer.shadowMap.autoUpdate,false);assert.equal(target,previousTarget);
+  assert.equal(scene.getObjectByName('Optical reflection cards'),undefined,'pseudo lights exist only in the optical map');
   for(const pane of panes)assert.equal(pane.material.envMap,environment.texture);
   environment.dispose();previousTarget.dispose();
 });

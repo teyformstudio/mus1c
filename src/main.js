@@ -36,7 +36,7 @@ async function start(){
   ui.reset(true);loop.render();
   // The first complete render initializes the cached room shadows. Capture
   // those shadows with the room before switching the optical materials over.
-  captureCassetteReflections(renderer,scene,model);reflections.reset();
+  captureCassetteReflections(renderer,scene,model,refCamera);reflections.reset();
   loop.render();loop.start();
   status.hidden=true;document.getElementById('interface').hidden=false;window.SCENE_READY=true;
 }
