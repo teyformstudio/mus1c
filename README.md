@@ -10,7 +10,7 @@ npm test
 npm run build
 ```
 
-The build writes the self-contained scene to `dist/index.html` and the standalone output. Both use the same assets and bundle.
+The build writes a small hosted page to `dist/index.html`, its runtime to `dist/scene.js`, and the unchanged JPEGs to `dist/assets/`. A separate self-contained output is also generated. Both use the same scene assets and code. Every hosted file must stay below 4 MiB; tests verify complete HTML, parseable JavaScript and all referenced images to prevent a truncated page from remaining at the loading screen.
 
 ## Code boundaries
 
