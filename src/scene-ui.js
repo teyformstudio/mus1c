@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import {inspectionViews} from './camera.js';
+import {bindProjectInfo} from './project-info.js';
 
 export function bindSceneUI({renderer,cameraRig,refCamera,config,model,sound,assets,setLavaPaused,render}){
 const {camera,controls,fly,initialPosition,originalTarget}=cameraRig;
 const ids=['comparison','compare','reset','focus','photo-texture','wireframe','sound','volume','motion','fullscreen','fly','fly-hint','camera-status','controls-dock','interface','hint','view-label',...Object.keys(inspectionViews)];
 const ui=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
+const projectInfo=bindProjectInfo();
 const compare=ui.comparison;compare.src=assets.reference;
 let comparing=false,photoEnabled=true,wireframe=false;
 function setViewLabel(text){if(ui['view-label'].textContent!==text)ui['view-label'].textContent=text;}
@@ -90,11 +92,12 @@ controls.addEventListener('change',()=>{if(!cameraRig.transitioning)setViewLabel
 window.addEventListener('keydown',e=>{
   if(fly.active||fly.pending)return;
   if(e.code==='Escape'){
+    projectInfo.close();
     if(comparing)ui.compare.click();return;
   }
   if(e.target.matches('input,button,textarea,select')||e.target.isContentEditable)return;
   if(e.code==='KeyR'){reset();e.preventDefault();}
   if(e.code==='KeyF'){focus();e.preventDefault();}
 });
-return {reset,focus,syncTransport,getState:()=>({comparing,photoEnabled,wireframe,cameraMode:fly.active?'fly':'orbit',mouseInput:fly.inputMode})};
+return {reset,focus,syncTransport,getState:()=>({comparing,photoEnabled,wireframe,infoVisible:projectInfo.visible,cameraMode:fly.active?'fly':'orbit',mouseInput:fly.inputMode})};
 }

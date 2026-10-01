@@ -1,0 +1,7 @@
+{
+  "requestIterations": 56,
+  "requestCountBasis": "Все сообщения пользователя по проекту с первого запроса, включая уточнения, вопросы и запрос этой панели; служебный контекст не учитывается.",
+  "computeSeconds": null,
+  "tokens": null,
+  "costUsd": null
+}

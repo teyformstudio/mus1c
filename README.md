@@ -12,6 +12,8 @@ npm run build
 
 The build writes a small hosted page to `dist/index.html`, its runtime to `dist/scene.js`, and the unchanged JPEGs to `dist/assets/`. A separate self-contained output is also generated. Both use the same scene assets and code. Every hosted file must stay below 4 MiB; tests verify complete HTML, parseable JavaScript and all referenced images to prevent a truncated page from remaining at the loading screen.
 
+The bottom **Информация** button toggles small project statistics in the top-right corner. `project-history.json` records the number of user project requests from the first prompt, including questions and clarifications; update this count when incorporating another request. AI compute time, total tokens and billed cost stay `null` until a genuine session usage record is available. They are shown as unknown, never inferred from elapsed wall time or API prices. `tools/project-metrics.mjs` measures source files, packaged assets and deployment at build time, excluding dependencies, git data and temporary files. Physical code lines include comments and blank lines in app sources, tests and tools, excluding generated bundles. The saved-version count includes the source revision being published when there are pending source changes. Esc closes the panel outside camera flight.
+
 ## Code boundaries
 
 - `main.js`: startup and composition.

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
 
 test('the hosted page is complete and its runtime and images are present without truncation',()=>{
   const dist=new URL('../dist/',import.meta.url),html=fs.readFileSync(new URL('index.html',dist),'utf8');
@@ -10,7 +12,7 @@ test('the hosted page is complete and its runtime and images are present without
   assert(Buffer.byteLength(html)<32*1024);
   assert(!html.includes('id="options"'));assert(!html.includes('id="close-settings"'));
   const dock=html.slice(html.indexOf('<section id="controls-dock"'),html.indexOf('</section>'));
-  for(const id of ['reset','focus','compare','fly','sound','fullscreen','view-table','view-corner','view-cassettes','view-collection','photo-texture','wireframe','motion','volume'])assert(dock.includes(`id="${id}"`),`${id} is visible in the bottom dock`);
+  for(const id of ['reset','focus','compare','fly','sound','info','fullscreen','view-table','view-corner','view-cassettes','view-collection','photo-texture','wireframe','motion','volume'])assert(dock.includes(`id="${id}"`),`${id} is visible in the bottom dock`);
   assert(!dock.includes(' hidden'));
   const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];assert.equal(scripts.length,2);
   const context={window:{}};vm.runInNewContext(scripts[0][2],context);
@@ -24,4 +26,25 @@ test('the hosted page is complete and its runtime and images are present without
   const runtime=fs.readFileSync(new URL('scene.js',dist),'utf8');
   assert(Buffer.byteLength(runtime)<4*1024*1024);assert(runtime.includes('SCENE_READY'));
   assert.doesNotThrow(()=>new vm.Script(runtime));
+});
+
+test('project statistics report the actual packaged bytes and source lines without inventing usage',()=>{
+  const root=new URL('../',import.meta.url),html=fs.readFileSync(new URL('dist/index.html',root),'utf8');
+  const context={window:{}};vm.runInNewContext([...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)][0][1],context);
+  const stats=context.window.PROJECT_INFO,history=JSON.parse(fs.readFileSync(new URL('project-history.json',root)));
+  assert.equal(stats.requestIterations,history.requestIterations);
+  for(const key of ['computeSeconds','tokens','costUsd'])assert.equal(stats[key],null,`${key} requires a session usage record`);
+  const files=[...new Set(execFileSync('git',['ls-files','--cached','--others','--exclude-standard','-z'],{cwd:root,encoding:'utf8'}).split('\0').filter(Boolean))].filter(name=>fs.existsSync(new URL(name,root)));
+  let total=0,deployment=0,code=0,scene=0;
+  for(const name of files){
+    const data=fs.readFileSync(new URL(name,root));total+=data.length;
+    if(name.startsWith('dist/')){deployment+=data.length;continue;}
+    if(['.js','.mjs','.cjs','.py','.html','.css','.ts','.tsx','.jsx'].includes(path.extname(name))){
+      const text=data.toString(),count=(text.match(/\n/g)||[]).length+Number(text.length>0&&!text.endsWith('\n'));
+      code+=count;if(name.startsWith('src/'))scene+=count;
+    }
+  }
+  assert.equal(stats.projectBytes,total);assert.equal(stats.deploymentBytes,deployment);
+  assert.equal(stats.codeLines,code);assert.equal(stats.sceneLines,scene);assert.equal(stats.projectFiles,files.length);
+  assert(html.includes('<aside id="project-info" hidden'));assert(!html.includes('__PROJECT_INFO__'));
 });

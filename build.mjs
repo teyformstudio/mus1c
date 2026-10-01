@@ -2,7 +2,9 @@ import {build} from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {collectProjectMetrics,directoryMetrics} from './tools/project-metrics.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
+const projectMetrics=collectProjectMetrics(root);
 await build({entryPoints:[path.join(root,'src/main.js')],bundle:true,format:'iife',target:'es2022',outfile:path.join(root,'bundle.js'),minify:true});
 const posters=['fsol-poster','after-hours-poster','jungle-poster'],inserts=['turbo-porsche','turbo-ferrari','turbo-carrera','donald-duck'];
 const imageNames=['reference',...posters,...inserts];
@@ -11,18 +13,28 @@ function assetMap(url){
 }
 const bundle=fs.readFileSync(path.join(root,'bundle.js'),'utf8').replaceAll('</script','<\\/script');
 const template=fs.readFileSync(path.join(root,'template.html'),'utf8');
-const render=(assets,runtime)=>template.replace('__ASSETS__',()=>JSON.stringify(assets)).replace('__SCENE_RUNTIME__',()=>runtime);
+const render=(assets,runtime,metrics)=>template.replace('__ASSETS__',()=>JSON.stringify(assets)).replace('__PROJECT_INFO__',()=>JSON.stringify(metrics)).replace('__SCENE_RUNTIME__',()=>runtime);
 const inlineAssets=assetMap(name=>`data:image/jpeg;base64,${fs.readFileSync(path.join(root,'public',`${name}.jpg`)).toString('base64')}`);
-fs.writeFileSync(path.join(root,'../output/sharp-qt88-scene.html'),render(inlineAssets,`<script>${bundle}</script>`));
 
 // Keep hosted files separate: embedding every image made the HTML vulnerable to truncation.
 const dist=path.join(root,'dist');fs.mkdirSync(path.join(dist,'assets'),{recursive:true});
 for(const name of imageNames)fs.copyFileSync(path.join(root,'public',`${name}.jpg`),path.join(dist,'assets',`${name}.jpg`));
 fs.copyFileSync(path.join(root,'bundle.js'),path.join(dist,'scene.js'));
-const html=render(assetMap(name=>`./assets/${name}.jpg`),'<script src="./scene.js" defer></script>');
-fs.writeFileSync(path.join(dist,'index.html'),html);
+let metrics={...projectMetrics,projectBytes:0,deploymentBytes:0,projectFiles:0},html,settled=false;
+// The HTML contains its own size; a short fixed-point pass makes the byte totals exact.
+for(let pass=0;pass<8;pass++){
+  html=render(assetMap(name=>`./assets/${name}.jpg`),'<script src="./scene.js" defer></script>',metrics);
+  fs.writeFileSync(path.join(dist,'index.html'),html);
+  const deployment=directoryMetrics(dist),projectBytes=projectMetrics.sourceBytes+deployment.bytes,projectFiles=projectMetrics.sourceFiles+deployment.files;
+  if(metrics.projectBytes===projectBytes&&metrics.deploymentBytes===deployment.bytes&&metrics.projectFiles===projectFiles){settled=true;break;}
+  metrics={...metrics,projectBytes,deploymentBytes:deployment.bytes,projectFiles};
+}
+if(!settled)throw new Error('Project size statistics did not converge');
+fs.mkdirSync(path.join(root,'../output'),{recursive:true});
+fs.writeFileSync(path.join(root,'../output/sharp-qt88-scene.html'),render(inlineAssets,`<script>${bundle}</script>`,metrics));
 for(const name of ['index.html','scene.js',...imageNames.map(name=>`assets/${name}.jpg`)]){
   const bytes=fs.statSync(path.join(dist,name)).size;
   if(bytes>=4*1024*1024)throw new Error(`Hosted file exceeds the build limit: ${name}`);
 }
 console.log(`Hosted scene built: ${(Buffer.byteLength(html)/1024).toFixed(1)} KB HTML, separate code and ${imageNames.length} unchanged images`);
+console.log(`Project: ${metrics.projectBytes} bytes, ${metrics.codeLines} code lines (${metrics.sceneLines} scene), ${metrics.requestIterations} requests, ${metrics.savedVersions} versions`);

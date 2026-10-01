@@ -8,16 +8,35 @@
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090709;color:#f1eae4;font-family:Inter,Arial,sans-serif}button,input{font:inherit}button{color:inherit;cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid #fdaf65;outline-offset:4px}[hidden]{display:none!important}
 #viewport{position:absolute;inset:0;margin:auto;overflow:hidden;background:#090709;touch-action:none}canvas{display:block;touch-action:none}#comparison{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:2}#loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#090709;z-index:5;font-size:16px;color:#d3bec9}.loader-ring{width:30px;height:30px;border:1px solid #493541;border-top-color:#f18b49;border-radius:50%;margin:0 auto 16px;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 #interface{position:fixed;inset:0;pointer-events:none;z-index:3}.identity{position:absolute;left:max(24px,env(safe-area-inset-left));top:max(23px,env(safe-area-inset-top));display:flex;align-items:center;gap:13px;text-shadow:0 2px 10px #000}.identity strong{font-size:15px;font-weight:500;letter-spacing:.13em}.identity span{font-size:12px;color:#d3bdb9;letter-spacing:.03em;border-left:1px solid #a38b7655;padding-left:13px}
+#project-info{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(18px,env(safe-area-inset-top));width:292px;max-width:calc(100vw - 36px);max-height:calc(100vh - var(--dock-height,140px) - 40px);overflow:auto;pointer-events:auto;padding:13px 15px;background:#130f12e8;border:1px solid #aa817344;border-radius:9px;box-shadow:0 5px 24px #0004;backdrop-filter:blur(12px);font-size:11px;line-height:1.55;color:#decec6;user-select:text}#project-info h2{margin:0 0 9px;font-size:11px;font-weight:500;letter-spacing:.09em;color:#f3e6db}#project-info dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:4px 12px}#project-info dt,#project-info dd{margin:0}#project-info dd{text-align:right;font-variant-numeric:tabular-nums;color:#f5e7da}#project-info p{margin:10px 0 0;color:#ab9894;font-size:10px;line-height:1.5}.fly-mode #project-info{pointer-events:none}
 #controls-dock{position:absolute;inset:auto 0 0;pointer-events:auto;max-height:42vh;overflow:auto;padding:8px max(16px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-bottom));border-top:1px solid #9e776844;background:#110c0ded;backdrop-filter:blur(18px);box-shadow:0 -7px 30px #0005}.toolbar,.dock-row,#settings,.inspection-views{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px}.toolbar button,.inspection-views button{background:#25191a;border:1px solid #73504866;border-radius:7px;min-height:40px;padding:7px 13px;font-size:14px;white-space:nowrap}.toolbar button:hover,.inspection-views button:hover,.toolbar button[aria-pressed=true]{background:#633a26}.dock-row{margin-top:7px;gap:18px}#settings{gap:17px}#settings label{display:flex;align-items:center;gap:7px;font-size:14px;line-height:1.7;white-space:nowrap}input{accent-color:#dc8c54;width:16px;height:16px}#volume{width:120px}.dock-note{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 20px;margin-top:7px;font-size:12px;line-height:1.5;color:#bda69f}.dock-note a{color:#d1b7a8}#fly{border-color:#9a654b;background:#543021}#fly:hover{background:#70422b}.mobile-hint{display:none}
 #hint,#fly-hint,#camera-status{position:absolute;left:16px;right:16px;text-align:center;bottom:calc(var(--dock-height,140px) + 12px);color:#e3cfc4;text-shadow:0 2px 7px #000;line-height:1.6;font-size:14px}#hint{font-size:12px;transition:opacity .3s}.dismissed{opacity:0}.fly-mode #hint{display:none}.fly-mode #controls-dock{pointer-events:none;opacity:.42}body.fly-mode,body.fly-mode *{cursor:none!important}
 @media(max-width:600px){.identity{left:17px;top:18px;gap:10px}.identity strong{font-size:13px}.identity span{font-size:12px;padding-left:10px}#controls-dock{padding-left:8px;padding-right:8px}.toolbar button,.inspection-views button{padding:7px 9px;min-height:40px}.dock-row{gap:8px}#settings{gap:7px 13px}.dock-note{gap:4px 10px}.desktop-hint{display:none}.mobile-hint{display:inline}#hint,#fly-hint{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:600px){#project-info{top:53px;right:12px;width:280px;max-height:calc(100vh - var(--dock-height,220px) - 67px)}}
 </style>
 </head><body>
 <main id="viewport"><img id="comparison" hidden alt="Исходное фото композиции с магнитофоном"></main>
 <div id="loading"><div class="loader-ring"></div><p>Собираем сцену…</p></div>
 <div id="interface" hidden>
   <div class="identity"><strong>SHARP QT88</strong><span id="view-label">Исходный ракурс</span></div>
+  <aside id="project-info" hidden aria-label="Информация о проекте">
+    <h2>ИНФОРМАЦИЯ О ПРОЕКТЕ</h2>
+    <dl>
+      <dt>Итерации · запросы</dt><dd id="info-iterations">—</dd>
+      <dt>Сохранённые версии</dt><dd id="info-versions">—</dd>
+      <dt>Время вычислений ИИ</dt><dd id="info-compute">нет данных</dd>
+      <dt>Всего токенов</dt><dd id="info-tokens">нет данных</dd>
+      <dt>Стоимость вычислений</dt><dd id="info-cost">нет данных</dd>
+      <dt>Размер всего проекта</dt><dd id="info-size">—</dd>
+      <dt>Размер сайта</dt><dd id="info-deployment">—</dd>
+      <dt>Строк кода · всего</dt><dd id="info-lines">—</dd>
+      <dt>Из них код сцены</dt><dd id="info-scene">—</dd>
+    </dl>
+    <p>Запросы считаются с первого промпта, включая уточнения. Версии — сохранения проекта.</p>
+    <p>Размер: исходники, ресурсы и сборка, без зависимостей и временных файлов. Строки: исходники, тесты и инструменты, включая комментарии и пустые строки; без сгенерированной сборки.</p>
+    <p>Журнал расхода этой сессии недоступен: время вычислений, токены и фактическая стоимость неизвестны.</p>
+  </aside>
   <div id="hint"><span class="desktop-hint">Перетаскивание — вращение · Колесо — приближение · Правая кнопка — сдвиг</span><span class="mobile-hint">Проведите для вращения · Два пальца — приближение</span></div>
   <div id="fly-hint" hidden>WASD — движение · Мышь — направление · Shift — быстрее · Esc — выход</div>
   <div id="camera-status" role="status" aria-live="polite" hidden></div>
@@ -28,6 +47,7 @@
     <button id="compare" aria-pressed="false">Фото</button>
     <button id="fly" aria-pressed="false" aria-describedby="fly-hint">WASD + мышь</button>
     <button id="sound" aria-pressed="false" title="Включить звук магнитофона">▶ Звук</button>
+    <button id="info" aria-controls="project-info" aria-expanded="false" aria-pressed="false">Информация</button>
     <button id="fullscreen">На весь экран</button>
   </nav>
   <div class="dock-row">
@@ -42,6 +62,6 @@
   <div class="dock-note"><span>R — исходный ракурс · F — магнитофон</span><span>Клавиши магнитофона работают</span><a href="https://polyhaven.com/a/cassette_player" target="_blank" rel="noopener">Cassette: Oday Abuzaeed / Poly Haven · CC0</a></div>
   </section>
 </div>
-<script>window.SCENE_ASSETS=__ASSETS__;</script>
+<script>window.SCENE_ASSETS=__ASSETS__;window.PROJECT_INFO=__PROJECT_INFO__;</script>
 __SCENE_RUNTIME__
 </body></html>
