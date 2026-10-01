@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import * as T from 'three';
 import {MarchingCubes} from 'three/addons/objects/MarchingCubes.js';import {createLavaPhysics,smallBubblePose} from '../src/lava-physics.js';import {createLavaAnimation} from '../src/lava-animation.js';
+import {WebGLAttributes} from 'three/src/renderers/webgl/WebGLAttributes.js';
 const snapshot=points=>points.map(point=>({...point}));
 
 test('thermal motion is deterministic at different display rates and stays bounded',()=>{
@@ -17,6 +18,22 @@ test('thermal motion is deterministic at different display rates and stays bound
   assert(ranges.every(([min,max])=>min<.23&&max>.79),'all three masses must complete rise/cool/sink cycles');
   const left=snapshot(coarse.sample(10-.000001)),right=snapshot(coarse.sample(10+.000001));
   for(let i=0;i<3;i++)assert(Math.hypot(right[i].x-left[i].x,right[i].y-left[i].y,right[i].z-left[i].z)<1e-6);
+});
+
+test('partial uploads give Three.js every visible wax vertex and normal as the shape changes',()=>{
+  let bound,uploaded=0;
+  const gl={FLOAT:5126,ARRAY_BUFFER:34962,createBuffer:()=>({}),bindBuffer(type,buffer){bound=buffer;},
+    bufferData(type,array){bound.data=array.slice();},bufferSubData(type,byteOffset,array,start=0,count=array.length){bound.data.set(array.subarray(start,start+count),byteOffset/array.BYTES_PER_ELEMENT);uploaded+=count*array.BYTES_PER_ELEMENT;}};
+  const attributes=WebGLAttributes(gl),wax=new MarchingCubes(40,new T.MeshBasicMaterial(),false,false,16000);
+  const animation=createLavaAnimation(wax,[new T.Vector3(),new T.Vector3(),new T.Vector3()],{maxRadius:.04,topRadius:.025});
+  for(const time of [0,2,12,60,90,180]){
+    animation.update(time);uploaded=0;
+    for(const attribute of [wax.geometry.attributes.position,wax.geometry.attributes.normal]){
+      attributes.update(attribute,gl.ARRAY_BUFFER);
+      assert.deepEqual(attributes.get(attribute).buffer.data.subarray(0,wax.geometry.drawRange.count*3),attribute.array.subarray(0,wax.geometry.drawRange.count*3));
+    }
+    if(time!==0){assert.equal(uploaded,wax.geometry.drawRange.count*3*4*2);assert(uploaded<wax.positionArray.byteLength,'both partial buffers use less traffic than one full buffer');}
+  }
 });
 
 test('small bubbles fill all four quadrants and remain inside the tapered vessel',()=>{
@@ -41,6 +58,7 @@ test('wax updates every displayed frame and produces consistent shared normals w
   for(let frame=0;frame<=120;frame++){
     const before=wax.geometry.attributes.position.version;assert(animation.update(8+frame/60));assert.equal(wax.geometry.attributes.position.version,before+1);
     assert(wax.geometry.drawRange.count>0&&wax.geometry.drawRange.count<48000);
+    for(const attribute of [wax.geometry.attributes.position,wax.geometry.attributes.normal])assert.deepEqual(attribute.updateRanges,[{start:0,count:wax.geometry.drawRange.count*3}]);
     const positions=wax.geometry.attributes.position,normals=wax.geometry.attributes.normal;
     const shared=frame%60===0?new Map():null;
     for(let index=0;index<wax.geometry.drawRange.count;index++){

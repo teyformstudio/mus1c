@@ -52,4 +52,7 @@ export function batchStatic(api){
 export function freezeStaticTransforms(scene){
   scene.updateMatrixWorld(true);
   scene.traverse(object=>{if(!object.userData.dynamic)object.matrixAutoUpdate=false;});
+  // The viewer updates world transforms once, before both render passes.
+  // Prevent WebGLRenderer from repeating the full tree walk for each pass.
+  scene.matrixWorldAutoUpdate=false;
 }

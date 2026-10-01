@@ -53,6 +53,7 @@ export function createLacquerReflectionPass({scene,model,renderer}){
   const texture=mirror.getRenderTarget().texture;texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;
   uniforms.lacquerMap.value=texture;
   const inverseMirror=mirror.matrixWorld.clone().invert(),previousMatrix=new THREE.Matrix4(),previousProjection=new THREE.Matrix4();
+  const viewProjection=new THREE.Matrix4(),frustum=new THREE.Frustum();
   const reflectedWood=model.all.filter(mesh=>mesh.material===material);
   let last=-Infinity,frames=0;
   function update(camera,now=performance.now(),force=false){
@@ -60,7 +61,9 @@ export function createLacquerReflectionPass({scene,model,renderer}){
     const cameraChanged=!previousMatrix.equals(camera.matrixWorld)||!previousProjection.equals(camera.projectionMatrix);
     // One small offscreen pass at 20 Hz, at most 30 Hz while orbiting. Cached
     // shadows and all shared scene geometry remain in use.
-    if(!force&&now-last<(cameraChanged?1000/30:50))return;
+    if(!force&&uniforms.lacquerReady.value!==0&&now-last<(cameraChanged?1000/30:50))return;
+    frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    if(!reflectedWood.some(object=>object.visible&&object.material===material&&frustum.intersectsObject(object))){uniforms.lacquerReady.value=0;return;}
     for(const object of reflectedWood)object.material=reflectionPassMaterial;
     const shadowDirty=renderer.shadowMap.needsUpdate,currentTarget=renderer.getRenderTarget(),xrEnabled=renderer.xr.enabled,shadowAuto=renderer.shadowMap.autoUpdate;
     try{

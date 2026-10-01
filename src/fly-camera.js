@@ -1,16 +1,19 @@
 import * as THREE from 'three';
 
+const movementKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight']);
+const edgeAxis=(position,size)=>position<24?-(24-position)/24:position>size-24?(position-(size-24))/24:0;
+
 // Flight owns input even when an embedded browser refuses native pointer lock.
 export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>{},onExit=()=>{}}={}){
   const document=element.ownerDocument??globalThis.document,window=document.defaultView??globalThis.window;
   const events=new THREE.EventDispatcher(),keys=new Set(),look=new THREE.Euler(0,0,0,'YXZ'),orientation=new THREE.Quaternion();
   const velocity=new THREE.Vector3(),desired=new THREE.Vector3(),previous=new THREE.Vector3(),rotation=new THREE.Quaternion();
-  const edge=new THREE.Vector2();
-  let active=false,pending=false,lastTime=null,error='',previousCursor='',inputMode=null,mousePosition=null,requestDeadline=0;
+  const edge=new THREE.Vector2(),mousePosition=new THREE.Vector2();
+  let active=false,pending=false,lastTime=null,error='',previousCursor='',inputMode=null,hasMousePosition=false,requestDeadline=0;
   const notify=()=>events.dispatchEvent({type:'change',active,pending,error,inputMode});
   function finish(){
     const wasActive=active,wasPending=pending;
-    active=false;pending=false;inputMode=null;lastTime=null;mousePosition=null;edge.set(0,0);keys.clear();velocity.set(0,0,0);
+    active=false;pending=false;inputMode=null;lastTime=null;hasMousePosition=false;edge.set(0,0);keys.clear();velocity.set(0,0,0);
     if(wasActive){element.style.cursor=previousCursor;onExit();}
     if(wasActive||wasPending)notify();
   }
@@ -38,7 +41,7 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
   function lockChanged(){
     if(document.pointerLockElement!==element){if(inputMode==='locked')finish();else if(pending)fail();return;}
     if(!active){document.exitPointerLock?.();return;}
-    pending=false;inputMode='locked';mousePosition=null;edge.set(0,0);notify();
+    pending=false;inputMode='locked';hasMousePosition=false;edge.set(0,0);notify();
   }
   function aim(dx,dy){
     look.y-=dx;
@@ -50,10 +53,9 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
     let dx=event.movementX||0,dy=event.movementY||0;
     if(inputMode==='relative'&&Number.isFinite(event.clientX)&&Number.isFinite(event.clientY)){
       const x=event.clientX,y=event.clientY;
-      if(mousePosition){dx=x-mousePosition.x;dy=y-mousePosition.y;}else{dx=0;dy=0;}
-      mousePosition={x,y};
-      const band=24,axis=(p,size)=>p<band?-(band-p)/band:p>size-band?(p-(size-band))/band:0;
-      edge.set(THREE.MathUtils.clamp(axis(x,window.innerWidth),-1,1),THREE.MathUtils.clamp(axis(y,window.innerHeight),-1,1));
+      if(hasMousePosition){dx=x-mousePosition.x;dy=y-mousePosition.y;}else{dx=0;dy=0;}
+      mousePosition.set(x,y);hasMousePosition=true;
+      edge.set(THREE.MathUtils.clamp(edgeAxis(x,window.innerWidth),-1,1),THREE.MathUtils.clamp(edgeAxis(y,window.innerHeight),-1,1));
     }
     aim(dx*.002,dy*.002);
   }
@@ -62,12 +64,12 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
     event.stopImmediatePropagation();
     if(!event.ctrlKey&&!event.metaKey)event.preventDefault();
     if(event.code==='Escape'){if(pressed)stop();return;}
-    if(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(event.code)){
+    if(movementKeys.has(event.code)){
       if(pressed&&!event.ctrlKey&&!event.metaKey&&!event.altKey)keys.add(event.code);else keys.delete(event.code);
     }
   }
   const keyDown=event=>keyChanged(event,true),keyUp=event=>keyChanged(event,false),hidden=()=>{if(document.hidden)stop();};
-  const mouseLeft=event=>{if(!event.relatedTarget){mousePosition=null;edge.set(0,0);}};
+  const mouseLeft=event=>{if(!event.relatedTarget){hasMousePosition=false;edge.set(0,0);}};
   const blockPointer=event=>{if(active){event.preventDefault();event.stopImmediatePropagation();}};
   document.addEventListener('pointerlockchange',lockChanged);
   document.addEventListener('pointerlockerror',fail);

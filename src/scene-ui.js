@@ -3,11 +3,18 @@ import {inspectionViews} from './camera.js';
 
 export function bindSceneUI({renderer,cameraRig,refCamera,config,model,sound,assets,setLavaPaused,render}){
 const {camera,controls,fly,initialPosition,originalTarget}=cameraRig;
-const compare=document.getElementById('comparison');compare.src=assets.reference;
+const ids=['comparison','compare','reset','focus','photo-texture','wireframe','sound','volume','motion','fullscreen','fly','fly-hint','camera-status','controls-dock','interface','hint','view-label',...Object.keys(inspectionViews)];
+const ui=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
+const compare=ui.comparison;compare.src=assets.reference;
 let comparing=false,photoEnabled=true,wireframe=false;
+function setViewLabel(text){if(ui['view-label'].textContent!==text)ui['view-label'].textContent=text;}
+function setComparison(enabled){
+  comparing=enabled;compare.hidden=!enabled;ui.compare.setAttribute('aria-pressed',String(enabled));
+  controls.enabled=!enabled&&!fly.active&&!fly.pending;
+}
 
 function goTo(position,target,instant=false){
-  comparing=false;compare.hidden=true;document.getElementById('compare').setAttribute('aria-pressed','false');
+  setComparison(false);
   cameraRig.goTo(position,target,instant);
   controls.enabled=true;
 }
@@ -15,38 +22,34 @@ function reset(instant=false){
   fly.stop();
   camera.up.set(0,1,0).applyQuaternion(refCamera.quaternion);
   goTo(initialPosition,originalTarget,instant);
-  document.getElementById('view-label').textContent='Исходный ракурс';
+  setViewLabel('Исходный ракурс');
 }
 function focus(){
   fly.stop();
   camera.up.set(0,1,0);
   goTo(new THREE.Vector3(-.15,.23,.78),model.focus);
-  document.getElementById('view-label').textContent='Магнитофон';
+  setViewLabel('Магнитофон');
 }
-document.getElementById('reset').onclick=()=>reset();
-document.getElementById('focus').onclick=focus;
-document.getElementById('compare').onclick=()=>{
+ui.reset.onclick=()=>reset();
+ui.focus.onclick=focus;
+ui.compare.onclick=()=>{
   fly.stop();
-  comparing=!comparing;
-  if(comparing){reset(true);comparing=true;compare.hidden=false;}
-  else compare.hidden=true;
-  controls.enabled=!comparing;
-  document.getElementById('compare').setAttribute('aria-pressed',String(comparing));
+  const enabled=!comparing;if(enabled)reset(true);setComparison(enabled);
 };
-document.getElementById('photo-texture').onchange=e=>{photoEnabled=e.target.checked;model.setPhoto(photoEnabled);renderer.shadowMap.needsUpdate=true;};
-document.getElementById('wireframe').onchange=e=>{wireframe=e.target.checked;model.setWireframe(wireframe);renderer.shadowMap.needsUpdate=true;};
+ui['photo-texture'].onchange=e=>{photoEnabled=e.target.checked;model.setPhoto(photoEnabled);renderer.shadowMap.needsUpdate=true;};
+ui.wireframe.onchange=e=>{wireframe=e.target.checked;model.setWireframe(wireframe);renderer.shadowMap.needsUpdate=true;};
 function syncTransport(){
   sound.sync(model.state.audioPlaying,model.state.volume,model.state.balance);
-  const b=document.getElementById('sound');b.textContent=sound.started?(model.state.audioPlaying?'Ⅱ Пауза':'▶ Пуск'):'▶ Звук';
-  b.setAttribute('aria-pressed',String(sound.started&&model.state.audioPlaying));document.getElementById('volume').value=model.state.volume;
+  const b=ui.sound;b.textContent=sound.started?(model.state.audioPlaying?'Ⅱ Пауза':'▶ Пуск'):'▶ Звук';
+  b.setAttribute('aria-pressed',String(sound.started&&model.state.audioPlaying));ui.volume.value=model.state.volume;
 }
 function actuate(action,deck=model.state.deck){
   const wasOpen=model.state.lids[deck];model.transport(action,deck);
   void sound.mechanical(action,{deck,opening:!wasOpen&&model.state.lids[deck],closing:wasOpen&&!model.state.lids[deck]});
 }
-document.getElementById('sound').onclick=async()=>{if(sound.started&&model.state.audioPlaying){for(let d=0;d<2;d++){const mechanism=model.audit().deckTransportStates[d];if(mechanism.mode==='play'&&!mechanism.paused)actuate('pause',d);}}else{actuate('play');await sound.start();}syncTransport();};
-document.getElementById('volume').oninput=e=>{model.state.volume=Number(e.target.value);syncTransport();};
-document.getElementById('motion').onchange=e=>setLavaPaused(!e.target.checked);
+ui.sound.onclick=async()=>{if(sound.started&&model.state.audioPlaying){const mechanisms=model.audit().deckTransportStates;for(let d=0;d<2;d++){const mechanism=mechanisms[d];if(mechanism.mode==='play'&&!mechanism.paused)actuate('pause',d);}}else{actuate('play');await sound.start();}syncTransport();};
+ui.volume.oninput=e=>{model.state.volume=Number(e.target.value);syncTransport();};
+ui.motion.onchange=e=>setLavaPaused(!e.target.checked);
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;
 renderer.domElement.addEventListener('pointerdown',e=>{down=fly.active||fly.pending?null:{x:e.clientX,y:e.clientY};});
 renderer.domElement.addEventListener('pointercancel',()=>{down=null;});
@@ -57,36 +60,36 @@ renderer.domElement.addEventListener('pointerup',async e=>{
   const action=hit.object.userData.action;actuate(action,hit.object.userData.deck??model.state.deck);
   if(action==='play'&&!sound.started)await sound.start();syncTransport();
 });
-for(const [id,view]of Object.entries(inspectionViews))document.getElementById(id).onclick=()=>{
-  comparing=false;compare.hidden=true;controls.enabled=true;document.getElementById('compare').setAttribute('aria-pressed','false');
-  cameraRig.inspect(view.position,view.target,view.fov);render();document.getElementById('view-label').textContent=view.label;
+for(const [id,view]of Object.entries(inspectionViews))ui[id].onclick=()=>{
+  fly.stop();setComparison(false);
+  cameraRig.inspect(view.position,view.target,view.fov);render();setViewLabel(view.label);
 };
-document.getElementById('fullscreen').onclick=()=>{
+ui.fullscreen.onclick=()=>{
   if(document.fullscreenElement)document.exitFullscreen?.();else document.documentElement.requestFullscreen?.();
 };
-const flyButton=document.getElementById('fly'),flyHint=document.getElementById('fly-hint'),cameraStatus=document.getElementById('camera-status'),dock=document.getElementById('controls-dock');
+const flyButton=ui.fly,flyHint=ui['fly-hint'],cameraStatus=ui['camera-status'],dock=ui['controls-dock'];
 flyButton.onclick=()=>{
-  comparing=false;compare.hidden=true;document.getElementById('compare').setAttribute('aria-pressed','false');
+  setComparison(false);
   fly.start();
 };
 let wasFlying=false;
 fly.addEventListener('change',()=>{
-  document.getElementById('interface').classList.toggle('fly-mode',fly.active);
+  ui.interface.classList.toggle('fly-mode',fly.active);
   document.body?.classList.toggle('fly-mode',fly.active);dock.inert=fly.active;
   flyHint.hidden=!fly.active;flyButton.setAttribute('aria-pressed',String(fly.active));
   flyHint.textContent='WASD — движение · Мышь — направление · Shift — быстрее · Esc — выход'+(fly.inputMode==='relative'?' · У края окна — продолжение поворота':'');
   cameraStatus.textContent=fly.error;cameraStatus.hidden=!fly.error;
   controls.enabled=!comparing&&!fly.active&&!fly.pending;
-  if(fly.active){down=null;document.getElementById('hint').classList.add('dismissed');document.getElementById('view-label').textContent='WASD + мышь';}
-  else if(wasFlying)document.getElementById('view-label').textContent='Свободная камера';
+  if(fly.active){down=null;ui.hint.classList.add('dismissed');setViewLabel('WASD + мышь');}
+  else if(wasFlying)setViewLabel('Свободная камера');
   wasFlying=fly.active;
 });
-controls.addEventListener('start',()=>{cameraRig.cancel();document.getElementById('hint').classList.add('dismissed');});
-controls.addEventListener('change',()=>{if(!cameraRig.transitioning)document.getElementById('view-label').textContent='Свободная камера';});
+controls.addEventListener('start',()=>{cameraRig.cancel();ui.hint.classList.add('dismissed');});
+controls.addEventListener('change',()=>{if(!cameraRig.transitioning)setViewLabel('Свободная камера');});
 window.addEventListener('keydown',e=>{
   if(fly.active||fly.pending)return;
   if(e.code==='Escape'){
-    if(comparing)document.getElementById('compare').click();return;
+    if(comparing)ui.compare.click();return;
   }
   if(e.target.matches('input,button,textarea,select')||e.target.isContentEditable)return;
   if(e.code==='KeyR'){reset();e.preventDefault();}

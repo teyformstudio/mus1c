@@ -1,16 +1,20 @@
 export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,reflections,getViewState,status}){
   const {camera}=cameraRig,startTime=performance.now();
   let fixedTime=null,lavaPaused=false,lavaPauseTime=0,lavaOffset=0,locked=false,frame=null;
-  const simulationTime=()=>fixedTime??(performance.now()-startTime)/1000;
-  function render(){model.setCamera(camera.position);if(!locked){scene.updateMatrixWorld();camera.updateMatrixWorld();reflections?.update(camera);renderer.render(scene,camera);}}
+  const simulationTime=(now=performance.now())=>fixedTime??(now-startTime)/1000;
+  function render(now=performance.now()){
+    if(locked)return;
+    model.setCamera(camera.position);scene.updateMatrixWorld();camera.updateMatrixWorld();
+    reflections?.update(camera,now);renderer.render(scene,camera);
+  }
   function tick(now){
     frame=requestAnimationFrame(tick);
     if(locked||document.hidden||getViewState().comparing)return;
     resolution.update(now,cameraRig.update(now));
-    const time=simulationTime();
+    const time=simulationTime(now);
     model.state.audioLevel=sound.level();
     if(model.update(time,lavaPaused?lavaPauseTime:time-lavaOffset))renderer.shadowMap.needsUpdate=true;
-    render();
+    render(now);
   }
   function setLavaPaused(paused){
     if(paused===lavaPaused)return;

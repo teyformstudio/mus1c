@@ -17,14 +17,15 @@ export function createReferenceCamera(config){
 
 export function createRoomBoundary({roomCorner,roomYaw},clearance=.020){
   const corner=new THREE.Vector3().fromArray(roomCorner),planes=[new THREE.Vector3(Math.sin(roomYaw),0,Math.cos(roomYaw)),new THREE.Vector3(Math.cos(roomYaw),0,-Math.sin(roomYaw))];
-  return (position,target)=>{
+  function clamp(point){
     let changed=false;
-    for(const point of [position,target])for(const normal of planes){
+    for(const normal of planes){
       const distance=normal.dot(point)-normal.dot(corner);
       if(distance<clearance-1e-9){point.addScaledVector(normal,clearance-distance);changed=true;}
     }
     return changed;
-  };
+  }
+  return (position,target)=>{const changed=clamp(position);return target===position?changed:clamp(target)||changed;};
 }
 
 export function createCameraController(refCamera,element,room=null){

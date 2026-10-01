@@ -1,4 +1,5 @@
 // An original generative ambient loop. No downloaded recording or external requests.
+function disconnectWhenEnded(source,...nodes){source.onended=()=>{source.disconnect();for(const node of nodes)node.disconnect();};}
 export class SoundDeck{
   constructor(){this.enabled=false;this.started=false;this.playing=true;this.volume=.55;this.step=0;}
   ensureContext(){
@@ -32,12 +33,12 @@ export class SoundDeck{
       filter.type='bandpass';filter.frequency.value=freq;filter.Q.value=q;
       gain.gain.setValueAtTime(.0001,when);gain.gain.exponentialRampToValueAtTime(amp,when+.0015);gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
       source.connect(filter);filter.connect(gain);gain.connect(p);source.start(when,.38);source.stop(when+duration+.01);
-      source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
+      disconnectWhenEnded(source,filter,gain);
     };
     const body=(when,amp,frequency,duration)=>{
       const source=c.createOscillator(),gain=c.createGain();source.type='triangle';source.frequency.setValueAtTime(frequency,when);source.frequency.exponentialRampToValueAtTime(frequency*.48,when+duration);
       gain.gain.setValueAtTime(amp,when);gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
-      source.connect(gain);gain.connect(p);source.start(when);source.stop(when+duration+.01);source.onended=()=>{source.disconnect();gain.disconnect();};
+      source.connect(gain);gain.connect(p);source.start(when);source.stop(when+duration+.01);disconnectWhenEnded(source,gain);
     };
     const rotary=['volume','balance','tuning'].includes(action);
     noise(t,rotary?.017:.032,rotary?.075:.20,rotary?2400:1700);
@@ -50,12 +51,12 @@ export class SoundDeck{
   sync(playing,volume,balance=0){this.playing=playing;this.volume=volume;if(this.context){this.master.gain.setTargetAtTime(this.enabled&&playing?volume*.37:0,this.context.currentTime,.04);this.panner.pan.setTargetAtTime(balance,this.context.currentTime,.08);}}
   note(midi,time,duration,amp,type='sine'){
     const c=this.context,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=440*2**((midi-69)/12);
-    g.gain.setValueAtTime(.0001,time);g.gain.exponentialRampToValueAtTime(amp,time+.022);g.gain.exponentialRampToValueAtTime(.0001,time+duration);o.connect(g);g.connect(this.filter);o.start(time);o.stop(time+duration+.05);
+    g.gain.setValueAtTime(.0001,time);g.gain.exponentialRampToValueAtTime(amp,time+.022);g.gain.exponentialRampToValueAtTime(.0001,time+duration);o.connect(g);g.connect(this.filter);o.start(time);o.stop(time+duration+.05);disconnectWhenEnded(o,g);
   }
   percussion(time,kind){
     const c=this.context,g=c.createGain();
-    if(kind==='kick'){const o=c.createOscillator();o.frequency.setValueAtTime(125,time);o.frequency.exponentialRampToValueAtTime(45,time+.17);g.gain.setValueAtTime(.17,time);g.gain.exponentialRampToValueAtTime(.0001,time+.32);o.connect(g);g.connect(this.filter);o.start(time);o.stop(time+.35);}
-    else{const n=c.createBufferSource();n.buffer=this.noise;const f=c.createBiquadFilter();f.type=kind==='hat'?'highpass':'bandpass';f.frequency.value=kind==='hat'?7300:1450;g.gain.setValueAtTime(kind==='hat'?.015:.041,time);g.gain.exponentialRampToValueAtTime(.0001,time+(kind==='hat'?.10:.20));n.connect(f);f.connect(g);g.connect(this.filter);n.start(time);n.stop(time+.24);}
+    if(kind==='kick'){const o=c.createOscillator();o.frequency.setValueAtTime(125,time);o.frequency.exponentialRampToValueAtTime(45,time+.17);g.gain.setValueAtTime(.17,time);g.gain.exponentialRampToValueAtTime(.0001,time+.32);o.connect(g);g.connect(this.filter);o.start(time);o.stop(time+.35);disconnectWhenEnded(o,g);}
+    else{const n=c.createBufferSource();n.buffer=this.noise;const f=c.createBiquadFilter();f.type=kind==='hat'?'highpass':'bandpass';f.frequency.value=kind==='hat'?7300:1450;g.gain.setValueAtTime(kind==='hat'?.015:.041,time);g.gain.exponentialRampToValueAtTime(.0001,time+(kind==='hat'?.10:.20));n.connect(f);f.connect(g);g.connect(this.filter);n.start(time);n.stop(time+.24);disconnectWhenEnded(n,f,g);}
   }
   schedule(){
     const c=this.context;if(!c||!this.enabled||c.state!=='running')return;

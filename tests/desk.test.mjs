@@ -54,3 +54,11 @@ test('planar reflections mirror real geometry, avoid target feedback and cache b
   model.setPhoto(false);pass.update(camera,120);assert.equal(seen.length,2);assert(wood.every(m=>m.material!==model.lacquer.material));
   model.setPhoto(true);pass.reset();pass.update(camera,121);assert.equal(seen.length,3);pass.dispose();
 });
+
+test('offscreen wood skips the reflection pass and updates immediately when it returns',()=>{
+  const c=camera.clone(),renderer={xr:{enabled:false},shadowMap:{autoUpdate:false,needsUpdate:false},state:{buffers:{depth:{setMask(){}}}},autoClear:true,getRenderTarget(){return null;},setRenderTarget(){},render(){this.calls=(this.calls||0)+1;}};
+  const pass=createLacquerReflectionPass({scene,model,renderer});
+  c.lookAt(c.position.clone().add(new T.Vector3(0,10,0)));c.updateMatrixWorld();pass.update(c,0,true);
+  assert.equal(renderer.calls||0,0);assert.equal(model.lacquer.uniforms.lacquerReady.value,0);
+  c.copy(camera);c.updateMatrixWorld();pass.update(c,1);assert.equal(renderer.calls,1);assert.equal(model.lacquer.uniforms.lacquerReady.value,1);pass.dispose();
+});
