@@ -1,7 +1,11 @@
 {
-  "requestIterations": 56,
-  "requestCountBasis": "Все сообщения пользователя по проекту с первого запроса, включая уточнения, вопросы и запрос этой панели; служебный контекст не учитывается.",
-  "computeSeconds": null,
-  "tokens": null,
-  "costUsd": null
+  "requestIterations": 57,
+  "requestCountBasis": "Все сообщения пользователя по проекту с первого запроса, включая уточнения, вопросы и текущий запрос; служебный контекст не учитывается.",
+  "model": "GPT-6.1 Sol",
+  "reasoningEffort": "XHigh",
+  "subscriptionEstimate": {
+    "monthlyUsd": 20,
+    "weeksPerMonth": 4,
+    "weeklyLimitFraction": 0.5
+  }
 }

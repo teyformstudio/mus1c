@@ -32,5 +32,8 @@ export function collectProjectMetrics(root){
   const changes=[...git('diff','--name-only','HEAD','-z').split('\0'),...git('ls-files','--others','--exclude-standard','-z').split('\0')];
   const pendingVersion=changes.some(name=>name&&!generated(name));
   const history=JSON.parse(fs.readFileSync(path.join(root,'project-history.json'),'utf8'));
-  return {...history,savedVersions:Number(git('rev-list','--count','HEAD').trim())+Number(pendingVersion),codeLines,sceneLines,sourceBytes,sourceFiles,generatedAt:new Date().toISOString()};
+  const {monthlyUsd,weeksPerMonth,weeklyLimitFraction}=history.subscriptionEstimate;
+  if(!Number.isFinite(monthlyUsd)||monthlyUsd<0||!Number.isFinite(weeksPerMonth)||weeksPerMonth<=0||!Number.isFinite(weeklyLimitFraction)||weeklyLimitFraction<0||weeklyLimitFraction>1)throw new Error('Invalid subscription estimate inputs');
+  const estimatedCostUsd=monthlyUsd/weeksPerMonth*weeklyLimitFraction;
+  return {...history,estimatedCostUsd,savedVersions:Number(git('rev-list','--count','HEAD').trim())+Number(pendingVersion),codeLines,sceneLines,sourceBytes,sourceFiles,generatedAt:new Date().toISOString()};
 }

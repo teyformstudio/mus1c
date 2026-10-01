@@ -33,7 +33,9 @@ test('project statistics report the actual packaged bytes and source lines witho
   const context={window:{}};vm.runInNewContext([...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)][0][1],context);
   const stats=context.window.PROJECT_INFO,history=JSON.parse(fs.readFileSync(new URL('project-history.json',root)));
   assert.equal(stats.requestIterations,history.requestIterations);
-  for(const key of ['computeSeconds','tokens','costUsd'])assert.equal(stats[key],null,`${key} requires a session usage record`);
+  for(const key of ['computeSeconds','tokens','costUsd'])assert(!(key in stats),`${key} is omitted without a session usage record`);
+  assert.equal(stats.estimatedCostUsd,2.5);assert.equal(stats.model,'GPT-6.1 Sol');assert.equal(stats.reasoningEffort,'XHigh');
+  assert(!html.includes('нет данных'));assert(!html.includes('id="info-tokens"'));assert(!html.includes('id="info-compute"'));
   const files=[...new Set(execFileSync('git',['ls-files','--cached','--others','--exclude-standard','-z'],{cwd:root,encoding:'utf8'}).split('\0').filter(Boolean))].filter(name=>fs.existsSync(new URL(name,root)));
   let total=0,deployment=0,code=0,scene=0;
   for(const name of files){
