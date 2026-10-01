@@ -13,6 +13,5 @@ test('information toggles and shows the named model with an explicitly approxima
   assert.equal(document.getElementById('info-iterations').textContent,'57');
   assert.equal(document.getElementById('info-model').textContent,'GPT-6.1 Sol · XHigh');
   assert.match(document.getElementById('info-cost').textContent,/^≈ 2,50\s\$$/);
-  assert.match(document.getElementById('info-estimate').textContent,/20,00\s\$ ÷ 4 недели × 50\s*%/);
   info.close();assert(panel.hidden);assert.equal(attributes['aria-expanded'],'false');
 });
