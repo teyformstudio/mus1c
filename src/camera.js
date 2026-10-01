@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {createFlyCamera} from './fly-camera.js';
 
 export const inspectionViews={
   'view-table':{position:[1.635,1.4,1.8],target:[.485,-.03,0],fov:55,label:'Стол сверху'},
@@ -14,13 +15,13 @@ export function createReferenceCamera(config){
   camera.updateMatrixWorld(true);camera.updateProjectionMatrix();return camera;
 }
 
-export function createRoomBoundary({roomCorner,roomYaw}){
+export function createRoomBoundary({roomCorner,roomYaw},clearance=.020){
   const corner=new THREE.Vector3().fromArray(roomCorner),planes=[new THREE.Vector3(Math.sin(roomYaw),0,Math.cos(roomYaw)),new THREE.Vector3(Math.cos(roomYaw),0,-Math.sin(roomYaw))];
   return (position,target)=>{
     let changed=false;
     for(const point of [position,target])for(const normal of planes){
       const distance=normal.dot(point)-normal.dot(corner);
-      if(distance<.020-1e-9){point.addScaledVector(normal,.020-distance);changed=true;}
+      if(distance<clearance-1e-9){point.addScaledVector(normal,clearance-distance);changed=true;}
     }
     return changed;
   };
@@ -40,18 +41,38 @@ export function createCameraController(refCamera,element,room=null){
   function constrain(){if(boundary(camera.position,controls.target)){camera.lookAt(controls.target);camera.updateMatrixWorld();return true;}return false;}
   camera.up.copy(originalUp);controls.target.copy(originalTarget);controls.update();
   function clearInertia(){controls.enableDamping=false;controls.update();controls.enableDamping=true;}
+  let orbitDistance=1;
+  const fly=createFlyCamera(camera,element,{constrain:room?createRoomBoundary(room,.030):()=>false,onEnter:()=>{
+    transition=null;clearInertia();orbitDistance=camera.position.distanceTo(controls.target);controls.enabled=false;
+  },onExit:()=>{
+    const direction=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+    let distance=THREE.MathUtils.clamp(orbitDistance,.11,3.8);
+    if(room){
+      const corner=new THREE.Vector3().fromArray(room.roomCorner),yaw=room.roomYaw;
+      for(const normal of [new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)),new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw))]){
+        const toward=normal.dot(direction);
+        if(toward<0)distance=Math.min(distance,Math.max(.0001,(normal.dot(camera.position.clone().sub(corner))-.020)/-toward));
+      }
+    }
+    controls.target.copy(camera.position).addScaledVector(direction,distance);
+    controls.minDistance=Math.min(.11,distance);controls.minPolarAngle=.02;controls.maxPolarAngle=Math.PI-.02;
+    controls.enabled=true;
+  }});
+  function restoreOrbitLimits(){controls.minDistance=.11;controls.minPolarAngle=.08;controls.maxPolarAngle=Math.PI*.56;}
   function place(position,target){clearInertia();camera.position.copy(position);controls.target.copy(target);controls.update();constrain();}
   function goTo(position,target,instant=false){
-    camera.fov=refCamera.fov;camera.updateProjectionMatrix();clearInertia();
+    fly.stop();restoreOrbitLimits();camera.fov=refCamera.fov;camera.updateProjectionMatrix();clearInertia();
     if(instant){transition=null;place(position,target);return;}
     transition={from:camera.position.clone(),to:position.clone(),fromTarget:controls.target.clone(),toTarget:target.clone(),start:performance.now()};
   }
-  function reset(instant=false){camera.up.copy(originalUp);goTo(initialPosition,originalTarget,instant);}
+  function reset(instant=false){fly.stop();camera.up.copy(originalUp);goTo(initialPosition,originalTarget,instant);}
   function inspect(position,target,fov=refCamera.fov){
-    transition=null;camera.up.set(0,1,0);camera.fov=fov;camera.updateProjectionMatrix();
+    fly.stop();restoreOrbitLimits();transition=null;camera.up.set(0,1,0);camera.fov=fov;camera.updateProjectionMatrix();
     place(new THREE.Vector3().fromArray(position),new THREE.Vector3().fromArray(target));
   }
   function update(now){
+    if(fly.active)return fly.update(now);
+    if(fly.pending)return false;
     const transitioning=!!transition;
     if(transition){
       const t=Math.min(1,(now-transition.start)/420),smooth=t*t*(3-2*t);
@@ -61,5 +82,5 @@ export function createCameraController(refCamera,element,room=null){
     const changed=controls.update();return constrain()||changed||transitioning;
   }
   controls.addEventListener('start',()=>{transition=null;});
-  return {camera,controls,initialPosition,originalTarget,goTo,reset,inspect,update,cancel:()=>{transition=null;},get transitioning(){return !!transition;}};
+  return {camera,controls,fly,initialPosition,originalTarget,goTo,reset,inspect,update,dispose:()=>{fly.dispose();controls.dispose();},cancel:()=>{transition=null;},get transitioning(){return !!transition;}};
 }

@@ -15,7 +15,7 @@ The build writes the self-contained scene to `dist/index.html` and the standalon
 ## Code boundaries
 
 - `main.js`: startup and composition.
-- `camera.js`: calibrated reset, orbit, inspection views and room boundaries.
+- `camera.js`, `fly-camera.js`: calibrated reset, orbit, inspection views, room boundaries and pointer-lock flight.
 - `rendering.js`, `viewer-loop.js`: renderer, resolution budget, shadow invalidation, frame scheduling and context recovery.
 - `scene-ui.js`, `diagnostics.js`: DOM interaction, inspection hooks and export.
 - `objects.js`, `room.js`: scene composition and physical room/desk layout.
@@ -26,6 +26,8 @@ The build writes the self-contained scene to `dist/index.html` and the standalon
 Rigid details are batched within their owning prop or animated group. Interactive buttons and animated transforms retain their identities. Static local transforms are frozen after construction. Shadows refresh when doors or controls change, while decorative reel motion does not redraw the room's shadow map. Camera motion temporarily reduces pixel density; it recovers when the camera settles. The room walls remain present, and the camera/target stay at least 20 mm inside their planes.
 
 Tests cover wall visibility, camera dragging/reset/boundaries, cassette volume and reel parenting, door/shadow updates, lava containment, steam independence, UI wiring and resolution recovery. CPU timings and visible-mesh counts from the local verification are workload indicators; they are not browser FPS measurements.
+
+The settings menu's **WASD + mouse** button enters a separate pointer-lock camera mode. W/S move along the viewing direction, A/D strafe, and Shift increases speed from 0.65 to 1.6 m/s. Mouse look and movement use time-based smoothing; diagonal movement keeps the same speed. Esc, loss of pointer lock or window focus releases the cursor and clears held keys. Menu shortcuts and cassette clicks are isolated during flight. Orbit resumes from the current camera pose; calibrated reset and inspection views remain available after exiting.
 
 The desk props are authored in `desk-clutter.js`; the pencil sketch, notebook and book covers are generated in `desk-art.js`. The three Turbo car inserts and two Donald Duck comic inserts use packaged reference scans credited in `public/asset-credits.md`. Object inscriptions are in English. Their dimensions and placement bounds use metres, including the desk area outside the photograph. All three notebooks form one pile with separate support heights.
 
