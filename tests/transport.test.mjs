@@ -44,3 +44,39 @@ test('each reel has one solid bobbin, three broad faces and no perforations outs
   const shells=[];model.hero.traverse(part=>{if(part.name==='Front moulded half with open reel window')shells.push(part);});
   assert.notEqual(shells[0].geometry,shells[1].geometry);assert(shells[0].material.color.getHex()!==shells[1].material.color.getHex());
 });
+
+test('cabinet bevels preserve size and ventilation slots pierce the moulded covers',()=>{
+  function probe(name,origin,direction){
+    const part=model.hero.getObjectByName(name),m=new T.Mesh(part.geometry,part.material);
+    m.position.copy(part.position);m.quaternion.copy(part.quaternion);m.updateMatrixWorld();
+    return new T.Raycaster(new T.Vector3(...origin),new T.Vector3(...direction)).intersectObject(m);
+  }
+  const fascia=model.hero.getObjectByName('Bevelled recorder fascia with two open cassette pockets');
+  fascia.geometry.computeBoundingBox();const bounds=fascia.geometry.boundingBox;
+  assert(Math.abs(bounds.max.x-bounds.min.x-config.radioWidth)<1e-5);
+  assert(Math.abs(bounds.max.y-config.radioHeight)<1e-5);assert.equal(fascia.geometry.parameters.options.bevelSegments,3);
+  assert.equal(probe(fascia.name,[.055,.085,.03],[0,0,-1]).length,0,'the cassette pocket is open');
+  assert(probe(fascia.name,[0,.085,.03],[0,0,-1]).length>0,'the divider between pockets remains solid');
+  for(const [name,hole,solid,direction]of [
+    ['Rear service cover with deep ventilation apertures',[.003,.142,-config.radioDepth-.02],[.009,.142,-config.radioDepth-.02],[0,0,1]],
+    ['Right moulded side cover with open slots',[.32,.072,-.059],[.32,.072,-.064],[-1,0,0]],
+    ['Bevelled cabinet roof with through ventilation slots',[-.083,config.radioHeight+.03,-.090],[-.078,config.radioHeight+.03,-.090],[0,-1,0]]
+  ]){
+    assert.equal(probe(name,hole,direction).length,0,name+' has an actual through aperture');assert(probe(name,solid,direction).length>0,name+' retains solid ribs');
+    const geometry=model.hero.getObjectByName(name).geometry;
+    assert(Array.from(geometry.attributes.position.array).every(Number.isFinite));assert(Array.from(geometry.attributes.normal.array).every(Number.isFinite));
+  }
+});
+
+test('internal deck emitters light both cassette faces at lower total power and REC follows transport',()=>{
+  const emitters=[];model.hero.traverse(o=>{if(o.isRectAreaLight&&/cassette bay/.test(o.name))emitters.push(o);});assert.equal(emitters.length,4);
+  for(const x of [-.055,.055]){
+    const front=emitters.find(l=>l.name==='Broad amber cassette bay light'&&l.position.x===x),rear=emitters.find(l=>l.name==='Rear diffuse cassette bay emitter'&&l.position.x===x);
+    assert(front.position.z>.0057&&front.position.z<.011);assert(rear.position.z<-.007&&rear.position.z>-.030);
+    for(const [light,zSign]of [[front,-1],[rear,1]]){const normal=new T.Vector3(0,0,-1).applyQuaternion(light.quaternion);assert(normal.y<-.9);assert(normal.z*zSign>0);}
+    const power=(front.intensity*front.width*front.height+rear.intensity*rear.width*rear.height)/(18*.084*.018);assert(power>.7&&power<.9);
+  }
+  const rec=model.hero.getObjectByName('Recording indicator');model.transport('record',1);advance(.2);assert(rec.material.emissiveIntensity>.9);
+  model.transport('pause',1);advance(.2);assert(rec.material.emissiveIntensity<.03);assert(rec.visible,'the unlit physical lens stays present');
+  model.transport('stop',1);advance(.2);assert(rec.material.emissiveIntensity<.03);
+});

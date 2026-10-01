@@ -1,26 +1,25 @@
 import * as THREE from 'three';
 import {perforatedGrille} from './geometry.js';
 import {buildCassette} from './cassette.js';
+import {buildRecorderCabinet} from './radio-cabinet.js';
 
 export function buildRadio(api){
   const {hero,config,mat,V,mesh,box,tube,torus,cylinder,label,screw,group,at,contact,interactive,solids}=api;
-  const RH=config.radioHeight,D=config.radioDepth,W=config.radioWidth,reels=[],doors=[],meters=[],knobs=[];
+  const RH=config.radioHeight,D=config.radioDepth,W=config.radioWidth,reels=[],doors=[],meters=[],knobs=[],indicators=[];
   hero.rotation.y=config.heroYaw;hero.updateMatrixWorld(true);
   const state={playing:true,mode:'play',paused:false,audioPlaying:true,audioDeck:1,deck:1,lids:[false,false],time:0,volume:.55,balance:0,tape:.36,frequency:96};
   const deckTransports=[{mode:'stop',paused:false,tape:.36},{mode:'play',paused:false,tape:.36}],keyPresses=new Map();
   const transportRows=[['play','rewind','forward','stop-eject','pause'],['record','play','rewind','forward','stop-eject','pause']];
+  const deckLightIntensity=54;
+  function statusIndicator(p,r,color,name,active,parent=hero,axis='z'){
+    cylinder(p.clone().add(axis==='y'?V(0,-.0007,0):V(0,0,-.0007)),r*1.5,.0014,mat.rubber,'Recessed indicator mounting collar',parent,axis);
+    const lens=mesh(new THREE.SphereGeometry(r,16,10),p,new THREE.MeshStandardMaterial({color:new THREE.Color(color).multiplyScalar(.65),emissive:color,emissiveIntensity:.035,roughness:.18,metalness:.05}),name,parent,false);
+    lens.scale[axis==='y'?'y':'z']=.6;lens.userData.dynamic=true;indicators.push({mesh:lens,active});return lens;
+  }
   const keyDepth=.004,glyphs={record:'●',play:'▶',rewind:'◀◀',forward:'▶▶','stop-eject':'■ / ⏏',pause:'Ⅱ'};
   const keyMaterial=new THREE.MeshStandardMaterial({color:0xa9aba5,metalness:.48,roughness:.35});
-  // Cabinet with real open transport pockets, rather than a solid box behind a decal.
-  const body=new THREE.Shape();body.moveTo(-W/2,.008);body.lineTo(W/2,.008);body.lineTo(W/2,RH);body.lineTo(-W/2,RH);body.closePath();
-  for(const cx of [-.055,.055]){const hole=new THREE.Path();hole.moveTo(cx-.0525,.045);hole.lineTo(cx-.0525,.128);hole.lineTo(cx+.0525,.128);hole.lineTo(cx+.0525,.045);hole.closePath();body.holes.push(hole);}
-  mesh(new THREE.ExtrudeGeometry(body,{depth:D,bevelEnabled:false}),V(0,0,-D),mat.black,'Recorder cabinet with two deep open cassette pockets');
-  box(V(0,RH/2,-D-.002),[W-.013,RH-.014,.005],mat.black,'Screwed rear service panel');
-  box(V(0,.040,-D-.006),[.19,.057,.003],mat.plastic,'Removable battery compartment');
-  for(const x of [-.229,.229])for(const y of [.022,RH-.022])screw(V(x,y,-D-.005));
-  for(let i=0;i<18;i++)box(V(-.105+i*.012,.142,-D-.005),[.006,.02,.002],mat.rubber,'Rear vent opening',hero,0);
+  const cabinet=buildRecorderCabinet(api);
   for(const x of [-.201,.201]){box(V(x,.004,-.050),[.041,.008,.037],mat.rubber,'Rubber supporting foot');const q=hero.localToWorld(V(x,0,-.050));contact(q,.037,.03,.26);}
-  for(const x of [-.119,.119])box(V(x,RH/2,.001),[.001,RH-.017,.002],mat.rubber,'Fascia assembly seam',hero,0);
   const grilleGeo=perforatedGrille(.069),speakerY=.078;
   for(const x of [-.207,.207]){
     cylinder(V(x,speakerY,.005),.075,.005,mat.rubber,'Speaker recess',hero,'z');
@@ -55,9 +54,9 @@ export function buildRadio(api){
   for(let d=0;d<2;d++){
     const cx=d===0?-.055:.055,deck=group('Cassette deck '+(d===0?'A':'B'),hero);
     box(V(cx,.085,-.031),[.102,.078,.002],mat.metal,'Recessed cassette bay back plate',deck,.0004);
-    const deckGlow=new THREE.MeshBasicMaterial({color:0xffa125,toneMapped:false});
-    box(V(cx,.120,-.007),[.085,.0012,.001],deckGlow,'Hidden amber deck lamp diffuser',deck,.0002);
-    box(V(cx,.049,-.006),[.085,.0010,.001],deckGlow,'Lower deck light strip',deck,.0002);
+    const deckGlow=new THREE.MeshStandardMaterial({color:0xf3ac64,emissive:0xff9b36,emissiveIntensity:.58,roughness:.55,side:THREE.DoubleSide});
+    const upperDiffuser=box(V(cx,.122,.008),[.084,.0014,.002],deckGlow,'Recessed amber deck lamp diffuser',deck,.0003);upperDiffuser.castShadow=false;
+    const lowerDiffuser=box(V(cx,.049,-.006),[.085,.0010,.001],deckGlow,'Soft lower deck light diffuser',deck,.0002);lowerDiffuser.castShadow=false;
     for(const x of [-.051,.051])box(V(cx+x,.085,-.015),[.001,.078,.030],mat.rubber,'Cassette bay inner side wall',deck,.0002);
     for(const y of [.046,.125])box(V(cx,y,-.015),[.102,.001,.030],mat.rubber,'Cassette bay inner top and floor',deck,.0002);
     for(const x of [-.023,.023]){cylinder(V(cx+x,.085,-.024),.0048,.010,mat.black,'Stationary reel drive socket',deck,'z');cylinder(V(cx+x,.085,-.017),.0021,.008,mat.chrome,'Reel drive spindle',deck,'z');}
@@ -71,9 +70,9 @@ export function buildRadio(api){
     box(V(0,.042,.008),[.101,.072,.001],mat.glass,'Clear door glass 5 mm in front of cassette',pivot,.0003);
     label(d===0?'A · PLAYBACK':'B · RECORD / PLAY',V(0,.081,.009),.094,.0032,{color:'#b4a99d'},pivot);
     label('SOFT TOUCH',V(0,.004,.009),.077,.0025,{color:'#9a8e85'},pivot);
-    const led=mesh(new THREE.SphereGeometry(.0015,12,8),V(cx+.045,.120,.007),mat.amber,'Deck status light',deck,false);led.userData.dynamic=true;meters.push({mesh:led,deck:d,status:true});
-    const backlight=new THREE.RectAreaLight(0xff9a19,18,.084,.018);backlight.name='Broad amber cassette bay light';backlight.position.set(cx,.116,.019);backlight.lookAt(V(cx,.068,-.008));hero.add(backlight);
-    const pocketLight=new THREE.SpotLight(0xffa941,.0045,.13,Math.PI*.26,.9,2);pocketLight.position.set(cx,.114,-.010);pocketLight.target.position.set(cx,.063,-.021);hero.add(pocketLight,pocketLight.target);
+    statusIndicator(V(.050,.081,.009),.00135,0xffb35d,'Deck status light',()=>deckTransports[d].mode!=='stop'&&!deckTransports[d].paused,pivot);
+    const backlight=new THREE.RectAreaLight(0xffb85b,deckLightIntensity,.084,.004);backlight.name='Broad amber cassette bay light';backlight.position.set(cx,.122,.008);backlight.lookAt(V(cx,.080,-.003));hero.add(backlight);
+    const rearLight=new THREE.RectAreaLight(0xffb85b,8,.084,.004);rearLight.name='Rear diffuse cassette bay emitter';rearLight.position.set(cx,.120,-.020);rearLight.lookAt(V(cx,.080,-.013));hero.add(rearLight);
     const actions=transportRows[d],weights=actions.map(a=>a==='stop-eject'?1.5:a==='play'?1.3:a==='pause'?.8:1),unit=.106/weights.reduce((a,b)=>a+b,0);
     box(V(cx,.027,-.002),[.108,.012,.006],mat.rubber,'Deep black transport key recess',deck,.0005);
     let edge=cx-.053;
@@ -96,8 +95,14 @@ export function buildRadio(api){
   mesh(new THREE.SphereGeometry(.0024,16,10),b,mat.chrome,'Aerial tip');
   for(const [x,name]of [[-.193,'Volume'],[-.161,'Balance'],[.170,'Tuning']]){const m=cylinder(V(x,RH+.003,-.052),.0065,.006,mat.black,name+' control');m.userData.action=name.toLowerCase();m.userData.dynamic=true;interactive.push(m);knobs.push(m);box(V(0,.0032,-.003),[.0005,.0003,.004],mat.chrome,'Control index mark',m,.0001);for(let i=0;i<12;i++){const t=i/12*Math.PI*2;tube(V(Math.cos(t)*.0065,-.002,Math.sin(t)*.0065),V(Math.cos(t)*.0065,.002,Math.sin(t)*.0065),.0003,mat.metal,'Knurled control ridge',m);}}
   for(const [x,name]of [[-.125,'Tape / radio'],[.125,'Band FM / AM']]){box(V(x,RH+.002,-.052),[.024,.004,.011],mat.rubber,name+' recess');box(V(x,RH+.005,-.052),[.009,.005,.009],mat.metal,name+' selector');}
-  for(const [i,x]of [[0,-.022],[1,.022]]){cylinder(V(x,RH+.002,-.025),.0035,.003,mat.metal,'Top indicator mounting socket');const lens=mesh(new THREE.SphereGeometry(.0022,16,10),V(x,RH+.004,-.025),new THREE.MeshStandardMaterial({color:i===0?0x50a846:0xed822c,emissive:i===0?0x48b92f:0xff790b,emissiveIntensity:1.4,roughness:.18}),'Top power and tape indicator',hero,false);lens.scale.y=.7;}
-  for(let i=0;i<18;i++)box(V(-.083+i*.01,RH+.0005,-.090),[.004,.001,.014],mat.rubber,'Cabinet top ventilation slot',hero,.0003);
+  for(const [x,color,name,active]of [
+    [-.022,0x68c65d,'Top power indicator',()=>true],
+    [.022,0xffa23c,'Top tape transport indicator',()=>deckTransports.some(d=>d.mode!=='stop'&&!d.paused)],
+    [-.063,0x56b9d8,'Stereo signal indicator',()=>deckTransports.some(d=>d.mode==='play'&&!d.paused)],
+    [.063,0xff392b,'Recording indicator',()=>deckTransports[1].mode==='record'&&!deckTransports[1].paused]
+  ])statusIndicator(V(x,RH+.0014,-.024),.0018,color,name,active,hero,'y');
+  label('STEREO',V(-.063,RH+.0006,-.032),.025,.003,{color:'#9e9d98'},hero,'y');
+  label('REC',V(.063,RH+.0006,-.032),.013,.003,{color:'#b4a399'},hero,'y');
   const dialLight=new THREE.RectAreaLight(0xffa51c,1.1,.239,.019);dialLight.position.set(0,dy,.011);dialLight.rotation.y=Math.PI;hero.add(dialLight);
   const redDialLight=new THREE.RectAreaLight(0xff3018,2.5,.027,.009);redDialLight.position.set(-.086,dy,.011);redDialLight.rotation.y=Math.PI;hero.add(redDialLight);
   solids.push({name:'recorder',center:hero.localToWorld(V(0,RH/2,-D/2)),half:V(W/2,RH/2,D/2),yaw:config.heroYaw});
@@ -140,7 +145,8 @@ export function buildRadio(api){
       if(Math.abs(next-target)<1e-5&&Math.abs(doorVelocities[d])<1e-4){next=target;doorVelocities[d]=0;}
       doors[d].rotation.x=next;shadowsChanged||=Math.abs(angle-next)>1e-6;
     }
-    for(const item of meters){const mechanism=item.status?deckTransports[item.deck]:deckTransports[state.deck],active=mechanism.mode!=='stop'&&!mechanism.paused;if(item.status)item.mesh.visible=active;else{const level=state.audioLevel>=0?Math.floor(state.audioLevel*8):Math.floor(3+3*Math.sin(time*3.1+item.side*.9)**2+Math.sin(time*8.4));item.mesh.material.emissiveIntensity=active&&item.level<level?1.8:.06;}}
+    for(const item of meters){const mechanism=deckTransports[state.deck],active=mechanism.mode!=='stop'&&!mechanism.paused;const level=state.audioLevel>=0?Math.floor(state.audioLevel*8):Math.floor(3+3*Math.sin(time*3.1+item.side*.9)**2+Math.sin(time*8.4));item.mesh.material.emissiveIntensity=active&&item.level<level?1.8:.06;}
+    for(const indicator of indicators)indicator.mesh.material.emissiveIntensity=indicator.active()?.95:.025;
     for(const key of interactive)if(key.userData.restZ!==undefined){
       const z=key.position.z,{action,deck,restZ}=key.userData,mechanism=deckTransports[deck];
       const latched=action===mechanism.mode||(action==='play'&&mechanism.mode==='record')||(action==='pause'&&mechanism.paused),momentary=(keyPresses.get(deck+':'+action)||0)>time;
@@ -150,6 +156,6 @@ export function buildRadio(api){
     for(const knob of knobs){const angle=knob.rotation.y;knob.rotation.y=knob.userData.action==='volume'?state.volume*Math.PI*1.5:knob.userData.action==='balance'?state.balance*Math.PI*.7:(state.frequency-88)/20*Math.PI*2;shadowsChanged||=Math.abs(angle-knob.rotation.y)>1e-6;}
     return shadowsChanged;
   }
-  function audit(){return {reelAngles:reels.map(r=>r.wheel.rotation.z),doorAngles:doors.map(d=>d.rotation.x),doorMaximumAngleDegrees:THREE.MathUtils.radToDeg(.72),looseDoorLatch:false,internalCassetteThickness:.0127,cassetteBehindGlassGap:.0053,cassetteBackInsideDoor:.010,transportButtonProjection:.0065,transportButtonPressedDepth:keyDepth,transportRows,deckTransportStates:deckTransports.map(d=>({...d})),radioWidth:W,radioHeight:RH,topIndicatorLights:2,antennaLeansBack:true,deckLightType:'area',deckLightIntensity:18,tunerLightIntensity:dialLight.intensity,tunerRedLightIntensity:redDialLight.intensity,recorderExternalLightSpots:0,reelHubSolidDepth:.0094,reelHubSolidSectors:3,reelHubPerforations:0,reelHubDriveTeeth:6};}
+  function audit(){return {...cabinet,reelAngles:reels.map(r=>r.wheel.rotation.z),doorAngles:doors.map(d=>d.rotation.x),doorMaximumAngleDegrees:THREE.MathUtils.radToDeg(.72),looseDoorLatch:false,internalCassetteThickness:.0127,cassetteBehindGlassGap:.0053,cassetteBackInsideDoor:.010,transportButtonProjection:.0065,transportButtonPressedDepth:keyDepth,transportRows,deckTransportStates:deckTransports.map(d=>({...d})),radioWidth:W,radioHeight:RH,topIndicatorLights:4,antennaLeansBack:true,deckLightType:'paired internal area',deckLightIntensity,deckEmitterArea:.084*.004,deckRearLightIntensity:8,tunerLightIntensity:dialLight.intensity,tunerRedLightIntensity:redDialLight.intensity,recorderExternalLightSpots:0,reelHubSolidDepth:.0094,reelHubSolidSectors:3,reelHubPerforations:0,reelHubDriveTeeth:6};}
   return {state,update,transport,reels,doors,audit};
 }
