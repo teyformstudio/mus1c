@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 
-// Display-space paint over the existing lighting, lens blur and HDR bloom.
+// Flat display-space paint over the existing lights and HDR bloom.
 export const cartoonShader={
-  uniforms:{tDiffuse:{value:null},tDepth:{value:null},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},focus:{value:.8},focusBand:{value:.08},nearClip:{value:.005},farClip:{value:12}},
+  uniforms:{tDiffuse:{value:null},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
-    #include <packing>
-    uniform sampler2D tDiffuse,tDepth;uniform vec2 resolution;
-    uniform float pixelRatio,focus,focusBand,nearClip,farClip;varying vec2 vUv;
+    uniform sampler2D tDiffuse;uniform vec2 resolution;
+    uniform float pixelRatio;varying vec2 vUv;
     float lightness(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
     vec3 samplePaint(vec2 uv){return texture2D(tDiffuse,clamp(uv,vec2(.001),vec2(.999))).rgb;}
     void addPaint(vec2 offset,inout vec3 sum,inout vec3 square){vec3 c=samplePaint(vUv+offset);sum+=c;square+=c*c;}
@@ -26,27 +25,33 @@ export const cartoonShader={
       c=mix(c,vec3(.54,.755,.89),smoothstep(.575-crisp,.575+crisp,l));
       return mix(c,vec3(.84,.94,1.),smoothstep(.805-crisp,.805+crisp,l));
     }
+    vec3 orangePalette(float l,float crisp){
+      vec3 c=vec3(.045,.025,.030);
+      c=mix(c,vec3(.23,.068,.027),smoothstep(.075-crisp,.075+crisp,l));
+      c=mix(c,vec3(.49,.155,.038),smoothstep(.205-crisp,.205+crisp,l));
+      c=mix(c,vec3(.82,.32,.055),smoothstep(.37-crisp,.37+crisp,l));
+      c=mix(c,vec3(1.,.61,.16),smoothstep(.575-crisp,.575+crisp,l));
+      return mix(c,vec3(1.,.90,.61),smoothstep(.805-crisp,.805+crisp,l));
+    }
     void main(){
-      vec2 texel=vec2(pixelRatio)/resolution;vec3 centre=samplePaint(vUv),painted=centre,mean;float best=1e5,variance;
-      region(texel,centre,mean,variance);if(variance<best){best=variance;painted=mean;}
-      region(texel*vec2(-1.,1.),centre,mean,variance);if(variance<best){best=variance;painted=mean;}
-      region(texel*vec2(1.,-1.),centre,mean,variance);if(variance<best){best=variance;painted=mean;}
-      region(-texel,centre,mean,variance);if(variance<best){painted=mean;}
-      painted=mix(centre,painted,.88);
-      float depth=-perspectiveDepthToViewZ(unpackRGBToDepth(texture2D(tDepth,vUv).rgb),nearClip,farClip);
-      float defocus=max(abs(depth-focus)-focusBand,0.)/max(depth,.08),sharp=1.-smoothstep(.06,.44,defocus);
-      float l=lightness(painted);vec3 colour=nightPalette(l,mix(.055,.010,sharp));
-      colour+=vec3(.022,-.010,.035)*smoothstep(.10,.42,painted.b-painted.r);
+      vec2 texel=vec2(pixelRatio)/resolution,brush=texel*1.45;vec3 centre=samplePaint(vUv),painted=centre,mean;float best=1e5,variance;
+      region(brush,centre,mean,variance);if(variance<best){best=variance;painted=mean;}
+      region(brush*vec2(-1.,1.),centre,mean,variance);if(variance<best){best=variance;painted=mean;}
+      region(brush*vec2(1.,-1.),centre,mean,variance);if(variance<best){best=variance;painted=mean;}
+      region(-brush,centre,mean,variance);if(variance<best){painted=mean;}
+      painted=mix(centre,painted,.97);
+      float l=lightness(painted),warm=smoothstep(.012,.060,painted.r-painted.b);
+      vec3 colour=mix(nightPalette(l,.007),orangePalette(l,.007),warm);
       float left=lightness(samplePaint(vUv-vec2(texel.x*1.6,0.))),right=lightness(samplePaint(vUv+vec2(texel.x*1.6,0.)));
       float down=lightness(samplePaint(vUv-vec2(0.,texel.y*1.6))),up=lightness(samplePaint(vUv+vec2(0.,texel.y*1.6)));
       float edge=length(vec2(right-left,up-down));vec2 paper=gl_FragCoord.xy/pixelRatio;
       float broken=.7+.3*smoothstep(-.5,.5,sin(paper.x*.12+paper.y*.043));
-      float ink=smoothstep(.06,.235,edge)*(.26+.5*sharp)*(1.-smoothstep(.58,.86,l))*broken;
+      float ink=smoothstep(.045,.19,edge)*.84*(1.-smoothstep(.58,.86,l))*broken;
       colour=mix(colour,vec3(.018,.032,.095),ink);
-      float strokes=smoothstep(.55,.82,l)*smoothstep(.025,.15,edge)*broken*(.3+.7*sharp);
-      colour=mix(colour,vec3(.86,.96,1.),.75*strokes);
+      float strokes=smoothstep(.48,.79,l)*smoothstep(.025,.13,edge)*broken;
+      colour=mix(colour,mix(vec3(.86,.96,1.),vec3(1.,.94,.70),warm),.85*strokes);
       float hatch=1.-smoothstep(.045,.17,abs(sin((paper.x+paper.y*.66)*.60)));
-      colour*=1.-hatch*.065*(1.-smoothstep(.2,.42,l))*(.35+.65*sharp);
+      colour*=1.-hatch*.08*(1.-smoothstep(.2,.42,l));
       gl_FragColor=vec4(clamp(colour,0.,1.),1.);
     }`
 };

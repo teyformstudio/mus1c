@@ -69,6 +69,7 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
     const target=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:Math.min(2,renderer.capabilities.maxSamples)});
     const composer=new EffectComposer(renderer,target);composer.setPixelRatio(1);
     const bokeh=new BokehPass(scene,camera,{focus:cinematicFocus.distance,aperture:.010,maxblur:.004});
+    bokeh.enabled=preset===0;
     bokeh._materialDepth.dispose();
     const depthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBDepthPacking,side:THREE.DoubleSide,blending:THREE.NoBlending});
     bokeh._materialDepth=depthMaterial;
@@ -76,8 +77,6 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
     const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.085,.33,.68);
     const finish=new ShaderPass(cinematicFinishShader);finish.material.toneMapped=false;
     const cartoon=new ShaderPass(cartoonShader);cartoon.material.toneMapped=false;cartoon.enabled=preset===1;
-    cartoon.uniforms.tDepth.value=bokeh._renderTargetDepth.texture;
-    cartoon.uniforms.focus.value=cinematicFocus.distance;cartoon.uniforms.focusBand.value=cinematicFocus.halfRange;
     const translucent=[];
     scene.traverse(object=>{
       if(!object.material)return;
@@ -107,7 +106,7 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
   function setPreset(value){
     preset=value===1?1:0;
     if(shapes.setEnabled(preset===1)){if(renderer.shadowMap)renderer.shadowMap.needsUpdate=true;onStyleChange?.();}
-    if(pipeline)pipeline.cartoon.enabled=preset===1;
+    if(pipeline){pipeline.cartoon.enabled=preset===1;pipeline.bokeh.enabled=preset===0;}
   }
   function render(now=performance.now()){
     if(!pipeline)pipeline=makePipeline();
@@ -115,8 +114,8 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
     if(width!==size.x||height!==size.y){width=size.x;height=size.y;pipeline.composer.setSize(width,height);}
     pipeline.finish.uniforms.time.value=now/1000;
     pipeline.finish.uniforms.grainPixel.value=1.25*renderer.getPixelRatio();
-    if(preset===1){pipeline.cartoon.uniforms.resolution.value.set(width,height);pipeline.cartoon.uniforms.pixelRatio.value=renderer.getPixelRatio();pipeline.cartoon.uniforms.nearClip.value=camera.near;pipeline.cartoon.uniforms.farClip.value=camera.far;}
+    if(preset===1){pipeline.cartoon.uniforms.resolution.value.set(width,height);pipeline.cartoon.uniforms.pixelRatio.value=renderer.getPixelRatio();}
     pipeline.composer.render(0);
   }
-  return {setPreset,render,get preset(){return preset;},audit:()=>({visualPreset:preset,cinematic:true,cartoon:preset===1,focusMode:'fixed',focusDistance:cinematicFocus.distance,focusHalfRange:cinematicFocus.halfRange,recorderSharpMask:false,postProcessingPixels:width*height,bloomStrength:pipeline?.bloom.strength??.085,...shapes.audit()}),dispose(){shapes.dispose();if(pipeline){for(const pass of pipeline.composer.passes)pass.dispose?.();pipeline.composer.dispose();}pipeline=null;}};
+  return {setPreset,render,get preset(){return preset;},audit:()=>({visualPreset:preset,cinematic:true,cartoon:preset===1,depthOfField:preset===0,focusMode:'fixed',focusDistance:cinematicFocus.distance,focusHalfRange:cinematicFocus.halfRange,recorderSharpMask:false,postProcessingPixels:width*height,bloomStrength:pipeline?.bloom.strength??.085,...shapes.audit()}),dispose(){shapes.dispose();if(pipeline){for(const pass of pipeline.composer.passes)pass.dispose?.();pipeline.composer.dispose();}pipeline=null;}};
 }

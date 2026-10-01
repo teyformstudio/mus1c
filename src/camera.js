@@ -73,8 +73,7 @@ export function createCameraController(refCamera,element,room=null){
     place(new THREE.Vector3().fromArray(position),new THREE.Vector3().fromArray(target));
   }
   function update(now){
-    if(fly.active)return fly.update(now);
-    if(fly.pending)return false;
+    if(fly.active||fly.pending)return fly.update(now);
     const transitioning=!!transition;
     if(transition){
       const t=Math.min(1,(now-transition.start)/420),smooth=t*t*(3-2*t);

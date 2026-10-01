@@ -58,10 +58,12 @@ test('UI controls remain connected and moving-camera resolution recovers after s
   const sound={started:false,sync(){},async mechanical(){},async start(){this.started=true;}};
   const cinematic={setPreset(value){selected=value;},get preset(){return selected;}};
   const ui=bindSceneUI({renderer,cameraRig:rig,refCamera,config,model,sound,cinematic,render:()=>{rendered++;}});
-  document.getElementById('camera-menu').onclick();assert.equal(ui.getState().menu,'camera');assert(!document.getElementById('camera-panel').hidden);
-  document.getElementById('view-collection').onclick();assert.equal(ui.getState().menu,null);assert(document.getElementById('camera-panel').hidden);assert.equal(rig.camera.fov,50);assert.equal(rendered,1);
+  element.requestPointerLock=()=>{document.pointerLockElement=element;document.dispatch('pointerlockchange');};
+  document.getElementById('presets-menu').onclick();document.getElementById('fly').onclick();
+  assert.equal(ui.getState().cameraMode,'fly');assert.equal(ui.getState().menu,null);assert(document.getElementById('presets-panel').hidden);
+  window.dispatch('keydown',{code:'Escape'});assert.equal(ui.getState().cameraMode,'orbit');
   const pose=rig.camera.position.clone();document.getElementById('presets-menu').onclick();assert.equal(ui.getState().menu,'presets');
-  document.getElementById('preset-1').onclick();assert.equal(ui.getState().visualPreset,1);assert.equal(ui.getState().menu,null);assert(document.getElementById('presets-panel').hidden);assert.equal(rendered,2);assert(rig.camera.position.equals(pose));
+  document.getElementById('preset-1').onclick();assert.equal(ui.getState().visualPreset,1);assert.equal(ui.getState().menu,null);assert(document.getElementById('presets-panel').hidden);assert.equal(rendered,1);assert(rig.camera.position.equals(pose));
   document.getElementById('preset-0').onclick();assert.equal(ui.getState().visualPreset,0);assert(rig.camera.position.equals(pose));
   const resolution=createResolutionController(renderer,new Element(),rig.camera,4/3),resting=resolution.pixelRatio;
   assert(resting>1.15);resolution.update(1000,true);assert.equal(resolution.pixelRatio,1.15);resolution.update(1250,false);assert.equal(resolution.pixelRatio,resting);

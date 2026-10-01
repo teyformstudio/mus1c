@@ -12,7 +12,7 @@ function recordingRenderer(scene){
     render(object){
       if(object===scene){if(scene.overrideMaterial)depthDraws.push(scene.overrideMaterial);return;}
       if(object.material?.uniforms?.focus&&object.material.uniforms.tColor)focusDraws.push(object.material.uniforms.focus.value);
-      if(object.material?.uniforms?.focusBand)paintDraws.push(object.material.uniforms.focus.value);
+      if(object.material?.uniforms?.pixelRatio)paintDraws.push(true);
     }
   };
 }
@@ -20,13 +20,13 @@ function recordingRenderer(scene){
 test('focus stays fixed when the camera moves, the recorder moves and presets switch',()=>{
   const scene=new T.Scene(),hero=new T.Mesh(new T.BoxGeometry(.58,.17,.11),new T.MeshStandardMaterial());scene.add(hero);
   const camera=new T.PerspectiveCamera(30,4/3,.005,12),renderer=recordingRenderer(scene);
-  const presentation=createCinematicRenderer({renderer,scene,camera});presentation.setPreset(1);
+  const presentation=createCinematicRenderer({renderer,scene,camera});presentation.setPreset(0);
   for(const position of [[.96,.24,1.05],[.24,.1,.17],[.95,.11,.04],[.25,1.2,.02],[2,1.5,3]]){
     camera.position.fromArray(position);hero.position.x+=.02;camera.lookAt(hero.position);scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);
     presentation.render(1000);
     assert.equal(presentation.audit().focusDistance,.8);assert.equal(presentation.audit().recorderSharpMask,false);
   }
-  presentation.setPreset(0);presentation.setPreset(1);presentation.render(2000);
+  presentation.setPreset(1);presentation.render(1500);assert(!presentation.audit().depthOfField);presentation.setPreset(0);presentation.render(2000);
   assert.deepEqual(renderer.focusDraws,[.8,.8,.8,.8,.8,.8]);
   for(const depth of renderer.depthDraws){assert(depth.isMeshDepthMaterial);assert.equal(depth.depthPacking,T.RGBDepthPacking);assert.equal(depth.side,T.DoubleSide);}
   assert.equal(scene.overrideMaterial,null);assert.equal(renderer.getRenderTarget(),null);assert.equal(renderer.autoClear,true);
@@ -38,8 +38,8 @@ test('main view uses cinematic processing and cartoon layers over its fixed lens
   const presentation=createCinematicRenderer({renderer,scene,camera}),pose=camera.position.clone();
   presentation.render(0);assert.equal(presentation.preset,0);assert(presentation.audit().cinematic);
   assert.equal(presentation.audit().postProcessingPixels,900*675);assert.equal(renderer.paintDraws.length,0);
-  presentation.setPreset(1);presentation.render(10);assert(presentation.audit().cartoon);assert.deepEqual(renderer.paintDraws,[.8]);
-  presentation.setPreset(0);presentation.render(20);assert(!presentation.audit().cartoon);assert.deepEqual(renderer.paintDraws,[.8]);
-  assert.deepEqual(renderer.focusDraws,[.8,.8,.8]);assert(camera.position.equals(pose));assert.equal(presentation.audit().bloomStrength,.085);
+  presentation.setPreset(1);presentation.render(10);assert(presentation.audit().cartoon);assert.deepEqual(renderer.paintDraws,[true]);
+  presentation.setPreset(0);presentation.render(20);assert(!presentation.audit().cartoon);assert.deepEqual(renderer.paintDraws,[true]);
+  assert.deepEqual(renderer.focusDraws,[.8,.8]);assert(presentation.audit().depthOfField);assert(camera.position.equals(pose));assert.equal(presentation.audit().bloomStrength,.085);
   presentation.dispose();
 });

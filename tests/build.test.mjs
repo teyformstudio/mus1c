@@ -13,9 +13,9 @@ test('the hosted page is complete and its runtime and images are present without
   assert(!html.includes('id="options"'));assert(!html.includes('id="close-settings"'));
   const dock=html.slice(html.indexOf('<section id="controls-dock"'),html.indexOf('</section>'));
   const toolbar=dock.match(/<nav class="toolbar"[^>]*>([\s\S]*?)<\/nav>/)[1];
-  assert.equal((toolbar.match(/<button /g)||[]).length,2);assert(toolbar.includes('id="camera-menu"'));assert(toolbar.includes('id="presets-menu"'));
-  for(const id of ['camera-panel','presets-panel'])assert(dock.match(new RegExp(`<div id="${id}"[^>]* hidden`)));
-  for(const id of ['compare','sound','info','fullscreen','photo-texture','wireframe','motion','volume','hint'])assert(!html.includes(`id="${id}"`));
+  assert.equal((toolbar.match(/<button /g)||[]).length,2);assert(toolbar.includes('id="fly"'));assert(toolbar.includes('>Камера</button>'));assert(toolbar.includes('id="presets-menu"'));
+  for(const id of ['presets-panel'])assert(dock.match(new RegExp(`<div id="${id}"[^>]* hidden`)));
+  for(const id of ['camera-menu','camera-panel','reset','focus','view-table','view-corner','view-cassettes','view-collection','view-screen','compare','sound','info','fullscreen','photo-texture','wireframe','motion','volume','hint'])assert(!html.includes(`id="${id}"`));
   const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];assert.equal(scripts.length,2);
   const context={window:{}};vm.runInNewContext(scripts[0][2],context);
   const {reference,posters,clubPosters,gumInserts}=context.window.SCENE_ASSETS;
