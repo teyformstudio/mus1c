@@ -4,23 +4,25 @@ import * as THREE from 'three';
 // faint haze. Ordinary opacity would attenuate the Fresnel reflection twice.
 export function createDeckGlassMaterial({cassette=false}={}){
   const material=new THREE.MeshPhysicalMaterial({
-    color:cassette?0xb4ccc9:0x738e91,transparent:true,opacity:cassette?.12:.20,roughness:cassette?.060:.085,metalness:0,
-    ior:1.49,specularIntensity:1,envMapIntensity:cassette?3.2:3.8,clearcoat:0,
+    color:cassette?0xb4ccc9:0x738e91,transparent:true,opacity:cassette?.12:.20,roughness:cassette?.050:.055,metalness:0,
+    ior:1.49,specularIntensity:.9,envMapIntensity:cassette?2.5:2.1,clearcoat:0,
     depthWrite:false,premultipliedAlpha:true,side:THREE.FrontSide,fog:false
   });
   material.name=cassette?'Polished clear moulded cassette window':'Smoky polished cassette door glazing';
   material.onBeforeCompile=shader=>{
+    shader.uniforms.paneHighlightCeiling={value:cassette?1.4:1.0};
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vPanePoint;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvPanePoint=position.xy;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
       varying vec2 vPanePoint;
+      uniform float paneHighlightCeiling;
       float paneSmudge(vec2 p){
         vec2 a=(p-vec2(-.027,.016))/vec2(.016,.010);
         vec2 b=(p-vec2(.028,-.020))/vec2(.021,.009);
         return .65*exp(-dot(a,a))+.35*exp(-dot(b,b));
       }`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-        roughnessFactor+=.065*paneSmudge(vPanePoint);`)
+        roughnessFactor+=.024*paneSmudge(vPanePoint);`)
       .replace('#include <opaque_fragment>',`
         float paneCosine=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
         float paneF0=pow((ior-1.)/(ior+1.),2.);
@@ -28,10 +30,14 @@ export function createDeckGlassMaterial({cassette=false}={}){
         float paneHaze=opacity+.018*paneSmudge(vPanePoint);
         float paneAlpha=paneFresnel+(1.-paneFresnel)*paneHaze;
         diffuseColor.a=paneAlpha;
-        outgoingLight=(totalSpecular+totalDiffuse*paneHaze)/max(paneAlpha,.001);
+        // Compress only the optical highlights before unpremultiplying. The
+        // enhanced probe must not turn a grazing pane into a white HDR emitter.
+        float panePeak=dot(totalSpecular,vec3(.2126,.7152,.0722))/max(paneAlpha,.001);
+        vec3 paneSpecular=totalSpecular/(1.+max(panePeak-.45,0.)/paneHighlightCeiling);
+        outgoingLight=(paneSpecular+totalDiffuse*paneHaze)/max(paneAlpha,.001);
         #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey=()=> 'dielectric-cassette-cover-v2';
+  material.customProgramCacheKey=()=> 'dielectric-cassette-cover-v3';
   return material;
 }
 
@@ -43,7 +49,11 @@ export function createCassetteReflectionCards(origin,hero,refCamera){
   const width=128,height=32,data=new Uint8Array(width*height*4);
   const soft=x=>{x=THREE.MathUtils.clamp(x,0,1);return x*x*(3-2*x);};
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-    const alpha=soft(Math.min(x,width-1-x)/7)*soft(Math.min(y,height-1-y)/6),i=(y*width+x)*4;
+    const u=(x+.5)/width;
+    // Unequal panes and dark mullions retain shape after PMREM filtering.
+    const seam=Math.min(Math.abs(u-.31),Math.abs(u-.73));
+    const structure=.16+.84*soft((seam-.012)/.035);
+    const alpha=soft(Math.min(x,width-1-x)/10)*soft(Math.min(y,height-1-y)/5)*structure*(.72+.28*u),i=(y*width+x)*4;
     data.set([255,255,255,Math.round(255*alpha)],i);
   }
   const map=new THREE.DataTexture(data,width,height);map.minFilter=map.magFilter=THREE.LinearFilter;map.needsUpdate=true;
@@ -57,9 +67,9 @@ export function createCassetteReflectionCards(origin,hero,refCamera){
     const panel=new THREE.Mesh(new THREE.PlaneGeometry(w,h),material);panel.name=name;
     panel.position.copy(origin).add(offset);panel.lookAt(origin);panel.renderOrder=1000;cards.add(panel);
   }
-  card('Upper soft reflection',upperReflection.multiplyScalar(.55),.43,.030,[11,9.4,7.8]);
-  card('Cool side reflection',new THREE.Vector3(-.58,.055,.34).applyQuaternion(hero.quaternion),.075,.53,[6.4,8.0,11]);
-  card('Rear cassette window reflection',new THREE.Vector3(.065,-.11,-.53).applyQuaternion(hero.quaternion),.48,.105,[8.4,9.4,10.4]);
+  card('Upper soft reflection',upperReflection.multiplyScalar(.55),.29,.014,[4.8,4.1,3.5]);
+  card('Cool side reflection',new THREE.Vector3(-.58,.055,.34).applyQuaternion(hero.quaternion),.030,.36,[2.3,3.0,4.1]);
+  card('Rear cassette window reflection',new THREE.Vector3(.065,-.11,-.53).applyQuaternion(hero.quaternion),.32,.052,[3.4,3.9,4.3]);
   return cards;
 }
 

@@ -25,10 +25,10 @@ export function createRecorderFocus(model,config){
 }
 
 export const cinematicFinishShader={
-  uniforms:{tDiffuse:{value:null},time:{value:0},grain:{value:.0036},vignette:{value:.055}},
+  uniforms:{tDiffuse:{value:null},time:{value:0},grain:{value:.021},grainPixel:{value:1.25},vignette:{value:.055}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
-    uniform sampler2D tDiffuse;uniform float time,grain,vignette;varying vec2 vUv;
+    uniform sampler2D tDiffuse;uniform float time,grain,grainPixel,vignette;varying vec2 vUv;
     float noise(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
     void main(){
       vec3 c=texture2D(tDiffuse,vUv).rgb;
@@ -41,7 +41,8 @@ export const cinematicFinishShader={
       float edge=smoothstep(.23,.69,length((vUv-.5)*vec2(1.,.88)));
       c*=1.-vignette*edge;
       float frame=floor(time*24.);
-      float n=(noise(gl_FragCoord.xy+vec2(frame*19.7,frame*7.3))+noise(gl_FragCoord.yx+vec2(41.,frame*11.1))-1.);
+      vec2 filmPoint=floor(gl_FragCoord.xy/grainPixel);
+      float n=(noise(filmPoint+vec2(frame*19.7,frame*7.3))+noise(filmPoint.yx+vec2(41.,frame*11.1))-1.);
       c+=n*grain*(.45+.55*(1.-l));
       gl_FragColor=vec4(clamp(c,0.,1.),1.);
     }`
@@ -112,6 +113,9 @@ export function createCinematicRenderer({renderer,scene,model,camera,config}){
         scene.overrideMaterial=override;renderer.setClearColor(oldColour,oldAlpha);
         bokeh.uniforms.tColor.value=readBuffer.texture;bokeh.uniforms.nearClip.value=camera.near;bokeh.uniforms.farClip.value=camera.far;
         renderer.setRenderTarget(bokeh.renderToScreen?null:writeBuffer);renderer.clear();bokeh._fsQuad.render(renderer);
+        // Dust has its own depth and defocus. Blurring it using the wall behind
+        // each mote would erase the air layer and smear it across the recorder.
+        model.organic.cinematicDust?.render(renderer,camera,bokeh._renderTargetDepth.texture,bokeh.uniforms.focus.value);
       }finally{
         scene.overrideMaterial=override;for(const object of hidden)object.visible=true;
         renderer.setClearColor(oldColour,oldAlpha);renderer.autoClear=oldAutoClear;renderer.setRenderTarget(currentTarget);
@@ -132,6 +136,7 @@ export function createCinematicRenderer({renderer,scene,model,camera,config}){
     const focal=focus.update(camera);
     pipeline.bokeh.uniforms.focus.value=focal.distance;pipeline.bokeh.uniforms.focusHalfRange.value=THREE.MathUtils.clamp(focal.distance*.035,.022,.060);
     pipeline.finish.uniforms.time.value=now/1000;
+    pipeline.finish.uniforms.grainPixel.value=1.25*renderer.getPixelRatio();
     pipeline.composer.render(0);
   }
   return {setPreset,render,get preset(){return preset;},audit:()=>({visualPreset:preset,cinematic:!!preset,focusDistance:focus.state.distance,focusProtectedRange:pipeline?.bokeh.uniforms.focusHalfRange.value??0,recorderDepthExtent:focus.state.halfRange,recorderSharpMask:!!preset,postProcessingPixels:preset?width*height:0,bloomStrength:pipeline?.bloom.strength??.085}),dispose(){if(pipeline){for(const pass of pipeline.composer.passes)pass.dispose?.();pipeline.composer.dispose();}pipeline=null;}};

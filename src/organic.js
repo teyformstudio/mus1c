@@ -4,6 +4,7 @@ import {canvasTexture} from './materials.js';
 import {MarchingCubes} from 'three/addons/objects/MarchingCubes.js';
 import {createLavaAnimation} from './lava-animation.js';
 import {smallBubblePose} from './lava-physics.js';
+import {createAirDust} from './air-dust.js';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 
 function subdividedLeaf(shape){
@@ -123,17 +124,20 @@ export function buildOrganic(api){
   dustGeo.setDrawRange(0,defaultDustCount);
   const dustCanvas=document.createElement('canvas');dustCanvas.width=dustCanvas.height=32;const dc=dustCanvas.getContext('2d'),dg=dc.createRadialGradient(16,16,0,16,16,16);dg.addColorStop(0,'rgba(255,255,255,1)');dg.addColorStop(.2,'rgba(255,255,255,.65)');dg.addColorStop(1,'rgba(255,255,255,0)');dc.fillStyle=dg;dc.fillRect(0,0,32,32);
   const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({map:new THREE.CanvasTexture(dustCanvas),size:.0014,vertexColors:true,transparent:true,opacity:.25,depthWrite:false,blending:THREE.AdditiveBlending}));dust.name='Subtle floating dust in the colored light';assembly.add(dust);
-  function setCinematicDust(enabled){dustGeo.setDrawRange(0,enabled?dustCount:defaultDustCount);dust.material.size=enabled?.0035:.0014;dust.material.opacity=enabled?.65:.25;}
+  const cinematicDust=createAirDust({roomCorner:api.roomCorner,wallRight:api.wallRight,wallNormal:api.wallNormal,warmLight:shadeWorld,coolLight:lavaPos.clone().add(V(0,height*.6,0))});
+  let cinematicDustEnabled=false;
+  function setCinematicDust(enabled){cinematicDustEnabled=!!enabled;dust.visible=!enabled;cinematicDust.setEnabled(enabled);}
   let lastParticleTime=-Infinity,lastBubbleTime=-Infinity;
   function update(time,lavaTime=time){
+    cinematicDust.update(time);
     for(const steam of api.coffeeSteamMaterials)steam.uniforms.uTime.value=time;
     if(lavaTime!==lastBubbleTime){lastBubbleTime=lavaTime;for(let i=0;i<bubbleCount;i++){const b=smallBubblePose(i,lavaTime,bubbleBounds,bubblePose);bubbleTransform.makeScale(b.radius,b.radius,b.radius).setPosition(b.x,b.y,b.z);bubbles.setMatrixAt(i,bubbleTransform);}bubbles.instanceMatrix.needsUpdate=true;}
-    if(Math.abs(time-lastParticleTime)>=1/30){
+    if(!cinematicDustEnabled&&Math.abs(time-lastParticleTime)>=1/30){
       lastParticleTime=time;
       for(let i=0;i<dustCount;i++){const p=dustSeeds[i];dustPositions[i*3]=p[0]+Math.sin(time*.035+i)*.012;dustPositions[i*3+1]=.04+(p[1]-.04+time*.0015)%.62;dustPositions[i*3+2]=p[2]+Math.cos(time*.027+i)*.009;}dustGeo.attributes.position.needsUpdate=true;
     }
     waxAnimation.update(lavaTime);
   }
   function audit(){const pos=wax.geometry.attributes.position;let overflow=0;for(let i=0;i<wax.geometry.drawRange.count;i++){const y=(pos.getY(i)+1)/2,r=(maxR+(topR-maxR)*y-.001)/(maxR-.002);overflow=Math.max(overflow,Math.hypot(pos.getX(i),pos.getZ(i))-r);}return {waxVertices:wax.geometry.drawRange.count,waxOverflow:overflow,lavaGlassHeight:height,smallLavaBubbles:bubbleCount,dustParticles:dustCount,wallLightWashes:wallLights.map(l=>({name:l.name,intensity:l.intensity})),maxLeafAttachmentGap,lampWallClearances:{baseBack:api.wallNormal.dot(lampPos.clone().sub(api.roomCorner))-.049,baseLeft:api.wallRight.dot(lampPos.clone().sub(api.roomCorner))-.049,shadeBack:api.wallNormal.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR,shadeLeft:api.wallRight.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR}};}
-  return {update,audit:()=>({...audit(),dustParticles:dustGeo.drawRange.count,dustParticleSize:dust.material.size,dustOpacity:dust.material.opacity}),setCinematicDust,leafCount:anchors.length,wax,lava,lamp};
+  return {update,audit:()=>({...audit(),...(cinematicDustEnabled?cinematicDust.audit():{dustParticles:dustGeo.drawRange.count,dustParticleSize:dust.material.size,dustOpacity:dust.material.opacity,dustGpuAnimation:false,dustOverlayDraws:0})}),setCinematicDust,cinematicDust,leafCount:anchors.length,wax,lava,lamp};
 }
