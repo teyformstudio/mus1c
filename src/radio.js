@@ -68,9 +68,8 @@ export function buildRadio(api){
     label(d===0?'A · RECORD / PLAY':'B · PLAYBACK',V(0,.081,.009),.094,.0032,{color:'#b4a99d'},pivot);
     label('SOFT TOUCH',V(0,.004,.009),.077,.0025,{color:'#9a8e85'},pivot);
     const led=mesh(new THREE.SphereGeometry(.0015,12,8),V(cx+.045,.120,.007),mat.amber,'Deck status light',deck,false);led.userData.dynamic=true;meters.push({mesh:led,deck:d,status:true});
-    const backlight=new THREE.PointLight(0xff9a19,.016,.24,2);backlight.position.set(cx,.115,.029);hero.add(backlight);
-    const pocketLight=new THREE.PointLight(0xffa941,.0045,.12,2);pocketLight.position.set(cx,.114,-.015);hero.add(pocketLight);
-    api.reflectionSources.push({position:hero.localToWorld(V(cx,.085,.018)),color:0xff921b,strength:.58,width:.025});
+    const backlight=new THREE.RectAreaLight(0xff9a19,18,.084,.018);backlight.name='Broad amber cassette bay light';backlight.position.set(cx,.116,.019);backlight.lookAt(V(cx,.068,-.008));hero.add(backlight);
+    const pocketLight=new THREE.SpotLight(0xffa941,.0045,.13,Math.PI*.26,.9,2);pocketLight.position.set(cx,.114,-.010);pocketLight.target.position.set(cx,.063,-.021);hero.add(pocketLight,pocketLight.target);
     const actions=['pause','stop','rewind','forward','play','eject'],glyphs=['Ⅱ','■','◀◀','▶▶','▶','⏏'];
     for(let i=0;i<6;i++){
       const key=box(V(cx-.045+i*.018,.027,.002),[.016,.009,.009],i===4?mat.metal:mat.black,actions[i]+' transport key',deck,.0006);
@@ -93,10 +92,11 @@ export function buildRadio(api){
   for(const [x,name]of [[-.125,'Tape / radio'],[.125,'Band FM / AM']]){box(V(x,RH+.002,-.052),[.024,.004,.011],mat.rubber,name+' recess');box(V(x,RH+.005,-.052),[.009,.005,.009],mat.metal,name+' selector');}
   for(const [i,x]of [[0,-.022],[1,.022]]){cylinder(V(x,RH+.002,-.025),.0035,.003,mat.metal,'Top indicator mounting socket');const lens=mesh(new THREE.SphereGeometry(.0022,16,10),V(x,RH+.004,-.025),new THREE.MeshStandardMaterial({color:i===0?0x50a846:0xed822c,emissive:i===0?0x48b92f:0xff790b,emissiveIntensity:1.4,roughness:.18}),'Top power and tape indicator',hero,false);lens.scale.y=.7;}
   for(let i=0;i<18;i++)box(V(-.083+i*.01,RH+.0005,-.090),[.004,.001,.014],mat.rubber,'Cabinet top ventilation slot',hero,.0003);
-  const dialLight=new THREE.PointLight(0xffa51c,.007,.28,2);dialLight.position.set(0,dy,.026);hero.add(dialLight);
-  const redDialLight=new THREE.PointLight(0xff3018,.0018,.12,2);redDialLight.position.set(-.086,dy,.019);hero.add(redDialLight);
+  const dialLight=new THREE.RectAreaLight(0xffa51c,1.1,.239,.019);dialLight.position.set(0,dy,.011);dialLight.rotation.y=Math.PI;hero.add(dialLight);
+  const redDialLight=new THREE.RectAreaLight(0xff3018,2.5,.027,.009);redDialLight.position.set(-.086,dy,.011);redDialLight.rotation.y=Math.PI;hero.add(redDialLight);
   solids.push({name:'recorder',center:hero.localToWorld(V(0,RH/2,-D/2)),half:V(W/2,RH/2,D/2),yaw:config.heroYaw});
   let lastTime=0;
+  const doorVelocities=[0,0],doorResponse=6.5;
   function transport(action,deck=state.deck){
     state.deck=deck;
     if(action==='play'){state.lids[deck]=false;state.playing=true;state.mode='play';}
@@ -113,13 +113,22 @@ export function buildRadio(api){
     let shadowsChanged=false;
     const dt=Math.min(.1,Math.max(0,time-lastTime));lastTime=time;state.time=time;
     if(state.playing){const direction=state.mode==='rewind'?-1:1,speed=state.mode==='play'?1:6;state.tape=THREE.MathUtils.clamp(state.tape+dt*direction*speed*.00038,.05,.95);for(const r of reels)if(r.deck===state.deck){const fill=r.index===0?1-state.tape:state.tape,scale=.68+fill*.3;r.wheel.rotation.z+=dt*direction*speed*.0476/(.022*scale);r.tape.scale.x=r.tape.scale.z=scale;}}
-    for(let d=0;d<doors.length;d++){const angle=doors[d].rotation.x;doors[d].rotation.x=THREE.MathUtils.damp(angle,state.lids[d]?.72:0,7,dt);shadowsChanged||=Math.abs(angle-doors[d].rotation.x)>1e-6;}
+    for(let d=0;d<doors.length;d++){
+      // Analytic critically damped spring: gentle acceleration, no overshoot,
+      // and continuous velocity even when the user reverses a moving door.
+      const angle=doors[d].rotation.x,target=state.lids[d]?.72:0,offset=angle-target;
+      const decay=Math.exp(-doorResponse*dt),motion=doorVelocities[d]+doorResponse*offset;
+      let next=target+(offset+motion*dt)*decay;
+      doorVelocities[d]=(doorVelocities[d]-doorResponse*motion*dt)*decay;
+      if(Math.abs(next-target)<1e-5&&Math.abs(doorVelocities[d])<1e-4){next=target;doorVelocities[d]=0;}
+      doors[d].rotation.x=next;shadowsChanged||=Math.abs(angle-next)>1e-6;
+    }
     for(const item of meters){const active=state.playing&&(item.deck===undefined||item.deck===state.deck);if(item.status)item.mesh.visible=active;else{const level=state.audioLevel>=0?Math.floor(state.audioLevel*8):Math.floor(3+3*Math.sin(time*3.1+item.side*.9)**2+Math.sin(time*8.4));item.mesh.material.emissiveIntensity=active&&item.level<level?1.8:.06;}}
     for(const key of interactive)if(key.userData.restZ!==undefined){const z=key.position.z;key.position.z=THREE.MathUtils.damp(z,key.userData.action==='play'&&key.userData.deck===state.deck&&state.playing?key.userData.restZ-.001:key.userData.restZ,12,dt);shadowsChanged||=Math.abs(z-key.position.z)>1e-6;}
     needle.position.x=.022+(state.frequency-98)/10*.090;
     for(const knob of knobs){const angle=knob.rotation.y;knob.rotation.y=knob.userData.action==='volume'?state.volume*Math.PI*1.5:knob.userData.action==='balance'?state.balance*Math.PI*.7:(state.frequency-88)/20*Math.PI*2;shadowsChanged||=Math.abs(angle-knob.rotation.y)>1e-6;}
     return shadowsChanged;
   }
-  function audit(){return {reelAngles:reels.map(r=>r.wheel.rotation.z),doorAngles:doors.map(d=>d.rotation.x),doorMaximumAngleDegrees:THREE.MathUtils.radToDeg(.72),looseDoorLatch:false,internalCassetteThickness:.0127,cassetteBehindGlassGap:.0053,cassetteBackInsideDoor:.010,transportButtonProjection:.0065,radioWidth:W,radioHeight:RH,topIndicatorLights:2,antennaLeansBack:true,deckLightIntensity:.016,tunerLightIntensity:.007,tunerRedLightIntensity:redDialLight.intensity,recorderExternalLightSpots:0,reelHubOpenSectors:3,reelHubDriveTeeth:6};}
+  function audit(){return {reelAngles:reels.map(r=>r.wheel.rotation.z),doorAngles:doors.map(d=>d.rotation.x),doorMaximumAngleDegrees:THREE.MathUtils.radToDeg(.72),looseDoorLatch:false,internalCassetteThickness:.0127,cassetteBehindGlassGap:.0053,cassetteBackInsideDoor:.010,transportButtonProjection:.0065,radioWidth:W,radioHeight:RH,topIndicatorLights:2,antennaLeansBack:true,deckLightType:'area',deckLightIntensity:18,tunerLightIntensity:dialLight.intensity,tunerRedLightIntensity:redDialLight.intensity,recorderExternalLightSpots:0,reelHubOpenSectors:3,reelHubDriveTeeth:6};}
   return {state,update,transport,reels,doors,audit};
 }

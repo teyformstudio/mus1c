@@ -9,10 +9,13 @@ import {loadSceneTextures} from './assets.js';
 import {bindSceneUI} from './scene-ui.js';
 import {createViewerLoop} from './viewer-loop.js';
 import {installDiagnostics} from './diagnostics.js';
+import {createLacquerReflectionPass} from './light-effects.js';
+import {RectAreaLightUniformsLib} from 'three/addons/lights/RectAreaLightUniformsLib.js';
 
 async function start(){
   const assets=window.SCENE_ASSETS,viewport=document.getElementById('viewport'),status=document.getElementById('loading');
   const renderer=createRenderer();
+  RectAreaLightUniformsLib.init();
   viewport.appendChild(renderer.domElement);
   renderer.domElement.setAttribute('aria-label','Объёмная сцена с магнитофоном Sharp QT88. Перетаскивайте для вращения камеры.');
   renderer.domElement.setAttribute('role','img');
@@ -21,9 +24,11 @@ async function start(){
   makeEnvironment(renderer,scene);
   const textures=await loadSceneTextures(assets,renderer.capabilities.getMaxAnisotropy());
   const model=buildScene({scene,refCamera,config,...textures}),sound=new SoundDeck();
+  scene.traverse(light=>{if(light.isLight&&light.castShadow){const size=Math.min(4096,renderer.capabilities.maxTextureSize);light.shadow.mapSize.set(size,size);}});
+  const reflections=createLacquerReflectionPass({scene,model,renderer});
   const resolution=createResolutionController(renderer,viewport,cameraRig.camera,config.width/config.height);
   let ui;
-  const loop=createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,status,getViewState:()=>ui.getState()});
+  const loop=createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,reflections,status,getViewState:()=>ui.getState()});
   ui=bindSceneUI({renderer,cameraRig,refCamera,config,model,sound,assets,setLavaPaused:loop.setLavaPaused,render:loop.render});
   installDiagnostics({model,renderer,cameraRig,refCamera,config,sound,resolution,getViewState:ui.getState,setSimulationTime:loop.setSimulationTime,syncTransport:ui.syncTransport,reset:ui.reset,focus:ui.focus,render:loop.render});
   ui.reset(true);loop.render();loop.start();

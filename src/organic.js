@@ -35,18 +35,15 @@ export function buildOrganic(api){
   const haloMap=canvasTexture(128,128,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);g.addColorStop(0,'rgba(255,255,255,.24)');g.addColorStop(.40,'rgba(255,255,255,.13)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,w,h);});
   const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:haloMap,color:0xff1548,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));halo.name='Soft local red glow around the liquid';halo.position.set(0,bottom+height*.48,0);halo.scale.set(maxR*3.1,height*1.3,1);lava.add(halo);
   const lavaLight=new THREE.PointLight(0xff4b0a,.083,.72,2);lavaLight.position.copy(lavaPos).add(V(0,bottom+.01,0));scene.add(lavaLight);
-  api.reflectionSources.push({position:lavaPos.clone().add(V(0,bottom+height*.35,0)),color:0xff5312,strength:1.45,width:.037});
-  const emberBounce=new THREE.PointLight(0xff3c0b,.012,.43,2);emberBounce.position.copy(lavaPos).add(V(-.014,.035,.012));scene.add(emberBounce);
   const wallGlow=new THREE.SpotLight(0xff304b,.15,.9,.55,.85,2);wallGlow.position.copy(lavaPos).add(V(0,bottom+height*.42,-.025));wallGlow.target.position.copy(api.roomCorner).setY(bottom+height*.43);scene.add(wallGlow,wallGlow.target);
-  const purple=new THREE.PointLight(0x361aff,.19,2.1,2);purple.position.copy(lavaPos).add(V(-.035,.23,-.11));scene.add(purple);
-  const blue=new THREE.PointLight(0x163fff,.018,1.6,2);blue.position.copy(lavaPos).add(V(.075,.15,.025));scene.add(blue);
+  const purple=new THREE.RectAreaLight(0x361aff,5,.22,.24);purple.name='Broad violet light behind the lava lamp';purple.position.copy(lavaPos).add(V(-.035,.23,-.11));purple.lookAt(api.roomCorner.clone().setY(.23));scene.add(purple);
   const wallLights=[];
-  for(const [name,p,color,power,distance]of [
-    ['Blue wash on the left corner',api.leftWallAt(100,275,.11),0x351dff,.035,.90],
-    ['Ruby light below the lava lamp on the left wall',api.leftWallAt(18,490,.09),0xff3b31,.020,.70],
-    ['Violet light behind the trailing leaves',api.wallAt(320,320,.13),0x4725ff,.042,1.0],
-    ['Golden desk lamp light on the right wall',api.wallAt(1350,520,.13),0xffb53d,.105,1.15]
-  ]){const light=new THREE.PointLight(color,power,distance,2);light.name=name;light.position.copy(p);scene.add(light);wallLights.push(light);}
+  for(const [name,p,color,power,width,height,outward]of [
+    ['Blue wash on the left corner',api.leftWallAt(100,275,.11),0x351dff,3,.20,.26,api.wallRight],
+    ['Ruby light below the lava lamp on the left wall',api.leftWallAt(18,490,.09),0xff3b31,3,.12,.16,api.wallRight],
+    ['Violet light behind the trailing leaves',api.wallAt(320,320,.13),0x4725ff,4,.20,.22,api.wallNormal],
+    ['Golden desk lamp light on the right wall',api.wallAt(1350,520,.13),0xffb53d,7,.23,.27,api.wallNormal]
+  ]){const light=new THREE.RectAreaLight(color,power,width,height);light.name=name;light.position.copy(p);light.lookAt(p.clone().addScaledVector(outward,-1));scene.add(light);wallLights.push(light);}
   contact(lavaPos,maxR*1.35,maxR*1.3,.32);solids.push({name:'lava lamp',center:lavaPos.clone().add(V(0,top/2,0)),half:V(maxR,top/2,maxR),yaw:0});
   const lavaPlug=api.leftWallAt(15,652,.008);
   const lavaCable=new THREE.CatmullRomCurve3([lavaPos.clone().add(V(0,.002,-maxR*.7)),lavaPos.clone().add(V(-.06,.002,-.1)),api.keepOnTable(at(35,680,'y',.002),.003,.003),lavaPlug]);mesh(new THREE.TubeGeometry(lavaCable,60,.0017,8,false),V(),mat.rubber,'Lava lamp power cord',assembly);
@@ -65,12 +62,11 @@ export function buildOrganic(api){
   const bulb=mesh(new THREE.SphereGeometry(.011,32,18),shadeCenter.clone().add(V(0,-.006,0)),mat.warm,'Glowing desk lamp bulb',lamp,false);bulb.scale.y=.6;
   const reflector=cylinder(shadeCenter.clone().add(V(0,.009,0)),shadeR*.72,.001,new THREE.MeshStandardMaterial({color:0xc7aa78,emissive:0xff7510,emissiveIntensity:.8,metalness:.25,roughness:.36,side:THREE.DoubleSide}),'Metal shade reflector',lamp);reflector.castShadow=false;
   cylinder(shadeCenter.clone().add(V(0,-.001,0)),shadeR*.94,.0005,new THREE.MeshBasicMaterial({color:0xffa62b,toneMapped:false}),'Warm lit underside of the lamp shade',lamp);
-  const warm=new THREE.PointLight(0xff8614,.20,2.5,2);warm.position.copy(shadeWorld).add(V(0,-.027,0));scene.add(warm);
-  const spot=new THREE.SpotLight(0xff941c,1.15,3,Math.PI*.39,.75,2);spot.position.copy(shadeWorld).add(V(0,-.025,0));spot.target.position.set(.15,0,.25);scene.add(spot,spot.target);spot.castShadow=true;spot.shadow.mapSize.set(1024,1024);spot.shadow.bias=-.00012;spot.shadow.normalBias=.0013;spot.shadow.camera.near=.03;spot.shadow.camera.far=3;
+  const warm=new THREE.RectAreaLight(0xff8614,28,.055,.036);warm.name='Extended warm desk lamp emitter';warm.position.copy(shadeWorld).add(V(0,-.027,0));warm.lookAt(V(.15,0,.25));scene.add(warm);
+  const spot=new THREE.SpotLight(0xff941c,.62,3,Math.PI*.39,.75,2);spot.name='Soft desk lamp shadow';spot.position.copy(shadeWorld).add(V(0,-.025,0));spot.target.position.set(.15,0,.25);scene.add(spot,spot.target);spot.castShadow=true;
+  spot.shadow.mapSize.set(4096,4096);spot.shadow.radius=3;spot.shadow.focus=.9;
+  spot.shadow.bias=-.000025;spot.shadow.normalBias=.00055;spot.shadow.camera.near=.03;spot.shadow.camera.far=2.4;
   const key=new THREE.DirectionalLight(0x929ddc,.28);key.position.set(-.3,.8,1.3);scene.add(key);scene.add(new THREE.HemisphereLight(0x66608e,0x382113,.105));
-  const frontBlue=new THREE.PointLight(0x2445ff,.021,.85,2);frontBlue.position.set(-.31,.18,.16);scene.add(frontBlue);
-  const frontAmber=new THREE.PointLight(0xff9b27,.021,.85,2);frontAmber.position.set(.31,.18,.15);scene.add(frontAmber);
-  const bounce=new THREE.PointLight(0xff7d18,.014,1.4,2);bounce.position.set(.12,.10,-.31);scene.add(bounce);
   const lampPlug=api.roomCorner.clone().addScaledVector(api.wallRight,1.08).addScaledVector(api.wallNormal,.006).setY(.034);
   const cable=new THREE.CatmullRomCurve3([lampPos.clone().add(V(.020,.002,.020)),lampPos.clone().add(V(-.025,.002,-.018)),lampPlug.clone().setY(.002),lampPlug]);mesh(new THREE.TubeGeometry(cable,45,.0017,8,false),V(),mat.rubber,'Desk lamp power cord',assembly);contact(lampPos,.062,.062,.34);solids.push({name:'desk lamp base',center:lampPos.clone().add(V(0,.006,0)),half:V(.049,.006,.049),yaw:0});
   for(const [p,angle]of [[lampPlug,api.roomYaw],[lavaPlug,api.roomYaw+Math.PI/2]]){const plug=box(p,[.018,.024,.008],mat.black,'Power plug attached to the wall',assembly,.002);plug.rotation.y=angle;}
