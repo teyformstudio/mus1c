@@ -28,6 +28,33 @@ function printedLabel(style,title,side){
   });
   return new THREE.MeshStandardMaterial({map:tex,roughness:.62,metalness:0,side:THREE.DoubleSide});
 }
+
+// A closed moulding with three large solid faces. The shallow radial seams
+// change its surface relief; they never cut holes through the plastic.
+function solidReelHub(){
+  const count=96,rings=7,positions=[],colors=[],uvs=[],indices=[],smooth=x=>{x=THREE.MathUtils.clamp(x,0,1);return x*x*(3-2*x);};
+  for(const side of [1,-1])for(let ring=0;ring<rings;ring++)for(let i=0;i<count;i++){
+    const angle=i/count*Math.PI*2,tooth=Math.abs(Math.atan2(Math.sin(angle*6),Math.cos(angle*6))/6);
+    const inner=.00265+.0008*smooth((tooth-.13)/.045),r=[inner,.00385,.00445,.00770,.00835,.00900,.00910][ring];
+    const seam=Math.abs(Math.atan2(Math.sin(3*(angle-Math.PI/3)),Math.cos(3*(angle-Math.PI/3)))/3);
+    const radial=smooth((r-.00385)/.00060)*(1-smooth((r-.00770)/.00065));
+    const recess=.0010*(1-smooth((seam-.035)/.13))*radial,bevel=ring===rings-1?.00015:0;
+    positions.push(Math.cos(angle)*r,Math.sin(angle)*r,side*(.00470-recess-bevel));
+    const index=r>.0083&&Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))<.08;
+    colors.push(...(index?[.48,.20,.075]:[1,1,1]));uvs.push(.5+Math.cos(angle)*r/.0182,.5+Math.sin(angle)*r/.0182);
+  }
+  const face=count*rings;
+  for(let side=0;side<2;side++)for(let ring=0;ring<rings-1;ring++)for(let i=0;i<count;i++){
+    const a=side*face+ring*count+i,b=side*face+ring*count+(i+1)%count,c=a+count,d=b+count;
+    if(side===0)indices.push(a,c,b,b,c,d);else indices.push(a,b,c,b,d,c);
+  }
+  for(const ring of [0,rings-1])for(let i=0;i<count;i++){
+    const a=ring*count+i,b=ring*count+(i+1)%count,c=a+face,d=b+face;
+    if(ring===0)indices.push(a,b,c,b,d,c);else indices.push(a,c,b,b,c,d);
+  }
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geometry.setIndex(indices);geometry.computeVertexNormals();
+  return geometry;
+}
 export function buildCassette(api,parent,position,{deck=null,reels=[],title=null,variant=deck??0}={}){
   const {V,group,mesh,cylinder,torus,box,label,mat,geometry,cachedMaterial}=api,style=styles[variant],shellMat=freshMaterial(api,variant);
   const mouldMat=shellMat;
@@ -74,37 +101,15 @@ export function buildCassette(api,parent,position,{deck=null,reels=[],title=null
     const windingGeo=geometry('cassette-tape-winding',()=>{const g=new THREE.ExtrudeGeometry(windingShape,{depth:.0039,bevelEnabled:false,curveSegments:48});g.rotateX(-Math.PI/2);g.translate(0,-.00195,0);return g;});
     const tape=mesh(windingGeo,V(),cachedMaterial('cassette-tape',()=>new THREE.MeshStandardMaterial({color:0x362517,roughness:.43})),'Actual annular magnetic tape winding',wheel);tape.rotation.x=Math.PI/2;
     tape.userData.dynamic=deck!==null;
-    const hubMat=cachedMaterial('cassette-hub:'+style.hub,()=>new THREE.MeshStandardMaterial({color:style.hub,roughness:.36,metalness:0}));
-    const hubShape=new THREE.Shape();hubShape.absarc(0,0,.0091,0,Math.PI*2);
-    // One solid moulding across the whole reel depth, including the six drive teeth.
-    // Twelve short outer pockets leave broad webs and a continuous central body.
-    const arc=(path,r,start,end,steps=3)=>{for(let i=0;i<=steps;i++){const a=start+(end-start)*i/steps,x=Math.cos(a)*r,y=Math.sin(a)*r;if(!path.curves.length&&i===0)path.moveTo(x,y);else path.lineTo(x,y);}};
-    const centreHole=new THREE.Path();
-    for(let i=0;i<6;i++){
-      const a=-i*Math.PI/3;
-      arc(centreHole,.00345,a+.30,a+.13,2);
-      centreHole.lineTo(Math.cos(a+.13)*.00265,Math.sin(a+.13)*.00265);
-      arc(centreHole,.00265,a+.13,a-.13);
-      centreHole.lineTo(Math.cos(a-.13)*.00345,Math.sin(a-.13)*.00345);
-      arc(centreHole,.00345,a-.13,a-Math.PI/3+.30);
-    }
-    centreHole.closePath();hubShape.holes.push(centreHole);
-    for(let i=0;i<12;i++){
-      const a=i*Math.PI/6,window=new THREE.Path();
-      arc(window,.0083,a+.12,a-.12);
-      window.lineTo(Math.cos(a-.12)*.0069,Math.sin(a-.12)*.0069);
-      arc(window,.0069,a-.12,a+.12);window.closePath();hubShape.holes.push(window);
-    }
-    const clampPocket=new THREE.Path();clampPocket.moveTo(-.0067,-.00145);clampPocket.lineTo(-.0067,.00145);clampPocket.lineTo(-.0043,.00145);clampPocket.lineTo(-.0043,-.00145);clampPocket.closePath();hubShape.holes.push(clampPocket);
-    const hubGeo=geometry('cassette-solid-reel-hub',()=>new THREE.ExtrudeGeometry(hubShape,{depth:.0092,bevelEnabled:true,bevelThickness:.0001,bevelSize:.0001,bevelSegments:1,curveSegments:32}));
-    mesh(hubGeo,V(0,0,-.0046),hubMat,'Continuous moulded reel hub with integral drive teeth',wheel);
+    const hubMat=cachedMaterial('cassette-hub:'+style.hub,()=>new THREE.MeshStandardMaterial({color:style.hub,roughness:.36,metalness:0,vertexColors:true}));
+    const hubGeo=geometry('cassette-solid-reel-hub',solidReelHub);
+    mesh(hubGeo,V(),hubMat,'Continuous moulded reel hub with integral drive teeth',wheel);
     for(const z of [-.0046,.0046]){
       torus(V(x,.0005,z+(z>0?.0007:-.0007)),.0105,.00055,mouldMat,'Reinforced spindle opening',cassette);
     }
     // Open cylinders give the aperture walls actual depth.
     const guide=mesh(new THREE.CylinderGeometry(.0103,.0103,.0105,36,1,true),V(x,.0005,0),mouldMat,'Deep spindle guide wall',cassette);guide.rotation.x=Math.PI/2;
-    // One index mark makes the physically spinning hub legible from the reference view.
-    const mark=box(V(-.0055,0,0),[.0021,.0026,.0095],cachedMaterial('cassette-mark:'+variant,()=>new THREE.MeshStandardMaterial({color:variant===0?0xc55a28:variant===1?0x485d59:0xa94444,roughness:.42})),'Solid contrasting reel tape clamp rotating with hub',wheel,.00015);mark.castShadow=false;
+    // A printed rim index is part of the hub's colour, with no floating insert.
     const layers=geometry('cassette-tape-layers',()=>{const parts=[];for(let j=0;j<13;j++){const g=new THREE.TorusGeometry(.0088+j*.00095,.00006,4,48);g.rotateX(Math.PI/2);g.translate(0,.00203,0);parts.push(g);}const g=mergeGeometries(parts);for(const part of parts)part.dispose();return g;});
     mesh(layers,V(),cachedMaterial('cassette-tape-layers',()=>new THREE.MeshStandardMaterial({color:0x8c6133,roughness:.57})),'Visible concentric tape winding layers',tape,false);
     if(deck!==null)wheel.traverse(part=>{if(part.isMesh)part.castShadow=false;});

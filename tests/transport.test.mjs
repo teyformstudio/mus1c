@@ -21,7 +21,7 @@ test('QT88 controls latch below the fascia, pause holds play and STOP/EJECT stop
   model.transport('record',1);advance(.8);assert(key(1,'record').userData.restZ-key(1,'record').position.z>.0039);assert(play.userData.restZ-play.position.z>.0039);
 });
 
-test('each reel has one solid bobbin through its depth, with six integral spindle teeth',()=>{
+test('each reel has one solid bobbin, three broad faces and no perforations outside the spindle',()=>{
   const wheels=[];model.hero.traverse(part=>{if(part.name==='Rotating cassette reel')wheels.push(part);});assert.equal(wheels.length,4);
   for(const wheel of wheels){
     const hubs=wheel.children.filter(part=>part.name==='Continuous moulded reel hub with integral drive teeth');assert.equal(hubs.length,1);
@@ -34,6 +34,13 @@ test('each reel has one solid bobbin through its depth, with six integral spindl
     const a=i*Math.PI/3;ray.set(new T.Vector3(Math.cos(a)*.003,Math.sin(a)*.003,.02),new T.Vector3(0,0,-1));assert(ray.intersectObject(hub).length>0,'solid plastic forms each drive tooth');
     const b=a+Math.PI/6;ray.set(new T.Vector3(Math.cos(b)*.003,Math.sin(b)*.003,.02),new T.Vector3(0,0,-1));assert.equal(ray.intersectObject(hub).length,0,'spaces between drive teeth stay open');
   }
+  // Every point in the former perforated ring now hits solid plastic, including
+  // the shallow joins between the three large moulded sections.
+  for(let i=0;i<72;i++)for(const r of [.0055,.0075,.0085]){
+    const a=i/72*Math.PI*2;ray.set(new T.Vector3(Math.cos(a)*r,Math.sin(a)*r,.02),new T.Vector3(0,0,-1));assert(ray.intersectObject(hub).length>0);
+  }
+  const frontDepth=a=>{ray.set(new T.Vector3(Math.cos(a)*.006,Math.sin(a)*.006,.02),new T.Vector3(0,0,-1));return ray.intersectObject(hub)[0].point.z;};
+  for(let i=0;i<3;i++)assert(frontDepth(i*Math.PI*2/3)-frontDepth(i*Math.PI*2/3+Math.PI/3)>.0008,'three wide sections are separated by shallow moulded relief');
   const shells=[];model.hero.traverse(part=>{if(part.name==='Front moulded half with open reel window')shells.push(part);});
   assert.notEqual(shells[0].geometry,shells[1].geometry);assert(shells[0].material.color.getHex()!==shells[1].material.color.getHex());
 });
