@@ -18,8 +18,10 @@ export function lavaMaterials(bottom,top,radius,chrome){
     varying vec3 vPoint; varying vec3 vNormal; varying vec3 vEye;
     uniform vec3 centres[3]; uniform vec3 red,orange,yellow;
     void main(){
-      float nearest=100.; vec3 centre=centres[0];
-      for(int i=0;i<3;i++){vec3 d=(vPoint-centres[i])*vec3(1.,1.3,1.);float r=dot(d,d);if(r<nearest){nearest=r;centre=centres[i];}}
+      vec3 centre=vec3(0.);float weightSum=0.;
+      float nearest=100.;for(int i=0;i<3;i++){vec3 d=(vPoint-centres[i])*vec3(1.,1.3,1.);nearest=min(nearest,dot(d,d));}
+      for(int i=0;i<3;i++){vec3 d=(vPoint-centres[i])*vec3(1.,1.3,1.);float weight=exp(-(dot(d,d)-nearest)*8.);centre+=centres[i]*weight;weightSum+=weight;}
+      centre/=weightSum;
       vec3 N=normalize(vNormal);float facing=abs(dot(N,normalize(vEye)));
       float below=clamp(.5-(vPoint.y-centre.y)*2.4,0.,1.);
       float internalLight=max(0.,dot(N,normalize(vec3(-.25,-.80,.55))));

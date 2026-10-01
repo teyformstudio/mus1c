@@ -1,39 +1,44 @@
-// Keep the original 36-cell field and wax profile; cache its fixed vessel boundary.
+import {createLavaPhysics} from './lava-physics.js';
+
+const smoother=value=>{const t=Math.min(1,Math.max(0,value));return t*t*t*(t*(t*6-15)+10);};
+
 export function createLavaAnimation(wax,centres,{maxRadius,topRadius}){
-  const size=wax.size,size2=size*size,coordinates=Float64Array.from({length:size},(_,i)=>i/size),outside=[];
+  const size=wax.size,size2=size*size,coordinates=Float64Array.from({length:size},(_,i)=>i/size),boundary=new Float32Array(size**3);
+  const physics=createLavaPhysics(topRadius/maxRadius);
   for(let z=1;z<size-1;z++)for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
-    const yy=coordinates[y],xx=(coordinates[x]-.5)*2,zz=(coordinates[z]-.5)*2,r=(maxRadius+(topRadius-maxRadius)*yy-.0035)/(maxRadius-.002);
-    if(yy<.022||yy>.975||xx*xx+zz*zz>r*r)outside.push(z*size2+y*size+x);
+    const yy=coordinates[y],xx=(coordinates[x]-.5)*2,zz=(coordinates[z]-.5)*2;
+    const radius=(maxRadius+(topRadius-maxRadius)*yy-.0025)/(maxRadius-.002);
+    boundary[z*size2+y*size+x]=smoother((radius-Math.hypot(xx,zz))/.08)*smoother((yy-.025)/.035)*smoother((.975-yy)/.035);
   }
+  wax.isolation=1;
   let lastTime=-Infinity;
-  function addBall(bx,by,bz,strength,stretch){
-    const r=Math.sqrt(strength/12);
-    const minX=Math.max(1,Math.floor((bx-r)*size)),maxX=Math.min(size-1,Math.ceil((bx+r)*size));
-    const minY=Math.max(1,Math.floor((by-r/stretch)*size)),maxY=Math.min(size-1,Math.ceil((by+r/stretch)*size));
-    const minZ=Math.max(1,Math.floor((bz-r)*size)),maxZ=Math.min(size-1,Math.ceil((bz+r)*size));
+  // The compact cubic kernel has continuous slope and curvature at its support.
+  function addBall(bx,by,bz,strength,stretch,support=.34){
+    const inverseRadius2=1/(support*support);
+    const minX=Math.max(1,Math.floor((bx-support)*size)),maxX=Math.min(size-1,Math.ceil((bx+support)*size));
+    const minY=Math.max(1,Math.floor((by-support/stretch)*size)),maxY=Math.min(size-1,Math.ceil((by+support/stretch)*size));
+    const minZ=Math.max(1,Math.floor((bz-support)*size)),maxZ=Math.min(size-1,Math.ceil((bz+support)*size));
     for(let z=minZ;z<maxZ;z++){
       const dz=coordinates[z]-bz;
       for(let y=minY;y<maxY;y++){
-        const dy=(coordinates[y]-by)*stretch,offset=z*size2+y*size,distanceYZ=dy*dy+dz*dz+.000001;
+        const dy=(coordinates[y]-by)*stretch,offset=z*size2+y*size,distanceYZ=dy*dy+dz*dz;
         for(let x=minX;x<maxX;x++){
-          const dx=coordinates[x]-bx,value=strength/(dx*dx+distanceYZ)-12;
-          if(value>0)wax.field[offset+x]+=value;
+          const dx=coordinates[x]-bx,kernel=1-(dx*dx+distanceYZ)*inverseRadius2;
+          if(kernel>0)wax.field[offset+x]+=strength*kernel*kernel*kernel;
         }
       }
     }
   }
   function update(time){
-    if(Math.abs(time-lastTime)<1/24)return false;
-    lastTime=time;
-    wax.field.fill(0);wax.normal_cache.fill(0);
-    wax.addBall(.5,.105,.5,1.45,12);
-    for(let i=0;i<3;i++){
-      const initial=[-1.0,-.05,1.38][i],phase=time*.122+initial,y=.17+.71*(.5+.5*Math.sin(phase));
-      const x=[.64,.36,.57][i]+.035*(Math.sin(phase*1.23+i)-Math.sin(initial*1.23+i)),z=.5+.04*Math.cos(phase*.91+i);
-      addBall(x,y,z,[2.8,3.4,3.0][i]+.10*Math.sin(phase*.8+i),i===1?1.25:1.65);
-      centres[i].set((x-.5)*2,(y-.5)*2,(z-.5)*2);
+    if(time===lastTime)return false;
+    lastTime=time;wax.field.fill(0);wax.normal_cache.fill(0);
+    addBall(.5,.105,.5,1.45,1,.36);
+    const bodies=physics.sample(time);
+    for(let i=0;i<bodies.length;i++){
+      const body=bodies[i];addBall(body.x,body.y,body.z,body.strength,body.stretch);
+      centres[i].set((body.x-.5)*2,(body.y-.5)*2,(body.z-.5)*2);
     }
-    for(const index of outside)wax.field[index]=0;
+    for(let index=0;index<boundary.length;index++)wax.field[index]*=boundary[index];
     wax.update();return true;
   }
   return {update};

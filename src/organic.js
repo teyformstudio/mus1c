@@ -3,6 +3,7 @@ import {lavaMaterials} from './lava-materials.js';
 import {canvasTexture} from './materials.js';
 import {MarchingCubes} from 'three/addons/objects/MarchingCubes.js';
 import {createLavaAnimation} from './lava-animation.js';
+import {smallBubblePose} from './lava-physics.js';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 
 function subdividedLeaf(shape){
@@ -28,7 +29,7 @@ export function buildOrganic(api){
   lathe(cap,V(),lavaMat.metal,'Metal lava cap with blue pink and orange reflections',lava);
   const rimMat=new THREE.MeshBasicMaterial({color:0xff7028,toneMapped:false});
   torus(V(0,bottom,0),maxR,.00065,rimMat,'Bright lower glass seat',lava,'y');torus(V(0,top,0),topR,.00055,rimMat,'Bright upper glass seat',lava,'y');
-  const wax=new MarchingCubes(36,lavaMat.wax,false,false,16000);wax.name='Continuous flowing and merging lava wax';wax.position.set(0,bottom+height/2,0);wax.scale.set(maxR-.002,height/2,maxR-.002);lava.add(wax);wax.castShadow=false;all.push(wax);
+  const wax=new MarchingCubes(40,lavaMat.wax,false,false,16000);wax.name='Continuous flowing and merging lava wax';wax.position.set(0,bottom+height/2,0);wax.scale.set(maxR-.002,height/2,maxR-.002);lava.add(wax);wax.castShadow=false;all.push(wax);
   const waxAnimation=createLavaAnimation(wax,lavaMat.centres,{maxRadius:maxR,topRadius:topR});
   const pool=cylinder(V(0,bottom+.002,0),maxR-.003,.003,lavaMat.pool,'Hot yellow centre and orange edge of the wax pool',lava);pool.castShadow=false;
   const haloMap=canvasTexture(128,128,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);g.addColorStop(0,'rgba(255,255,255,.24)');g.addColorStop(.40,'rgba(255,255,255,.13)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,w,h);});
@@ -99,28 +100,28 @@ export function buildOrganic(api){
     const end=vp[0];let start,nearest=Infinity;for(const curve of branchCurves)for(let k=0;k<=160;k++){const q=curve.getPoint(k/160),distance=q.distanceToSquared(end);if(distance<nearest){nearest=distance;start=q;}}const petiole=new THREE.CatmullRomCurve3([start,start.clone().lerp(end,.65).add(V(0,.005,.008)),end]);maxLeafAttachmentGap=Math.max(maxLeafAttachmentGap,petiole.getPoint(1).distanceTo(end));veinGeos.push(new THREE.TubeGeometry(petiole,12,.0010,7,false));
   }
   mesh(mergeGeometries(leafGeos),V(),mat.leaf,'Twenty four separate curved leaves',plant);mesh(mergeGeometries(veinGeos),V(),mat.veins,'Leaf veins and petioles',plant);
-  const smallBubbles=[];const bubbleMat=new THREE.MeshPhysicalMaterial({color:0xffb653,emissive:0xff7216,emissiveIntensity:.6,transparent:true,opacity:.40,roughness:.045,metalness:0,clearcoat:1,depthWrite:false});
-  const bubbles=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,8),bubbleMat,28);bubbles.name='Small slow rising bubbles inside the lava liquid';bubbles.renderOrder=2;bubbles.castShadow=false;lava.add(bubbles);all.push(bubbles);
+  const bubbleCount=28;const bubbleMat=new THREE.MeshPhysicalMaterial({color:0xffb653,emissive:0xff7216,emissiveIntensity:.6,transparent:true,opacity:.40,roughness:.045,metalness:0,clearcoat:1,depthWrite:false});
+  const bubbles=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,8),bubbleMat,bubbleCount);bubbles.name='Small slow rising bubbles inside the lava liquid';bubbles.renderOrder=2;bubbles.castShadow=false;lava.add(bubbles);all.push(bubbles);
   bubbles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   bubbles.boundingSphere=new THREE.Sphere(V(0,bottom+height/2,0),height/2+maxR);
-  const bubbleTransform=new THREE.Matrix4();
-  for(let i=0;i<28;i++)smallBubbles.push({phase:i*.137,r:.00065+(i%4)*.00025});
+  const bubbleTransform=new THREE.Matrix4(),bubblePose={};
+  const bubbleBounds={count:bubbleCount,bottom,height,maxRadius:maxR,topRadius:topR};
   const dustCount=180,dustGeo=new THREE.BufferGeometry(),dustPositions=new Float32Array(dustCount*3),dustColors=new Float32Array(dustCount*3),dustSeeds=[];
   let seed=91;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
   for(let i=0;i<dustCount;i++){const p=[-.76+random()*1.35,.04+random()*.62,api.wallZ+.10+random()*.95];dustSeeds.push(p);dustPositions.set(p,i*3);const c=new THREE.Color(p[0]>.1?0xffb464:0x8d79ea);dustColors.set(c.toArray(),i*3);}
   dustGeo.setAttribute('position',new THREE.BufferAttribute(dustPositions,3));dustGeo.setAttribute('color',new THREE.BufferAttribute(dustColors,3));
   const dustCanvas=document.createElement('canvas');dustCanvas.width=dustCanvas.height=32;const dc=dustCanvas.getContext('2d'),dg=dc.createRadialGradient(16,16,0,16,16,16);dg.addColorStop(0,'rgba(255,255,255,1)');dg.addColorStop(.2,'rgba(255,255,255,.65)');dg.addColorStop(1,'rgba(255,255,255,0)');dc.fillStyle=dg;dc.fillRect(0,0,32,32);
   const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({map:new THREE.CanvasTexture(dustCanvas),size:.0014,vertexColors:true,transparent:true,opacity:.25,depthWrite:false,blending:THREE.AdditiveBlending}));dust.name='Subtle floating dust in the colored light';assembly.add(dust);
-  let lastParticleTime=-Infinity;
+  let lastParticleTime=-Infinity,lastBubbleTime=-Infinity;
   function update(time,lavaTime=time){
     for(const steam of api.coffeeSteamMaterials)steam.uniforms.uTime.value=time;
+    if(lavaTime!==lastBubbleTime){lastBubbleTime=lavaTime;for(let i=0;i<bubbleCount;i++){const b=smallBubblePose(i,lavaTime,bubbleBounds,bubblePose);bubbleTransform.makeScale(b.radius,b.radius,b.radius).setPosition(b.x,b.y,b.z);bubbles.setMatrixAt(i,bubbleTransform);}bubbles.instanceMatrix.needsUpdate=true;}
     if(Math.abs(time-lastParticleTime)>=1/30){
       lastParticleTime=time;
-      for(let i=0;i<smallBubbles.length;i++){const b=smallBubbles[i],t=(lavaTime*.0195+b.phase)%1,y=bottom+.007+t*(height-.016),allowed=maxR+(topR-maxR)*t-.006,angle=i*2.399+lavaTime*.021;bubbleTransform.makeScale(b.r,b.r,b.r).setPosition(Math.cos(angle)*allowed*.40,y,allowed*.78);bubbles.setMatrixAt(i,bubbleTransform);}bubbles.instanceMatrix.needsUpdate=true;
       for(let i=0;i<dustCount;i++){const p=dustSeeds[i];dustPositions[i*3]=p[0]+Math.sin(time*.035+i)*.012;dustPositions[i*3+1]=.04+(p[1]-.04+time*.0015)%.62;dustPositions[i*3+2]=p[2]+Math.cos(time*.027+i)*.009;}dustGeo.attributes.position.needsUpdate=true;
     }
     waxAnimation.update(lavaTime);
   }
-  function audit(){const pos=wax.geometry.attributes.position;let overflow=0;for(let i=0;i<wax.geometry.drawRange.count;i++){const y=(pos.getY(i)+1)/2,r=(maxR+(topR-maxR)*y-.001)/(maxR-.002);overflow=Math.max(overflow,Math.hypot(pos.getX(i),pos.getZ(i))-r);}return {waxVertices:wax.geometry.drawRange.count,waxOverflow:overflow,lavaGlassHeight:height,smallLavaBubbles:smallBubbles.length,dustParticles:dustCount,wallLightWashes:wallLights.map(l=>({name:l.name,intensity:l.intensity})),maxLeafAttachmentGap,lampWallClearances:{baseBack:api.wallNormal.dot(lampPos.clone().sub(api.roomCorner))-.049,baseLeft:api.wallRight.dot(lampPos.clone().sub(api.roomCorner))-.049,shadeBack:api.wallNormal.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR,shadeLeft:api.wallRight.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR}};}
+  function audit(){const pos=wax.geometry.attributes.position;let overflow=0;for(let i=0;i<wax.geometry.drawRange.count;i++){const y=(pos.getY(i)+1)/2,r=(maxR+(topR-maxR)*y-.001)/(maxR-.002);overflow=Math.max(overflow,Math.hypot(pos.getX(i),pos.getZ(i))-r);}return {waxVertices:wax.geometry.drawRange.count,waxOverflow:overflow,lavaGlassHeight:height,smallLavaBubbles:bubbleCount,dustParticles:dustCount,wallLightWashes:wallLights.map(l=>({name:l.name,intensity:l.intensity})),maxLeafAttachmentGap,lampWallClearances:{baseBack:api.wallNormal.dot(lampPos.clone().sub(api.roomCorner))-.049,baseLeft:api.wallRight.dot(lampPos.clone().sub(api.roomCorner))-.049,shadeBack:api.wallNormal.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR,shadeLeft:api.wallRight.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR}};}
   return {update,audit,leafCount:anchors.length,wax,lava,lamp};
 }
