@@ -43,7 +43,7 @@ export function makeMaterials(){
     `);
   };
   wood.customProgramCacheKey=()=> 'procedural-lacquer-cherry-v6';
-  const wall=new THREE.MeshStandardMaterial({color:0x82776d,roughness:.94});
+  const wall=new THREE.MeshStandardMaterial({color:0x82776d,roughness:.94,side:THREE.DoubleSide});
   const plaster=canvasTexture(256,256,(ctx,w,h)=>{
     const data=ctx.createImageData(w,h),hash=(x,y)=>{const q=Math.sin(x*127.1+y*311.7)*43758.5453;return q-Math.floor(q);};
     const noise=(x,y)=>{const a=Math.floor(x),b=Math.floor(y),fx=x-a,fy=y-b;return (1-fy)*((1-fx)*hash(a,b)+fx*hash(a+1,b))+fy*((1-fx)*hash(a,b+1)+fx*hash(a+1,b+1));};

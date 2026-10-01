@@ -110,13 +110,15 @@ export function buildRadio(api){
     return {...state};
   }
   function update(time){
+    let shadowsChanged=false;
     const dt=Math.min(.1,Math.max(0,time-lastTime));lastTime=time;state.time=time;
     if(state.playing){const direction=state.mode==='rewind'?-1:1,speed=state.mode==='play'?1:6;state.tape=THREE.MathUtils.clamp(state.tape+dt*direction*speed*.00038,.05,.95);for(const r of reels)if(r.deck===state.deck){const fill=r.index===0?1-state.tape:state.tape,scale=.68+fill*.3;r.wheel.rotation.z+=dt*direction*speed*.0476/(.022*scale);r.tape.scale.x=r.tape.scale.z=scale;}}
-    for(let d=0;d<doors.length;d++)doors[d].rotation.x=THREE.MathUtils.damp(doors[d].rotation.x,state.lids[d]?.72:0,7,dt);
+    for(let d=0;d<doors.length;d++){const angle=doors[d].rotation.x;doors[d].rotation.x=THREE.MathUtils.damp(angle,state.lids[d]?.72:0,7,dt);shadowsChanged||=Math.abs(angle-doors[d].rotation.x)>1e-6;}
     for(const item of meters){const active=state.playing&&(item.deck===undefined||item.deck===state.deck);if(item.status)item.mesh.visible=active;else{const level=state.audioLevel>=0?Math.floor(state.audioLevel*8):Math.floor(3+3*Math.sin(time*3.1+item.side*.9)**2+Math.sin(time*8.4));item.mesh.material.emissiveIntensity=active&&item.level<level?1.8:.06;}}
-    for(const key of interactive)if(key.userData.restZ!==undefined)key.position.z=THREE.MathUtils.damp(key.position.z,key.userData.action==='play'&&key.userData.deck===state.deck&&state.playing?key.userData.restZ-.001:key.userData.restZ,12,dt);
+    for(const key of interactive)if(key.userData.restZ!==undefined){const z=key.position.z;key.position.z=THREE.MathUtils.damp(z,key.userData.action==='play'&&key.userData.deck===state.deck&&state.playing?key.userData.restZ-.001:key.userData.restZ,12,dt);shadowsChanged||=Math.abs(z-key.position.z)>1e-6;}
     needle.position.x=.022+(state.frequency-98)/10*.090;
-    for(const knob of knobs)knob.rotation.y=knob.userData.action==='volume'?state.volume*Math.PI*1.5:knob.userData.action==='balance'?state.balance*Math.PI*.7:(state.frequency-88)/20*Math.PI*2;
+    for(const knob of knobs){const angle=knob.rotation.y;knob.rotation.y=knob.userData.action==='volume'?state.volume*Math.PI*1.5:knob.userData.action==='balance'?state.balance*Math.PI*.7:(state.frequency-88)/20*Math.PI*2;shadowsChanged||=Math.abs(angle-knob.rotation.y)>1e-6;}
+    return shadowsChanged;
   }
   function audit(){return {reelAngles:reels.map(r=>r.wheel.rotation.z),doorAngles:doors.map(d=>d.rotation.x),doorMaximumAngleDegrees:THREE.MathUtils.radToDeg(.72),looseDoorLatch:false,internalCassetteThickness:.0127,cassetteBehindGlassGap:.0053,cassetteBackInsideDoor:.010,transportButtonProjection:.0065,radioWidth:W,radioHeight:RH,topIndicatorLights:2,antennaLeansBack:true,deckLightIntensity:.016,tunerLightIntensity:.007,tunerRedLightIntensity:redDialLight.intensity,recorderExternalLightSpots:0,reelHubOpenSectors:3,reelHubDriveTeeth:6};}
   return {state,update,transport,reels,doors,audit};

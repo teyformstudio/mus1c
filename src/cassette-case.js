@@ -20,6 +20,7 @@ export function cassetteCoverPalette(title,variant=2){
 export function buildCassetteCase(api,parent,position,{title,variant=2}={}){
   const {V,group,box,mesh,mat,label,cylinder}=api;
   const root=group(title+' cassette case',parent,position),w=.112,h=.0175,d=.071;
+  root.userData.rigidAssembly=true;
   box(V(0,.001,0),[w,.002,d],mat.black,'Cassette case bottom',root,.0004);
   for(const [x,z,ww,dd]of [[0,d/2,w,.001],[0,-d/2,w,.001],[-w/2,0,.001,d],[w/2,0,.001,d]])box(V(x,h/2,z),[ww,h,dd],mat.clear,'Clear cassette case wall',root,.0003);
   box(V(0,h,0),[w,.0012,d],mat.clear,'Closed cassette case lid',root,.0004);
