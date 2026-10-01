@@ -11,6 +11,7 @@ import {createViewerLoop} from './viewer-loop.js';
 import {installDiagnostics} from './diagnostics.js';
 import {createLacquerReflectionPass} from './light-effects.js';
 import {captureCassetteReflections} from './deck-glass.js';
+import {createCinematicRenderer} from './cinematic.js';
 import {RectAreaLightUniformsLib} from 'three/addons/lights/RectAreaLightUniformsLib.js';
 
 async function start(){
@@ -29,10 +30,11 @@ async function start(){
   scene.traverse(light=>{if(light.isLight&&light.castShadow){const size=Math.min(4096,renderer.capabilities.maxTextureSize);light.shadow.mapSize.set(size,size);}});
   const reflections=createLacquerReflectionPass({scene,model,renderer});
   const resolution=createResolutionController(renderer,viewport,cameraRig.camera,config.width/config.height);
+  const cinematic=createCinematicRenderer({renderer,scene,model,camera:cameraRig.camera,config});
   let ui;
-  const loop=createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,reflections,status,getViewState:()=>ui.getState()});
-  ui=bindSceneUI({renderer,cameraRig,refCamera,config,model,sound,assets,setLavaPaused:loop.setLavaPaused,render:loop.render});
-  installDiagnostics({model,renderer,cameraRig,refCamera,config,sound,resolution,getViewState:ui.getState,setSimulationTime:loop.setSimulationTime,syncTransport:ui.syncTransport,reset:ui.reset,focus:ui.focus,render:loop.render});
+  const loop=createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,reflections,cinematic,status,getViewState:()=>ui.getState()});
+  ui=bindSceneUI({renderer,cameraRig,refCamera,config,model,sound,assets,cinematic,setLavaPaused:loop.setLavaPaused,render:loop.render});
+  installDiagnostics({model,renderer,cameraRig,refCamera,config,sound,resolution,cinematic,getViewState:ui.getState,setSimulationTime:loop.setSimulationTime,syncTransport:ui.syncTransport,reset:ui.reset,focus:ui.focus,render:loop.render});
   ui.reset(true);loop.render();
   // The first complete render initializes the cached room shadows. Capture
   // those shadows with the room before switching the optical materials over.

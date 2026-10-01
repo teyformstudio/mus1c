@@ -2,6 +2,8 @@
 
 Interactive Three.js reconstruction. Dimensions use metres; the reference camera and object placements are stored in `src/calibration.json`.
 
+The bottom **По умолчанию / Пресет 1** buttons switch presentation without moving the camera. Default starts with the previous direct ACES render and original 180 dust particles. Preset 1 lazily creates half-float postprocessing with 2-sample antialiasing: a depth-aware 24-tap moderate DOF, restrained HDR bloom, the existing ACES output, a small midtone curve, monochrome grain and a gentle vignette. All lights, wall colours and geometry remain unchanged. Focus distance follows the recorder in camera space; a dedicated recorder mask keeps its body, antenna and opening doors sharp at every angle. RGB depth and the recorder mask share one offscreen pass; clear glass, steam and dust are excluded from depth occlusion. Preset dust uses 600 larger, more visible particles; switching back restores the original size, opacity and first 180 seeded positions. Render targets follow the existing dynamic pixel budget and are reused across switches.
+
 ## Run checks and build
 
 ```sh

@@ -1,11 +1,11 @@
-export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,reflections,getViewState,status}){
+export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,reflections,cinematic,getViewState,status}){
   const {camera}=cameraRig,startTime=performance.now();
   let fixedTime=null,lavaPaused=false,lavaPauseTime=0,lavaOffset=0,locked=false,frame=null;
   const simulationTime=(now=performance.now())=>fixedTime??(now-startTime)/1000;
   function render(now=performance.now()){
     if(locked)return;
     model.setCamera(camera.position);scene.updateMatrixWorld();camera.updateMatrixWorld();
-    reflections?.update(camera,now);renderer.render(scene,camera);
+    reflections?.update(camera,now);if(cinematic)cinematic.render(now);else renderer.render(scene,camera);
   }
   function tick(now){
     frame=requestAnimationFrame(tick);

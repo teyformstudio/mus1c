@@ -39,6 +39,14 @@ test('camera responds to dragging and restores the calibrated view without resid
   rig.controls.dispose();
 });
 
+test('preset dust is more visible and restores the original particles exactly',()=>{
+  const dust=scene.getObjectByName('Subtle floating dust in the colored light'),positions=dust.geometry.attributes.position.array.slice(0,540);
+  assert.equal(model.audit().dustParticles,180);
+  model.organic.setCinematicDust(true);assert.equal(model.audit().dustParticles,600);assert(dust.material.size>.0014);assert(dust.material.opacity>.25);
+  model.organic.setCinematicDust(false);assert.equal(model.audit().dustParticles,180);assert.equal(dust.material.size,.0014);assert.equal(dust.material.opacity,.25);
+  assert.deepEqual(dust.geometry.attributes.position.array.slice(0,540),positions);
+});
+
 test('camera orbit and panning cannot cross either plaster wall',()=>{
   const rig=createCameraController(refCamera,new Element(),config);
   for(const position of [[-.40,.35,.55],[.4,.3,-.6],[-.5,.3,-.5]]){
