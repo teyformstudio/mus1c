@@ -1,7 +1,8 @@
 // An original generative ambient loop. No downloaded recording or external requests.
+export const DEFAULT_TRACK=Object.freeze({artist:'TAPE ROOM',title:'NIGHT SIGNAL'});
 function disconnectWhenEnded(source,...nodes){source.onended=()=>{source.disconnect();for(const node of nodes)node.disconnect();};}
 export class SoundDeck{
-  constructor(){this.enabled=false;this.started=false;this.playing=true;this.volume=.55;this.step=0;}
+  constructor(){this.enabled=false;this.started=false;this.playing=true;this.volume=.55;this.step=0;this.currentTrack=DEFAULT_TRACK;}
   ensureContext(){
     if(!this.context){
       const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return false;

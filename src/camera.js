@@ -6,7 +6,8 @@ export const inspectionViews={
   'view-table':{position:[1.635,1.4,1.8],target:[.485,-.03,0],fov:55,label:'Стол сверху'},
   'view-corner':{position:[.40,.60,.85],target:[-.25,.18,-.26],fov:50,label:'Угол за лавовой'},
   'view-cassettes':{position:[-.035,.22,.50],target:[-.014,.027,.152],fov:35,label:'Кассеты'},
-  'view-collection':{position:[1.18,.60,.70],target:[1.15,.41,-.34],fov:50,label:'Коллекция кассет'}
+  'view-collection':{position:[1.18,.60,.70],target:[1.15,.41,-.34],fov:50,label:'Коллекция кассет'},
+  'view-screen':{position:[1.10,.32,.63],target:[.775,.084,-.085],fov:40,label:'LED-экран и бегущая строка'}
 };
 
 export function createReferenceCamera(config){

@@ -40,6 +40,7 @@ ui['photo-texture'].onchange=e=>{photoEnabled=e.target.checked;model.setPhoto(ph
 ui.wireframe.onchange=e=>{wireframe=e.target.checked;model.setWireframe(wireframe);renderer.shadowMap.needsUpdate=true;};
 function syncTransport(){
   sound.sync(model.state.audioPlaying,model.state.volume,model.state.balance);
+  if(sound.currentTrack)model.setNowPlaying(sound.currentTrack);
   const b=ui.sound;b.textContent=sound.started?(model.state.audioPlaying?'Ⅱ Пауза':'▶ Пуск'):'▶ Звук';
   b.setAttribute('aria-pressed',String(sound.started&&model.state.audioPlaying));ui.volume.value=model.state.volume;
 }
