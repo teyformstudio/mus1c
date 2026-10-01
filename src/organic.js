@@ -36,7 +36,9 @@ export function buildOrganic(api){
   const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:haloMap,color:0xff1548,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));halo.name='Soft local red glow around the liquid';halo.position.set(0,bottom+height*.48,0);halo.scale.set(maxR*3.1,height*1.3,1);lava.add(halo);
   const lavaLight=new THREE.PointLight(0xff4b0a,.083,.72,2);lavaLight.position.copy(lavaPos).add(V(0,bottom+.01,0));scene.add(lavaLight);
   const wallGlow=new THREE.SpotLight(0xff304b,.15,.9,.55,.85,2);wallGlow.position.copy(lavaPos).add(V(0,bottom+height*.42,-.025));wallGlow.target.position.copy(api.roomCorner).setY(bottom+height*.43);scene.add(wallGlow,wallGlow.target);
-  const purple=new THREE.RectAreaLight(0x361aff,5,.22,.24);purple.name='Broad violet light behind the lava lamp';purple.position.copy(lavaPos).add(V(-.020,.23,-.11));purple.lookAt(api.roomCorner.clone().setY(.23));scene.add(purple);
+  // Low energy diffuse fills approximate coloured bounce. Unlike a one-sided
+  // rectangle they have no emitter plane cutting across the walls or tabletop.
+  const purple=new THREE.PointLight(0x361aff,.052,1.5,2);purple.name='Diffuse violet bounce behind the lava lamp';purple.position.copy(lavaPos).add(V(-.020,.23,-.11));scene.add(purple);
   const wallLights=[];
   for(const [name,p,color,power,width,height,outward]of [
     ['Blue wash on the left corner',api.leftWallAt(100,275,.11),0x193dff,5,.20,.26,api.wallRight],
@@ -44,11 +46,12 @@ export function buildOrganic(api){
     ['Blue violet light behind the recorder and leaves',api.wallAt(320,320,.13),0x294bff,5.5,.26,.28,api.wallNormal],
     ['Golden desk lamp light on the right wall',api.wallAt(1350,520,.13),0xffb53d,7,.23,.27,api.wallNormal]
   ]){
-    const light=new THREE.RectAreaLight(color,power,width,height);light.name=name;
+    const energy=name.startsWith('Blue')?.25:name.startsWith('Golden')?.30:.14;
+    const light=new THREE.PointLight(color,power*width*height*energy,1.8,2);light.name=name;
     const along=outward===api.wallNormal?api.wallRight:api.wallNormal;
     const clearance=along.dot(p.clone().sub(api.roomCorner));
     p.addScaledVector(along,Math.max(0,width/2+.025-clearance));p.y=Math.max(p.y,height/2+.008);
-    light.position.copy(p);light.lookAt(p.clone().addScaledVector(outward,-1));scene.add(light);wallLights.push(light);
+    light.position.copy(p);scene.add(light);wallLights.push(light);
   }
   contact(lavaPos,maxR*1.35,maxR*1.3,.32);solids.push({name:'lava lamp',center:lavaPos.clone().add(V(0,top/2,0)),half:V(maxR,top/2,maxR),yaw:0});
   const lavaPlug=api.leftWallAt(15,652,.008);
@@ -71,7 +74,7 @@ export function buildOrganic(api){
   // The extended bulb lights its own arm and shade from many directions.
   // A single shadow ray from inside the fixture creates an artificial dark line.
   lamp.traverse(part=>{if(part.isMesh)part.castShadow=false;});
-  const warm=new THREE.RectAreaLight(0xff8614,28,.055,.036);warm.name='Extended warm desk lamp emitter';warm.position.copy(shadeWorld).add(V(0,-.027,0));warm.lookAt(V(.15,0,.25));scene.add(warm);
+  const warm=new THREE.RectAreaLight(0xff8614,28,.055,.036);warm.name='Extended warm desk lamp emitter';warm.position.copy(shadeWorld).add(V(0,-.027,0));warm.lookAt(warm.position.clone().add(V(0,-1,0)));scene.add(warm);
   const spot=new THREE.SpotLight(0xff941c,.62,3,Math.PI*.39,.75,2);spot.name='Soft desk lamp shadow';spot.position.copy(shadeWorld).add(V(0,-.025,0));spot.target.position.set(.15,0,.25);scene.add(spot,spot.target);spot.castShadow=true;
   spot.shadow.mapSize.set(4096,4096);spot.shadow.radius=5;spot.shadow.focus=1;
   spot.shadow.bias=-.000025;spot.shadow.normalBias=.00055;spot.shadow.camera.near=.03;spot.shadow.camera.far=2.4;

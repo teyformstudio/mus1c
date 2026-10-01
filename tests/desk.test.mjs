@@ -15,6 +15,10 @@ test('stationery has physical dimensions, stays on the desk and extends beyond t
 
 test('wall emitters stay wholly inside the room and the shadow cone covers the desk lamp light',()=>{
   scene.updateMatrixWorld();scene.traverse(light=>{
+    if(light.isLight&&(/wash|wall|behind/.test(light.name))){
+      assert(light.isPointLight,'wall fills must not introduce a one-sided emitter boundary');assert.equal(light.castShadow,false);
+      assert(light.position.x>config.roomCorner[0]);assert(light.position.z>config.roomCorner[2]);
+    }
     if(!light.isRectAreaLight||!light.name.includes('light')&&!light.name.includes('wash'))return;
     for(const x of [-.5,.5])for(const y of [-.5,.5]){
       const p=new T.Vector3(x*light.width,y*light.height,0).applyMatrix4(light.matrixWorld);
@@ -22,6 +26,8 @@ test('wall emitters stay wholly inside the room and the shadow cone covers the d
     }
   });
   const spot=scene.getObjectByName('Soft desk lamp shadow');assert.equal(spot.shadow.focus,1);
+  const bulb=scene.getObjectByName('Extended warm desk lamp emitter'),normal=new T.Vector3(0,0,-1).transformDirection(bulb.matrixWorld);
+  assert(normal.dot(new T.Vector3(0,-1,0))>.9999,'the open lamp shade shines downward across the whole tabletop');
   const fixture=model.organic.lamp;fixture.traverse(part=>{if(part.isMesh)assert.equal(part.castShadow,false);});
 });
 
