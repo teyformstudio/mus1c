@@ -4315,19 +4315,19 @@ totalEmissiveRadiance*=vLedPower;`)},p.customProgramCacheKey=()=>"instanced-ambe
       mean=sum/8.;variance=dot(max(square/8.-mean*mean,vec3(0.)),vec3(1.));
     }
     vec3 nightPalette(float l,float crisp){
-      vec3 c=vec3(.025,.042,.115);
-      c=mix(c,vec3(.058,.118,.260),smoothstep(.075-crisp,.075+crisp,l));
-      c=mix(c,vec3(.135,.260,.485),smoothstep(.205-crisp,.205+crisp,l));
-      c=mix(c,vec3(.285,.475,.705),smoothstep(.37-crisp,.37+crisp,l));
-      c=mix(c,vec3(.54,.755,.89),smoothstep(.575-crisp,.575+crisp,l));
+      vec3 c=vec3(.045,.072,.160);
+      c=mix(c,vec3(.095,.175,.340),smoothstep(.075-crisp,.075+crisp,l));
+      c=mix(c,vec3(.185,.335,.570),smoothstep(.205-crisp,.205+crisp,l));
+      c=mix(c,vec3(.350,.560,.790),smoothstep(.37-crisp,.37+crisp,l));
+      c=mix(c,vec3(.60,.80,.93),smoothstep(.575-crisp,.575+crisp,l));
       return mix(c,vec3(.84,.94,1.),smoothstep(.805-crisp,.805+crisp,l));
     }
     vec3 orangePalette(float l,float crisp){
-      vec3 c=vec3(.045,.025,.030);
-      c=mix(c,vec3(.23,.068,.027),smoothstep(.075-crisp,.075+crisp,l));
-      c=mix(c,vec3(.49,.155,.038),smoothstep(.205-crisp,.205+crisp,l));
-      c=mix(c,vec3(.82,.32,.055),smoothstep(.37-crisp,.37+crisp,l));
-      c=mix(c,vec3(1.,.61,.16),smoothstep(.575-crisp,.575+crisp,l));
+      vec3 c=vec3(.090,.045,.032);
+      c=mix(c,vec3(.32,.105,.038),smoothstep(.075-crisp,.075+crisp,l));
+      c=mix(c,vec3(.60,.220,.055),smoothstep(.205-crisp,.205+crisp,l));
+      c=mix(c,vec3(.93,.425,.085),smoothstep(.37-crisp,.37+crisp,l));
+      c=mix(c,vec3(1.,.69,.22),smoothstep(.575-crisp,.575+crisp,l));
       return mix(c,vec3(1.,.90,.61),smoothstep(.805-crisp,.805+crisp,l));
     }
     void main(){
@@ -4338,6 +4338,8 @@ totalEmissiveRadiance*=vLedPower;`)},p.customProgramCacheKey=()=>"instanced-ambe
       region(-brush,centre,mean,variance);if(variance<best){painted=mean;}
       painted=mix(centre,painted,.97);
       float l=lightness(painted),warm=smoothstep(.012,.060,painted.r-painted.b);
+      // Open the shadows and midtones inside this preset; keep the brightest band bounded.
+      l=clamp(pow(max(l,0.),.78)*1.13+.020*(1.-smoothstep(.12,.65,l)),0.,1.);
       vec3 colour=mix(nightPalette(l,.007),orangePalette(l,.007),warm);
       float left=lightness(samplePaint(vUv-vec2(texel.x*1.6,0.))),right=lightness(samplePaint(vUv+vec2(texel.x*1.6,0.)));
       float down=lightness(samplePaint(vUv-vec2(0.,texel.y*1.6))),up=lightness(samplePaint(vUv+vec2(0.,texel.y*1.6)));
