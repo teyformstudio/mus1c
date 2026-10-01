@@ -25,7 +25,7 @@ export function buildCollection(api){
   const posters=[
     {name:'After Hours photographic DJ poster',side:0,along:1.245,y:.62,w:.25,h:.375,photo:0},
     {name:'Jungle photographic dance floor poster',side:0,along:1.730,y:.49,w:.26,h:.390,photo:1},
-    {name:'Acid Frequency graphic club poster',side:0,along:2.125,y:.73,w:.25,h:.375,graphic:0},
+    {name:'Acid Frequency graphic club poster',side:0,along:1.135,y:.23,w:.25,h:.375,graphic:0},
     {name:'Breakbeat Sequence graphic club poster',side:1,along:1.08,y:.50,w:.22,h:.330,graphic:1}
   ];
   for(const p of posters){

@@ -8,6 +8,7 @@ export function buildRoom(api){
   // The two room planes use the same rotation, so the corner is exactly 90 degrees.
   const backdrop=group('Room backdrop');api.backdrop=backdrop;
   const mainWidth=2.4,wallHeight=2.6,wallDepth=2.0,thickness=.035;
+  mat.wall.color.setHex(0x64556a);
   const rearCenter=corner.clone().addScaledVector(right,mainWidth/2).addScaledVector(normal,-thickness/2);rearCenter.y=.55;
   const rear=box(rearCenter,[mainWidth,wallHeight,thickness],mat.wall,'Main plaster wall',backdrop,0);rear.rotation.y=theta;
   const sideMat=mat.wall.clone();sideMat.color.setHex(0x64556a);

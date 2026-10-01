@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {createDeckGlassMaterial} from './deck-glass.js';
 
 export function canvasTexture(width,height,draw){
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
@@ -61,6 +62,7 @@ export function makeMaterials(){
     brass:new THREE.MeshStandardMaterial({color:0xbca282,metalness:.95,roughness:.24}),
     clear:new THREE.MeshPhysicalMaterial({color:0xe1e5e6,transparent:true,opacity:.29,roughness:.045,metalness:0,ior:1.49,clearcoat:1,clearcoatRoughness:.045,envMapIntensity:1.4,depthWrite:false,side:THREE.DoubleSide}),
     glass:new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.065,roughness:.045,metalness:0,clearcoat:.8,specularIntensity:.5,depthWrite:false,side:THREE.FrontSide}),
+    deckGlass:createDeckGlassMaterial(),
     warm:new THREE.MeshBasicMaterial({color:0xffbd63,toneMapped:false}),
     amber:new THREE.MeshStandardMaterial({color:0xd96e1b,emissive:0xff5f04,emissiveIntensity:.72,roughness:.38}),
     leaf:new THREE.MeshPhysicalMaterial({color:0x1a4624,vertexColors:true,roughness:.94,metalness:0,specularIntensity:.05,envMapIntensity:.20,side:THREE.DoubleSide}),

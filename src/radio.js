@@ -67,7 +67,7 @@ export function buildRadio(api){
     for(const y of [.004,.081])box(V(0,y,.003),[.11,.007,.010],mat.black,'Cassette door horizontal frame',pivot,.0008);
     for(const x of [-.047,.047])box(V(x,.014,-.0065),[.005,.015,.008],mat.metal,'Cradle holding cassette behind the door',pivot,.0005);
     buildCassette(api,pivot,V(0,.041,-.00365),{deck:d,reels,variant:d});
-    box(V(0,.042,.008),[.101,.072,.001],mat.glass,'Clear door glass 5 mm in front of cassette',pivot,.0003);
+    box(V(0,.042,.008),[.101,.072,.001],mat.deckGlass,'Clear door glass 5 mm in front of cassette',pivot,.0003);
     label(d===0?'A · PLAYBACK':'B · RECORD / PLAY',V(0,.081,.009),.094,.0032,{color:'#b4a99d'},pivot);
     label('SOFT TOUCH',V(0,.004,.009),.077,.0025,{color:'#9a8e85'},pivot);
     statusIndicator(V(.050,.081,.009),.00135,0xffb35d,'Deck status light',()=>deckTransports[d].mode!=='stop'&&!deckTransports[d].paused,pivot);

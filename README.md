@@ -22,6 +22,7 @@ The build writes a small hosted page to `dist/index.html`, its runtime to `dist/
 - `radio.js`, `cassette.js`, `cassette-case.js`: transport, cassette geometry and storage cases.
 - `organic.js`, `lava-animation.js`, `lava-materials.js`: lamps, plant, dust and the bounded wax field.
 - `radio-cabinet.js`: bevelled hollow recorder housing, pierced covers, recessed battery door and connector sleeves.
+- `deck-glass.js`: thin smoked glazing with Fresnel reflections, environment highlights and faint local surface haze, without an extra transmission render pass.
 - `geometry.js`, `batching.js`, `materials.js`: shared resources, rigid batches and material factories.
 
 Rigid details are batched within their owning prop or animated group. Interactive buttons and animated transforms retain their identities. Static local transforms are frozen after construction. Shadows refresh when doors or controls change, while decorative reel motion does not redraw the room's shadow map. Camera motion temporarily reduces pixel density; it recovers when the camera settles. The room walls remain present, and the camera/target stay at least 20 mm inside their planes.
