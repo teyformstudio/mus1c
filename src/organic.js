@@ -4,7 +4,6 @@ import {canvasTexture} from './materials.js';
 import {MarchingCubes} from 'three/addons/objects/MarchingCubes.js';
 import {createLavaAnimation} from './lava-animation.js';
 import {smallBubblePose} from './lava-physics.js';
-import {createAirDust} from './air-dust.js';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 
 function subdividedLeaf(shape){
@@ -117,27 +116,12 @@ export function buildOrganic(api){
   bubbles.boundingSphere=new THREE.Sphere(V(0,bottom+height/2,0),height/2+maxR);
   const bubbleTransform=new THREE.Matrix4(),bubblePose={};
   const bubbleBounds={count:bubbleCount,bottom,height,maxRadius:maxR,topRadius:topR};
-  const dustCount=600,defaultDustCount=180,dustGeo=new THREE.BufferGeometry(),dustPositions=new Float32Array(dustCount*3),dustColors=new Float32Array(dustCount*3),dustSeeds=[];
-  let seed=91;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-  for(let i=0;i<dustCount;i++){const p=[-.76+random()*1.35,.04+random()*.62,api.wallZ+.10+random()*.95];dustSeeds.push(p);dustPositions.set(p,i*3);const c=new THREE.Color(p[0]>.1?0xffb464:0x8d79ea);dustColors.set(c.toArray(),i*3);}
-  dustGeo.setAttribute('position',new THREE.BufferAttribute(dustPositions,3));dustGeo.setAttribute('color',new THREE.BufferAttribute(dustColors,3));
-  dustGeo.setDrawRange(0,defaultDustCount);
-  const dustCanvas=document.createElement('canvas');dustCanvas.width=dustCanvas.height=32;const dc=dustCanvas.getContext('2d'),dg=dc.createRadialGradient(16,16,0,16,16,16);dg.addColorStop(0,'rgba(255,255,255,1)');dg.addColorStop(.2,'rgba(255,255,255,.65)');dg.addColorStop(1,'rgba(255,255,255,0)');dc.fillStyle=dg;dc.fillRect(0,0,32,32);
-  const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({map:new THREE.CanvasTexture(dustCanvas),size:.0014,vertexColors:true,transparent:true,opacity:.25,depthWrite:false,blending:THREE.AdditiveBlending}));dust.name='Subtle floating dust in the colored light';assembly.add(dust);
-  const cinematicDust=createAirDust({roomCorner:api.roomCorner,wallRight:api.wallRight,wallNormal:api.wallNormal,warmLight:shadeWorld,coolLight:lavaPos.clone().add(V(0,height*.6,0))});
-  let cinematicDustEnabled=false;
-  function setCinematicDust(enabled){cinematicDustEnabled=!!enabled;dust.visible=!enabled;cinematicDust.setEnabled(enabled);}
-  let lastParticleTime=-Infinity,lastBubbleTime=-Infinity;
+  let lastBubbleTime=-Infinity;
   function update(time,lavaTime=time){
-    cinematicDust.update(time);
     for(const steam of api.coffeeSteamMaterials)steam.uniforms.uTime.value=time;
     if(lavaTime!==lastBubbleTime){lastBubbleTime=lavaTime;for(let i=0;i<bubbleCount;i++){const b=smallBubblePose(i,lavaTime,bubbleBounds,bubblePose);bubbleTransform.makeScale(b.radius,b.radius,b.radius).setPosition(b.x,b.y,b.z);bubbles.setMatrixAt(i,bubbleTransform);}bubbles.instanceMatrix.needsUpdate=true;}
-    if(!cinematicDustEnabled&&Math.abs(time-lastParticleTime)>=1/30){
-      lastParticleTime=time;
-      for(let i=0;i<dustCount;i++){const p=dustSeeds[i];dustPositions[i*3]=p[0]+Math.sin(time*.035+i)*.012;dustPositions[i*3+1]=.04+(p[1]-.04+time*.0015)%.62;dustPositions[i*3+2]=p[2]+Math.cos(time*.027+i)*.009;}dustGeo.attributes.position.needsUpdate=true;
-    }
     waxAnimation.update(lavaTime);
   }
-  function audit(){const pos=wax.geometry.attributes.position;let overflow=0;for(let i=0;i<wax.geometry.drawRange.count;i++){const y=(pos.getY(i)+1)/2,r=(maxR+(topR-maxR)*y-.001)/(maxR-.002);overflow=Math.max(overflow,Math.hypot(pos.getX(i),pos.getZ(i))-r);}return {waxVertices:wax.geometry.drawRange.count,waxOverflow:overflow,lavaGlassHeight:height,smallLavaBubbles:bubbleCount,dustParticles:dustCount,wallLightWashes:wallLights.map(l=>({name:l.name,intensity:l.intensity})),maxLeafAttachmentGap,lampWallClearances:{baseBack:api.wallNormal.dot(lampPos.clone().sub(api.roomCorner))-.049,baseLeft:api.wallRight.dot(lampPos.clone().sub(api.roomCorner))-.049,shadeBack:api.wallNormal.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR,shadeLeft:api.wallRight.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR}};}
-  return {update,audit:()=>({...audit(),...(cinematicDustEnabled?cinematicDust.audit():{dustParticles:dustGeo.drawRange.count,dustParticleSize:dust.material.size,dustOpacity:dust.material.opacity,dustGpuAnimation:false,dustOverlayDraws:0})}),setCinematicDust,cinematicDust,leafCount:anchors.length,wax,lava,lamp};
+  function audit(){const pos=wax.geometry.attributes.position;let overflow=0;for(let i=0;i<wax.geometry.drawRange.count;i++){const y=(pos.getY(i)+1)/2,r=(maxR+(topR-maxR)*y-.001)/(maxR-.002);overflow=Math.max(overflow,Math.hypot(pos.getX(i),pos.getZ(i))-r);}return {waxVertices:wax.geometry.drawRange.count,waxOverflow:overflow,lavaGlassHeight:height,smallLavaBubbles:bubbleCount,dustParticles:0,dustGpuAnimation:false,dustOverlayDraws:0,wallLightWashes:wallLights.map(l=>({name:l.name,intensity:l.intensity})),maxLeafAttachmentGap,lampWallClearances:{baseBack:api.wallNormal.dot(lampPos.clone().sub(api.roomCorner))-.049,baseLeft:api.wallRight.dot(lampPos.clone().sub(api.roomCorner))-.049,shadeBack:api.wallNormal.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR,shadeLeft:api.wallRight.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR}};}
+  return {update,audit,leafCount:anchors.length,wax,lava,lamp};
 }

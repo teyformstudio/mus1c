@@ -39,19 +39,6 @@ test('camera responds to dragging and restores the calibrated view without resid
   rig.controls.dispose();
 });
 
-test('preset dust uses a separate GPU air layer and restores the original particles exactly',()=>{
-  const dust=scene.getObjectByName('Subtle floating dust in the colored light'),positions=dust.geometry.attributes.position.array.slice(0,540);
-  assert.equal(model.audit().dustParticles,180);
-  model.organic.setCinematicDust(true);assert.equal(model.audit().dustParticles,2200);assert.equal(dust.visible,false);
-  const air=model.organic.cinematicDust.points,version=air.geometry.attributes.position.version;
-  model.organic.cinematicDust.update(42);assert.equal(air.material.uniforms.uTime.value,42);
-  assert.equal(air.geometry.attributes.position.version,version,'animation changes a uniform rather than uploading every mote');
-  assert.equal(model.audit().dustOverlayDraws,1);assert.equal(model.audit().dustGpuAnimation,true);
-  model.organic.setCinematicDust(false);assert.equal(model.audit().dustParticles,180);assert.equal(dust.material.size,.0014);assert.equal(dust.material.opacity,.25);
-  assert.deepEqual(dust.geometry.attributes.position.array.slice(0,540),positions);
-  assert.equal(dust.visible,true);assert.equal(model.audit().dustOverlayDraws,0);
-});
-
 test('camera orbit and panning cannot cross either plaster wall',()=>{
   const rig=createCameraController(refCamera,new Element(),config);
   for(const position of [[-.40,.35,.55],[.4,.3,-.6],[-.5,.3,-.5]]){

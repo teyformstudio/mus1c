@@ -21,12 +21,12 @@ test('recorder focus protects the entire cabinet at close, side, overhead and di
 });
 
 test('default presentation uses the existing direct renderer without allocating postprocessing',()=>{
-  let renders=0;const dust=[];
+  let renders=0;
   const renderer={render(){renders++;}},scene=new T.Scene(),camera=new T.PerspectiveCamera(),hero=new T.Group();scene.add(hero);
-  const model={hero,focus:new T.Vector3(0,.1,0),organic:{setCinematicDust:value=>dust.push(value)}};
+  const model={hero,focus:new T.Vector3(0,.1,0),organic:{}};
   const presentation=createCinematicRenderer({renderer,scene,camera,model,config:{radioWidth:.58,radioHeight:.17,radioDepth:.11}});
   presentation.render(0);presentation.setPreset(0);presentation.render(10);
-  assert.equal(renders,2);assert.deepEqual(dust,[false]);assert.equal(presentation.audit().postProcessingPixels,0);
+  assert.equal(renders,2);assert.equal(presentation.audit().postProcessingPixels,0);
   assert.equal(presentation.preset,0);presentation.dispose();
 });
 

@@ -2,7 +2,7 @@
 
 Interactive Three.js reconstruction. Dimensions use metres; the reference camera and object placements are stored in `src/calibration.json`.
 
-The bottom **По умолчанию / Пресет 1** buttons switch presentation without moving the camera. Default starts with the previous direct ACES render and original 180 dust particles. Preset 1 lazily creates half-float postprocessing with 2-sample antialiasing: a depth-aware 24-tap moderate DOF, restrained HDR bloom, the existing ACES output, a small midtone curve, visible monochrome grain and a gentle vignette. All lights, wall colours and geometry remain unchanged. Focus distance follows the recorder in camera space; a dedicated recorder mask keeps its body, antenna and opening doors sharp at every angle. RGB depth and the recorder mask share one offscreen pass; clear glass, steam and dust are excluded from depth occlusion. Preset air uses 2200 varied soft motes in one GPU draw after DOF, with smooth value-noise drift, gradual lifetimes, coloured illumination and its own depth-based occlusion and defocus. Only a time uniform changes; no particle positions are uploaded each frame. Switching back restores the original dust layer. Render targets follow the existing dynamic pixel budget and are reused across switches.
+The bottom **По умолчанию / Пресет 1** buttons switch presentation without moving the camera. Default starts with the previous direct ACES render. Preset 1 lazily creates half-float postprocessing with 2-sample antialiasing: a depth-aware 24-tap moderate DOF, restrained HDR bloom, the existing ACES output, a small midtone curve, visible monochrome grain and a gentle vignette. All lights, wall colours and geometry remain unchanged. Focus distance follows the recorder in camera space; a dedicated recorder mask keeps its body, antenna and opening doors sharp at every angle. RGB depth and the recorder mask share one offscreen pass; clear glass and steam are excluded from depth occlusion. Airborne dust is disabled in both modes, with no particle draw or animation work. Render targets follow the existing dynamic pixel budget and are reused across switches.
 
 The deck glass probe uses narrow, segmented optical cards with lower HDR energy. A soft highlight shoulder preserves coloured reflection contrast at grazing angles without the broad white glare. Cassette inserts retain a stronger reflection than the external glazing. This affects only optical materials; lamp and coffee-steam bloom are unchanged.
 
@@ -26,7 +26,7 @@ The bottom **Информация** button toggles small project statistics in t
 - `scene-ui.js`, `diagnostics.js`: DOM interaction, inspection hooks and export.
 - `objects.js`, `room.js`: scene composition and physical room/desk layout.
 - `radio.js`, `cassette.js`, `cassette-case.js`: transport, cassette geometry and storage cases.
-- `organic.js`, `lava-animation.js`, `lava-materials.js`: lamps, plant, dust and the bounded wax field.
+- `organic.js`, `lava-animation.js`, `lava-materials.js`: lamps, plant and the bounded wax field.
 - `radio-cabinet.js`: bevelled hollow recorder housing, pierced covers, recessed battery door and connector sleeves.
 - `deck-glass.js`: thin smoked glazing with Fresnel reflections, environment highlights and faint local surface haze, without an extra transmission render pass.
 - `geometry.js`, `batching.js`, `materials.js`: shared resources, rigid batches and material factories.

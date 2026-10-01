@@ -113,9 +113,6 @@ export function createCinematicRenderer({renderer,scene,model,camera,config}){
         scene.overrideMaterial=override;renderer.setClearColor(oldColour,oldAlpha);
         bokeh.uniforms.tColor.value=readBuffer.texture;bokeh.uniforms.nearClip.value=camera.near;bokeh.uniforms.farClip.value=camera.far;
         renderer.setRenderTarget(bokeh.renderToScreen?null:writeBuffer);renderer.clear();bokeh._fsQuad.render(renderer);
-        // Dust has its own depth and defocus. Blurring it using the wall behind
-        // each mote would erase the air layer and smear it across the recorder.
-        model.organic.cinematicDust?.render(renderer,camera,bokeh._renderTargetDepth.texture,bokeh.uniforms.focus.value);
       }finally{
         scene.overrideMaterial=override;for(const object of hidden)object.visible=true;
         renderer.setClearColor(oldColour,oldAlpha);renderer.autoClear=oldAutoClear;renderer.setRenderTarget(currentTarget);
@@ -126,7 +123,6 @@ export function createCinematicRenderer({renderer,scene,model,camera,config}){
   }
   function setPreset(value){
     preset=value===1?1:0;
-    model.organic.setCinematicDust(preset===1);
     if(preset&&!pipeline)pipeline=makePipeline();
   }
   function render(now=performance.now()){
