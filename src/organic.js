@@ -40,10 +40,12 @@ export function buildOrganic(api){
   // rectangle they have no emitter plane cutting across the walls or tabletop.
   const purple=new THREE.PointLight(0x361aff,.052,1.5,2);purple.name='Diffuse violet bounce behind the lava lamp';purple.position.copy(lavaPos).add(V(-.020,.23,-.11));scene.add(purple);
   const wallLights=[];
+  const pinkPosition=api.roomCorner.clone().addScaledVector(api.wallRight,api.wallRight.dot(api.hero.position.clone().sub(api.roomCorner))-.045).addScaledVector(api.wallNormal,.085).setY(api.config.radioHeight+.002);
   for(const [name,p,color,power,width,height,outward]of [
     ['Blue wash on the left corner',api.leftWallAt(100,275,.11),0x193dff,5,.20,.26,api.wallRight],
     ['Ruby light below the lava lamp on the left wall',api.leftWallAt(18,490,.09),0xff3b31,3,.12,.16,api.wallRight],
     ['Blue violet light behind the recorder and leaves',api.wallAt(320,320,.13),0x294bff,5.5,.26,.28,api.wallNormal],
+    ['Pink light on the lower wall behind the recorder',pinkPosition,0xff429b,6.5,.22,.18,api.wallNormal],
     ['Golden desk lamp light on the right wall',api.wallAt(1350,520,.13),0xffb53d,7,.23,.27,api.wallNormal]
   ]){
     const energy=name.startsWith('Blue')?.25:name.startsWith('Golden')?.30:.14;
