@@ -9,9 +9,9 @@ import {installLacquerReflections} from './light-effects.js';
 import {buildCollection} from './collection.js';
 import {buildDeskClutter} from './desk-clutter.js';
 
-export function buildScene({scene,refCamera,config,posterTexture,cassetteAsset={finishes:new Map()},clubPosterTextures=[],batching=true}){
+export function buildScene({scene,refCamera,config,posterTexture,cassetteAsset={finishes:new Map()},clubPosterTextures=[],gumInsertTextures={},batching=true}){
   const api=geometryTools({scene,refCamera,config,mat:makeMaterials()});
-  api.posterTexture=posterTexture;api.clubPosterTextures=clubPosterTextures;api.cassetteAsset=cassetteAsset;api.wallZ=config.roomCorner[2];api.roomYaw=config.roomYaw;
+  api.posterTexture=posterTexture;api.clubPosterTextures=clubPosterTextures;api.gumInsertTextures=gumInsertTextures;api.cassetteAsset=cassetteAsset;api.wallZ=config.roomCorner[2];api.roomYaw=config.roomYaw;
   const radio=buildRadio(api);buildProps(api);buildCollection(api);buildDeskClutter(api);const organic=buildOrganic(api);
   const lacquer=installLacquerReflections(api.mat.wood);
   scene.fog=new THREE.FogExp2(0x392736,.09);

@@ -44,7 +44,7 @@ export function buildProps(api){
     for(const z of [-.029,.029])box(V(w/2,.005,z),[.0015,.003,.011],mat.clear,'CD lid latch',root,.0002);
     solids.push({name:'CD '+i,center:root.position.clone().add(V(0,h/2,0)),half:V(w/2,h/2,d/2),yaw:root.rotation.y});contact(root.position,.094,.084,.24);
   }
-  buildCoffee(api,at(1355,755,'y',0),props);
+  buildCoffee(api,at(1355,755,'y',0).add(V(.050,0,.025)),props);
   const cup=group('Small black container',props,at(15,701,'y',0));lathe([[0,.001],[.022,.001],[.022,.032],[.019,.032],[.019,.003],[0,.003]],V(),mat.black,'Hollow black metal container',cup);torus(V(0,.032,0),.020,.0012,mat.brass,'Container rim',cup,'y');
   solids.push({name:'black container',center:cup.position.clone().add(V(0,.016,0)),half:V(.022,.016,.022),yaw:0});
   return {props};

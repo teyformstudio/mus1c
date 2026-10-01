@@ -6,10 +6,23 @@ test('stationery has physical dimensions, stays on the desk and extends beyond t
   scene.updateMatrixWorld();const audit=model.audit();assert.equal(audit.deskClutter.length,14);
   assert(audit.deskClutter.every(item=>item.insideTable));assert(audit.deskClutter.filter(item=>item.outsidePhoto).length>=6);
   assert.deepEqual(audit.stationery,{markers:2,pens:1,pencils:1});assert.equal(audit.drawingFormat,'A4');
-  const lower=audit.deskClutter.find(x=>x.name.startsWith('Turquoise')),upper=audit.deskClutter.find(x=>x.name.startsWith('Terracotta'));
+  const lower=audit.deskClutter.find(x=>x.name.startsWith('Turquoise')),upper=audit.deskClutter.find(x=>x.name.startsWith('Terracotta')),top=audit.deskClutter.find(x=>x.name.startsWith('Indigo'));
   assert.equal(upper.position[1],.0087);assert(upper.yaw!==lower.yaw);assert(upper.position[1]>.0085);
-  assert.equal(audit.turboWrappers,3);assert.equal(audit.exerciseNotebooks,3);assert.equal(audit.ufoBooks,1);
+  assert.equal(top.position[1],.0174);assert(Math.hypot(top.position[0]-lower.position[0],top.position[2]-lower.position[2])<.025);
+  assert.equal(audit.turboCarInserts,3);assert.equal(audit.donaldDuckInserts,2);assert.equal(audit.exerciseNotebooks,3);assert.equal(audit.ufoBooks,1);
   assert(scene.getObjectByName('Soft desk lamp shadow').shadow.mapSize.x>=2048);
+});
+
+test('wall emitters stay wholly inside the room and the shadow cone covers the desk lamp light',()=>{
+  scene.updateMatrixWorld();scene.traverse(light=>{
+    if(!light.isRectAreaLight||!light.name.includes('light')&&!light.name.includes('wash'))return;
+    for(const x of [-.5,.5])for(const y of [-.5,.5]){
+      const p=new T.Vector3(x*light.width,y*light.height,0).applyMatrix4(light.matrixWorld);
+      assert(p.x>config.roomCorner[0]+.002,light.name+' crosses the left wall');assert(p.z>config.roomCorner[2]+.002,light.name+' crosses the rear wall');assert(p.y>0,light.name+' crosses the tabletop');
+    }
+  });
+  const spot=scene.getObjectByName('Soft desk lamp shadow');assert.equal(spot.shadow.focus,1);
+  const fixture=model.organic.lamp;fixture.traverse(part=>{if(part.isMesh)assert.equal(part.castShadow,false);});
 });
 
 test('deck spring accelerates gently, settles without overshoot and can reverse continuously',()=>{

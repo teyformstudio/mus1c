@@ -4,16 +4,15 @@ import {canvasTexture} from './materials.js';
 
 // Procedural shells, print, exposed tape and independently rotating reels.
 const styles=[
- {name:'Amber chrome C60',shell:0xb96515,ink:'#392512',paper:'#d5b16d',stripe:'#e99625',title:'CHROME',length:'60',hub:0xe8d4a6},
- {name:'Smoke normal C90',shell:0x9e6228,ink:'#3a2b19',paper:'#c5a56f',stripe:'#b97927',title:'NORMAL',length:'90',hub:0xd6dbd7},
- {name:'Underworld black C90',shell:0x20222b,ink:'#ddd9eb',paper:'#33303e',stripe:'#9883b2',title:'UNDERWORLD',length:'90',hub:0xc9c8d3},
- {name:'Moby ivory C60',shell:0xd3d4ca,ink:'#203536',paper:'#f1f1e8',stripe:'#66aaa7',title:'MOBY',length:'60',hub:0xf1ede1},
- {name:'Prodigy graphite C90',shell:0x4b474b,ink:'#242126',paper:'#dedbd5',stripe:'#af5465',title:'THE PRODIGY',length:'90',hub:0xd3d0c4},
+ {name:'TDK D60 black normal bias',shell:0x202125,ink:'#262829',paper:'#e2decf',stripe:'#c15036',title:'TDK  D',length:'60',type:'I',hub:0xe6e3d7,splitWindow:true},
+ {name:'Maxell UD II 90 light grey high bias',shell:0xbbbbb3,ink:'#323432',paper:'#f2efdd',stripe:'#b42932',title:'maxell  UD II',length:'90',type:'II',hub:0xf1efde},
+ {name:'Underworld black C90',shell:0x20222b,ink:'#ddd9eb',paper:'#33303e',stripe:'#9883b2',title:'UNDERWORLD',length:'90',type:'I',hub:0xc9c8d3},
+ {name:'Moby ivory C60',shell:0xd3d4ca,ink:'#203536',paper:'#f1f1e8',stripe:'#66aaa7',title:'MOBY',length:'60',type:'II',hub:0xf1ede1},
+ {name:'Prodigy graphite C90',shell:0x4b474b,ink:'#242126',paper:'#dedbd5',stripe:'#af5465',title:'THE PRODIGY',length:'90',type:'I',hub:0xd3d0c4},
 ];
 function freshMaterial(api,variant){
   if(api.cassetteAsset.finishes.has(variant))return api.cassetteAsset.finishes.get(variant);
   const style=styles[variant],m=new THREE.MeshPhysicalMaterial({color:style.shell,roughness:.31,metalness:.015,clearcoat:.55,clearcoatRoughness:.22,side:THREE.DoubleSide});
-  if(variant<2){m.emissive.setHex(0xff7b0e);m.emissiveIntensity=.13;}
   m.name='Fresh '+style.name;
   api.cassetteAsset.finishes.set(variant,m);return m;
 }
@@ -24,7 +23,7 @@ function printedLabel(style,title,side){
     c.fillStyle=style.ink;c.textBaseline='middle';c.textAlign='left';c.font='700 66px Arial';c.fillText(side,26,79);
     c.font='600 57px Arial';c.fillText(title||style.title,122,79,718);
     c.textAlign='right';c.font='700 68px Arial';c.fillText(style.length,987,79);
-    c.font='500 24px Arial';c.textAlign='left';c.fillText('HIGH FIDELITY  /  '+(style.length==='60'?'TYPE II · C60':'TYPE I · C90'),122,151);
+    c.font='500 24px Arial';c.textAlign='left';c.fillText('HIGH FIDELITY  /  TYPE '+style.type+' · C'+style.length,122,151);
     c.strokeStyle=style.ink;c.globalAlpha=.28;c.lineWidth=2;c.strokeRect(3,3,w-6,h-6);
   });
   return new THREE.MeshStandardMaterial({map:tex,roughness:.62,metalness:0,side:THREE.DoubleSide});
@@ -39,8 +38,13 @@ export function buildCassette(api,parent,position,{deck=null,reels=[],title=null
   outline.lineTo(-.010,-h/2);outline.lineTo(-.010,-h/2+.0040);outline.lineTo(.010,-h/2+.0040);outline.lineTo(.010,-h/2);
   outline.lineTo(.027,-h/2);outline.lineTo(.027,-h/2+.0036);outline.lineTo(.036,-h/2+.0036);outline.lineTo(.036,-h/2);
   outline.lineTo(w/2-c,-h/2);outline.lineTo(w/2,-h/2+c);outline.lineTo(w/2,h/2-c);outline.lineTo(w/2-c,h/2);outline.lineTo(-w/2+c,h/2);outline.lineTo(-w/2,h/2-c);outline.lineTo(-w/2,-h/2+c);outline.closePath();
-  const hole=new THREE.Path();hole.moveTo(-.043,-.018);hole.lineTo(-.043,.018);hole.lineTo(.043,.018);hole.lineTo(.043,-.018);hole.closePath();outline.holes.push(hole);
-  const half=geometry('cassette-shell',()=>new THREE.ExtrudeGeometry(outline,{depth:.00570,bevelEnabled:true,bevelThickness:.00025,bevelSize:.00025,bevelSegments:2,curveSegments:32}));
+  if(style.splitWindow){
+    for(const x of [-.023,.023]){const hole=new THREE.Path();hole.absarc(x,.0005,.0163,0,Math.PI*2,true);outline.holes.push(hole);}
+    const gauge=new THREE.Path();gauge.moveTo(-.0057,-.008);gauge.lineTo(-.0057,.008);gauge.lineTo(.0057,.008);gauge.lineTo(.0057,-.008);gauge.closePath();outline.holes.push(gauge);
+  }else{
+    const hole=new THREE.Path();hole.moveTo(-.043,-.018);hole.lineTo(-.043,.018);hole.lineTo(.043,.018);hole.lineTo(.043,-.018);hole.closePath();outline.holes.push(hole);
+  }
+  const half=geometry('cassette-shell:'+(style.splitWindow?'split':'wide'),()=>new THREE.ExtrudeGeometry(outline,{depth:.00570,bevelEnabled:true,bevelThickness:.00025,bevelSize:.00025,bevelSegments:2,curveSegments:32}));
   mesh(half,V(0,0,.00040),shellMat,'Front moulded half with open reel window',cassette);
   mesh(half,V(0,0,-.00610),shellMat,'Rear moulded half with open reel window',cassette);
   api.cassetteVariations=[...api.cassetteAsset.finishes.keys()].map(i=>styles[i].name);
@@ -59,9 +63,9 @@ export function buildCassette(api,parent,position,{deck=null,reels=[],title=null
     }
     const paneShape=new THREE.Shape();paneShape.moveTo(-.0435,-.0185);paneShape.lineTo(.0435,-.0185);paneShape.lineTo(.0435,.0185);paneShape.lineTo(-.0435,.0185);paneShape.closePath();
     for(const x of [-.023,.023]){const spindle=new THREE.Path();spindle.absarc(x,.0005,.0103,0,Math.PI*2,true);paneShape.holes.push(spindle);}
-    const paneMat=cachedMaterial('cassette-window:'+(deck===null?'clear':'amber'),()=>new THREE.MeshPhysicalMaterial({color:deck===null?0xc3cdd2:0xe5ad42,transparent:true,opacity:deck===null?.11:.15,roughness:.045,clearcoat:1,depthWrite:false,side:THREE.DoubleSide}));
+    const paneMat=cachedMaterial('cassette-window:'+variant,()=>new THREE.MeshPhysicalMaterial({color:variant===0?0xa4b7bc:0xcbd6d7,transparent:true,opacity:.09,roughness:.045,clearcoat:1,depthWrite:false,side:THREE.DoubleSide}));
     mesh(new THREE.ShapeGeometry(paneShape,36),V(0,0,z),paneMat,'Transparent cassette window with open spindle holes',cassette,false);
-    label(style.length==='60'?'HIGH BIAS · 70 μs':'NORMAL BIAS · 120 μs',V(0,-.020,z+(z>0?.0001:-.0001)),.066,.004,{color:variant===2?'#c9c1d2':'#7c705f'},cassette);
+    label(style.type==='II'?'HIGH BIAS · 70 μs':'NORMAL BIAS · 120 μs',V(0,-.020,z+(z>0?.0001:-.0001)),.066,.004,{color:[0,2].includes(variant)?'#cbc6b6':'#59584f'},cassette);
   }
   for(const [index,x] of [[0,-.023],[1,.023]]){
     const wheel=group('Rotating cassette reel',cassette,V(x,.0005,0));wheel.userData.dynamic=true;
@@ -72,19 +76,35 @@ export function buildCassette(api,parent,position,{deck=null,reels=[],title=null
     tape.userData.dynamic=deck!==null;
     const hubMat=cachedMaterial('cassette-hub:'+style.hub,()=>new THREE.MeshStandardMaterial({color:style.hub,roughness:.36,metalness:0}));
     const hubShape=new THREE.Shape();hubShape.absarc(0,0,.0091,0,Math.PI*2);
-    const centreHole=new THREE.Path();centreHole.absarc(0,0,.0028,0,Math.PI*2,true);hubShape.holes.push(centreHole);
-    // Broad three-sector moulding, with six inward teeth in the drive aperture.
-    for(let i=0;i<3;i++){const a=i*Math.PI*2/3,sector=new THREE.Path();sector.absarc(0,0,.0079,a-.70,a+.70,false);sector.lineTo(Math.cos(a+.70)*.0045,Math.sin(a+.70)*.0045);sector.absarc(0,0,.0045,a+.70,a-.70,true);sector.closePath();hubShape.holes.push(sector);}
-    const hubGeo=geometry('cassette-open-reel-hub',()=>new THREE.ExtrudeGeometry(hubShape,{depth:.0010,bevelEnabled:false,curveSegments:36}));
+    // One solid moulding across the whole reel depth, including the six drive teeth.
+    // Twelve short outer pockets leave broad webs and a continuous central body.
+    const arc=(path,r,start,end,steps=3)=>{for(let i=0;i<=steps;i++){const a=start+(end-start)*i/steps,x=Math.cos(a)*r,y=Math.sin(a)*r;if(!path.curves.length&&i===0)path.moveTo(x,y);else path.lineTo(x,y);}};
+    const centreHole=new THREE.Path();
+    for(let i=0;i<6;i++){
+      const a=-i*Math.PI/3;
+      arc(centreHole,.00345,a+.30,a+.13,2);
+      centreHole.lineTo(Math.cos(a+.13)*.00265,Math.sin(a+.13)*.00265);
+      arc(centreHole,.00265,a+.13,a-.13);
+      centreHole.lineTo(Math.cos(a-.13)*.00345,Math.sin(a-.13)*.00345);
+      arc(centreHole,.00345,a-.13,a-Math.PI/3+.30);
+    }
+    centreHole.closePath();hubShape.holes.push(centreHole);
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6,window=new THREE.Path();
+      arc(window,.0083,a+.12,a-.12);
+      window.lineTo(Math.cos(a-.12)*.0069,Math.sin(a-.12)*.0069);
+      arc(window,.0069,a-.12,a+.12);window.closePath();hubShape.holes.push(window);
+    }
+    const clampPocket=new THREE.Path();clampPocket.moveTo(-.0067,-.00145);clampPocket.lineTo(-.0067,.00145);clampPocket.lineTo(-.0043,.00145);clampPocket.lineTo(-.0043,-.00145);clampPocket.closePath();hubShape.holes.push(clampPocket);
+    const hubGeo=geometry('cassette-solid-reel-hub',()=>new THREE.ExtrudeGeometry(hubShape,{depth:.0092,bevelEnabled:true,bevelThickness:.0001,bevelSize:.0001,bevelSegments:1,curveSegments:32}));
+    mesh(hubGeo,V(0,0,-.0046),hubMat,'Continuous moulded reel hub with integral drive teeth',wheel);
     for(const z of [-.0046,.0046]){
-      mesh(hubGeo,V(0,0,z-.0005),hubMat,'Three broad open sectors in moulded reel flange',wheel);
-      for(let tooth=0;tooth<6;tooth++){const a=tooth*Math.PI/3,m=box(V(Math.cos(a)*.0028,Math.sin(a)*.0028,z),[.0014,.0010,.0014],hubMat,'Six inward cassette spindle drive teeth',wheel,.00012);m.rotation.z=a;}
       torus(V(x,.0005,z+(z>0?.0007:-.0007)),.0105,.00055,mouldMat,'Reinforced spindle opening',cassette);
     }
     // Open cylinders give the aperture walls actual depth.
     const guide=mesh(new THREE.CylinderGeometry(.0103,.0103,.0105,36,1,true),V(x,.0005,0),mouldMat,'Deep spindle guide wall',cassette);guide.rotation.x=Math.PI/2;
     // One index mark makes the physically spinning hub legible from the reference view.
-    for(const z of [-.0053,.0053]){const mark=box(V(-.0046,0,z),[.0032,.0026,.00055],cachedMaterial('cassette-mark:'+(variant<2?'amber':'red'),()=>new THREE.MeshStandardMaterial({color:variant<2?0xe17025:0xa94444,roughness:.42})),'Contrasting reel tape clamp rotating with hub',wheel,.00015);mark.castShadow=false;}
+    const mark=box(V(-.0055,0,0),[.0021,.0026,.0095],cachedMaterial('cassette-mark:'+variant,()=>new THREE.MeshStandardMaterial({color:variant===0?0xc55a28:variant===1?0x485d59:0xa94444,roughness:.42})),'Solid contrasting reel tape clamp rotating with hub',wheel,.00015);mark.castShadow=false;
     const layers=geometry('cassette-tape-layers',()=>{const parts=[];for(let j=0;j<13;j++){const g=new THREE.TorusGeometry(.0088+j*.00095,.00006,4,48);g.rotateX(Math.PI/2);g.translate(0,.00203,0);parts.push(g);}const g=mergeGeometries(parts);for(const part of parts)part.dispose();return g;});
     mesh(layers,V(),cachedMaterial('cassette-tape-layers',()=>new THREE.MeshStandardMaterial({color:0x8c6133,roughness:.57})),'Visible concentric tape winding layers',tape,false);
     if(deck!==null)wheel.traverse(part=>{if(part.isMesh)part.castShadow=false;});

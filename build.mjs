@@ -10,6 +10,7 @@ for(const name of ['reference','fsol-poster','after-hours-poster','jungle-poster
 }
 assets.posters=assets['fsol-poster'];
 assets.clubPosters=[assets['after-hours-poster'],assets['jungle-poster']];
+assets.gumInserts=Object.fromEntries(['turbo-porsche','turbo-ferrari','turbo-carrera','donald-duck'].map(name=>[name,`data:image/jpeg;base64,${fs.readFileSync(path.join(root,'public',`${name}.jpg`)).toString('base64')}`]));
 for(const name of ['fsol-poster','after-hours-poster','jungle-poster'])delete assets[name];
 const bundle=fs.readFileSync(path.join(root,'bundle.js'),'utf8').replaceAll('</script','<\\/script');
 const html=fs.readFileSync(path.join(root,'template.html'),'utf8').replace('__ASSETS__',()=>JSON.stringify(assets)).replace('__BUNDLE__',()=>bundle);

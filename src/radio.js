@@ -6,7 +6,11 @@ export function buildRadio(api){
   const {hero,config,mat,V,mesh,box,tube,torus,cylinder,label,screw,group,at,contact,interactive,solids}=api;
   const RH=config.radioHeight,D=config.radioDepth,W=config.radioWidth,reels=[],doors=[],meters=[],knobs=[];
   hero.rotation.y=config.heroYaw;hero.updateMatrixWorld(true);
-  const state={playing:true,mode:'play',deck:1,lids:[false,false],time:0,volume:.55,balance:0,tape:.36,frequency:96};
+  const state={playing:true,mode:'play',paused:false,audioPlaying:true,audioDeck:1,deck:1,lids:[false,false],time:0,volume:.55,balance:0,tape:.36,frequency:96};
+  const deckTransports=[{mode:'stop',paused:false,tape:.36},{mode:'play',paused:false,tape:.36}],keyPresses=new Map();
+  const transportRows=[['play','rewind','forward','stop-eject','pause'],['record','play','rewind','forward','stop-eject','pause']];
+  const keyDepth=.004,glyphs={record:'●',play:'▶',rewind:'◀◀',forward:'▶▶','stop-eject':'■ / ⏏',pause:'Ⅱ'};
+  const keyMaterial=new THREE.MeshStandardMaterial({color:0xa9aba5,metalness:.48,roughness:.35});
   // Cabinet with real open transport pockets, rather than a solid box behind a decal.
   const body=new THREE.Shape();body.moveTo(-W/2,.008);body.lineTo(W/2,.008);body.lineTo(W/2,RH);body.lineTo(-W/2,RH);body.closePath();
   for(const cx of [-.055,.055]){const hole=new THREE.Path();hole.moveTo(cx-.0525,.045);hole.lineTo(cx-.0525,.128);hole.lineTo(cx+.0525,.128);hole.lineTo(cx+.0525,.045);hole.closePath();body.holes.push(hole);}
@@ -65,16 +69,18 @@ export function buildRadio(api){
     for(const x of [-.047,.047])box(V(x,.014,-.0065),[.005,.015,.008],mat.metal,'Cradle holding cassette behind the door',pivot,.0005);
     buildCassette(api,pivot,V(0,.041,-.00365),{deck:d,reels,variant:d});
     box(V(0,.042,.008),[.101,.072,.001],mat.glass,'Clear door glass 5 mm in front of cassette',pivot,.0003);
-    label(d===0?'A · RECORD / PLAY':'B · PLAYBACK',V(0,.081,.009),.094,.0032,{color:'#b4a99d'},pivot);
+    label(d===0?'A · PLAYBACK':'B · RECORD / PLAY',V(0,.081,.009),.094,.0032,{color:'#b4a99d'},pivot);
     label('SOFT TOUCH',V(0,.004,.009),.077,.0025,{color:'#9a8e85'},pivot);
     const led=mesh(new THREE.SphereGeometry(.0015,12,8),V(cx+.045,.120,.007),mat.amber,'Deck status light',deck,false);led.userData.dynamic=true;meters.push({mesh:led,deck:d,status:true});
     const backlight=new THREE.RectAreaLight(0xff9a19,18,.084,.018);backlight.name='Broad amber cassette bay light';backlight.position.set(cx,.116,.019);backlight.lookAt(V(cx,.068,-.008));hero.add(backlight);
     const pocketLight=new THREE.SpotLight(0xffa941,.0045,.13,Math.PI*.26,.9,2);pocketLight.position.set(cx,.114,-.010);pocketLight.target.position.set(cx,.063,-.021);hero.add(pocketLight,pocketLight.target);
-    const actions=['pause','stop','rewind','forward','play','eject'],glyphs=['Ⅱ','■','◀◀','▶▶','▶','⏏'];
-    for(let i=0;i<6;i++){
-      const key=box(V(cx-.045+i*.018,.027,.002),[.016,.009,.009],i===4?mat.metal:mat.black,actions[i]+' transport key',deck,.0006);
-      key.userData.action=actions[i];key.userData.deck=d;key.userData.restZ=key.position.z;key.userData.dynamic=true;interactive.push(key);
-      label(glyphs[i],V(0,0,.0046),.011,.004,{color:i===4?'#d5b66e':'#aaa19b'},key);
+    const actions=transportRows[d],weights=actions.map(a=>a==='stop-eject'?1.5:a==='play'?1.3:a==='pause'?.8:1),unit=.106/weights.reduce((a,b)=>a+b,0);
+    box(V(cx,.027,-.002),[.108,.012,.006],mat.rubber,'Deep black transport key recess',deck,.0005);
+    let edge=cx-.053;
+    for(let i=0;i<actions.length;i++){
+      const action=actions[i],width=weights[i]*unit,key=box(V(edge+width/2,.027,.002),[width-.001,.009,.009],keyMaterial,action+' transport key',deck,.0006);edge+=width;
+      key.userData.action=action;key.userData.deck=d;key.userData.restZ=key.position.z;key.userData.dynamic=true;interactive.push(key);
+      label(glyphs[action],V(0,0,.0046),Math.min(width-.003,.014),.0034,{color:action==='record'?'#b73425':'#34332f'},key);
     }
   }
   label('Double Cassette',V(.055,.014,.003),.104,.006,{color:'#bab0a3',font:'italic 400 70px Arial'});
@@ -99,20 +105,31 @@ export function buildRadio(api){
   const doorVelocities=[0,0],doorResponse=6.5;
   function transport(action,deck=state.deck){
     state.deck=deck;
-    if(action==='play'){state.lids[deck]=false;state.playing=true;state.mode='play';}
-    else if(action==='pause'){state.playing=!state.playing;state.mode='play';}
-    else if(action==='stop'){state.playing=false;state.mode='stop';}
-    else if(action==='forward'||action==='rewind'){state.lids[deck]=false;state.playing=true;state.mode=action;}
-    else if(action==='eject'){state.playing=false;state.mode='stop';state.lids[deck]=!state.lids[deck];}
+    const mechanism=deckTransports[deck];keyPresses.set(deck+':'+action,state.time+.18);
+    if(action==='play'||action==='forward'||action==='rewind'||(action==='record'&&deck===1)){state.lids[deck]=false;mechanism.mode=action;mechanism.paused=false;}
+    else if(action==='pause')mechanism.paused=!mechanism.paused;
+    else if(action==='stop'){mechanism.mode='stop';mechanism.paused=false;}
+    else if(action==='eject'||action==='stop-eject'){
+      const stopped=mechanism.mode==='stop';mechanism.mode='stop';mechanism.paused=false;
+      if(action==='eject'||stopped)state.lids[deck]=!state.lids[deck];
+    }
     else if(action==='volume')state.volume=state.volume>.85?.2:Math.min(1,state.volume+.15);
     else if(action==='balance')state.balance=state.balance>.4?-.6:state.balance+.6;
     else if(action==='tuning'){state.frequency+=.4;if(state.frequency>108)state.frequency=88;}
+    state.mode=mechanism.mode;state.paused=mechanism.paused;state.playing=mechanism.mode!=='stop'&&!mechanism.paused;state.tape=mechanism.tape;
+    const audibleDeck=deckTransports.findIndex(d=>d.mode==='play'&&!d.paused);state.audioPlaying=audibleDeck!==-1;state.audioDeck=audibleDeck===-1?deck:audibleDeck;
     return {...state};
   }
   function update(time){
     let shadowsChanged=false;
     const dt=Math.min(.1,Math.max(0,time-lastTime));lastTime=time;state.time=time;
-    if(state.playing){const direction=state.mode==='rewind'?-1:1,speed=state.mode==='play'?1:6;state.tape=THREE.MathUtils.clamp(state.tape+dt*direction*speed*.00038,.05,.95);for(const r of reels)if(r.deck===state.deck){const fill=r.index===0?1-state.tape:state.tape,scale=.68+fill*.3;r.wheel.rotation.z+=dt*direction*speed*.0476/(.022*scale);r.tape.scale.x=r.tape.scale.z=scale;}}
+    for(let d=0;d<2;d++){
+      const mechanism=deckTransports[d];if(mechanism.mode==='stop'||mechanism.paused)continue;
+      const direction=mechanism.mode==='rewind'?-1:1,speed=['play','record'].includes(mechanism.mode)?1:6;
+      mechanism.tape=THREE.MathUtils.clamp(mechanism.tape+dt*direction*speed*.00038,.05,.95);
+      for(const r of reels)if(r.deck===d){const fill=r.index===0?1-mechanism.tape:mechanism.tape,scale=.68+fill*.3;r.wheel.rotation.z+=dt*direction*speed*.0476/(.022*scale);r.tape.scale.x=r.tape.scale.z=scale;}
+    }
+    state.tape=deckTransports[state.deck].tape;
     for(let d=0;d<doors.length;d++){
       // Analytic critically damped spring: gentle acceleration, no overshoot,
       // and continuous velocity even when the user reverses a moving door.
@@ -123,12 +140,16 @@ export function buildRadio(api){
       if(Math.abs(next-target)<1e-5&&Math.abs(doorVelocities[d])<1e-4){next=target;doorVelocities[d]=0;}
       doors[d].rotation.x=next;shadowsChanged||=Math.abs(angle-next)>1e-6;
     }
-    for(const item of meters){const active=state.playing&&(item.deck===undefined||item.deck===state.deck);if(item.status)item.mesh.visible=active;else{const level=state.audioLevel>=0?Math.floor(state.audioLevel*8):Math.floor(3+3*Math.sin(time*3.1+item.side*.9)**2+Math.sin(time*8.4));item.mesh.material.emissiveIntensity=active&&item.level<level?1.8:.06;}}
-    for(const key of interactive)if(key.userData.restZ!==undefined){const z=key.position.z;key.position.z=THREE.MathUtils.damp(z,key.userData.action==='play'&&key.userData.deck===state.deck&&state.playing?key.userData.restZ-.001:key.userData.restZ,12,dt);shadowsChanged||=Math.abs(z-key.position.z)>1e-6;}
+    for(const item of meters){const mechanism=item.status?deckTransports[item.deck]:deckTransports[state.deck],active=mechanism.mode!=='stop'&&!mechanism.paused;if(item.status)item.mesh.visible=active;else{const level=state.audioLevel>=0?Math.floor(state.audioLevel*8):Math.floor(3+3*Math.sin(time*3.1+item.side*.9)**2+Math.sin(time*8.4));item.mesh.material.emissiveIntensity=active&&item.level<level?1.8:.06;}}
+    for(const key of interactive)if(key.userData.restZ!==undefined){
+      const z=key.position.z,{action,deck,restZ}=key.userData,mechanism=deckTransports[deck];
+      const latched=action===mechanism.mode||(action==='play'&&mechanism.mode==='record')||(action==='pause'&&mechanism.paused),momentary=(keyPresses.get(deck+':'+action)||0)>time;
+      key.position.z=THREE.MathUtils.damp(z,restZ-(latched||momentary?keyDepth:0),12,dt);shadowsChanged||=Math.abs(z-key.position.z)>1e-6;
+    }
     needle.position.x=.022+(state.frequency-98)/10*.090;
     for(const knob of knobs){const angle=knob.rotation.y;knob.rotation.y=knob.userData.action==='volume'?state.volume*Math.PI*1.5:knob.userData.action==='balance'?state.balance*Math.PI*.7:(state.frequency-88)/20*Math.PI*2;shadowsChanged||=Math.abs(angle-knob.rotation.y)>1e-6;}
     return shadowsChanged;
   }
-  function audit(){return {reelAngles:reels.map(r=>r.wheel.rotation.z),doorAngles:doors.map(d=>d.rotation.x),doorMaximumAngleDegrees:THREE.MathUtils.radToDeg(.72),looseDoorLatch:false,internalCassetteThickness:.0127,cassetteBehindGlassGap:.0053,cassetteBackInsideDoor:.010,transportButtonProjection:.0065,radioWidth:W,radioHeight:RH,topIndicatorLights:2,antennaLeansBack:true,deckLightType:'area',deckLightIntensity:18,tunerLightIntensity:dialLight.intensity,tunerRedLightIntensity:redDialLight.intensity,recorderExternalLightSpots:0,reelHubOpenSectors:3,reelHubDriveTeeth:6};}
+  function audit(){return {reelAngles:reels.map(r=>r.wheel.rotation.z),doorAngles:doors.map(d=>d.rotation.x),doorMaximumAngleDegrees:THREE.MathUtils.radToDeg(.72),looseDoorLatch:false,internalCassetteThickness:.0127,cassetteBehindGlassGap:.0053,cassetteBackInsideDoor:.010,transportButtonProjection:.0065,transportButtonPressedDepth:keyDepth,transportRows,deckTransportStates:deckTransports.map(d=>({...d})),radioWidth:W,radioHeight:RH,topIndicatorLights:2,antennaLeansBack:true,deckLightType:'area',deckLightIntensity:18,tunerLightIntensity:dialLight.intensity,tunerRedLightIntensity:redDialLight.intensity,recorderExternalLightSpots:0,reelHubSolidDepth:.0092,reelHubRadialWebs:12,reelHubDriveTeeth:6};}
   return {state,update,transport,reels,doors,audit};
 }

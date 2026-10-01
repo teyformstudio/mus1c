@@ -45,9 +45,9 @@ export function makeMaterials(){
   wood.customProgramCacheKey=()=> 'procedural-lacquer-cherry-v6';
   const wall=new THREE.MeshStandardMaterial({color:0x82776d,roughness:.94,side:THREE.DoubleSide});
   const plaster=canvasTexture(256,256,(ctx,w,h)=>{
-    const data=ctx.createImageData(w,h),hash=(x,y)=>{const q=Math.sin(x*127.1+y*311.7)*43758.5453;return q-Math.floor(q);};
-    const noise=(x,y)=>{const a=Math.floor(x),b=Math.floor(y),fx=x-a,fy=y-b;return (1-fy)*((1-fx)*hash(a,b)+fx*hash(a+1,b))+fy*((1-fx)*hash(a,b+1)+fx*hash(a+1,b+1));};
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const c=100+noise(x*.12,y*.12)*55+noise(x*.54,y*.54)*22+hash(x,y)*12,i=(y*w+x)*4;data.data.set([c,c,c,255],i);}ctx.putImageData(data,0,0);
+    const data=ctx.createImageData(w,h),hash=(x,y,period=256)=>{x=(x%period+period)%period;y=(y%period+period)%period;const q=Math.sin(x*127.1+y*311.7)*43758.5453;return q-Math.floor(q);};
+    const noise=(x,y,period)=>{const a=Math.floor(x),b=Math.floor(y);let fx=x-a,fy=y-b;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);return (1-fy)*((1-fx)*hash(a,b,period)+fx*hash(a+1,b,period))+fy*((1-fx)*hash(a,b+1,period)+fx*hash(a+1,b+1,period));};
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const c=100+noise(x*.125,y*.125,32)*55+noise(x*.5,y*.5,128)*22+hash(x,y)*12,i=(y*w+x)*4;data.data.set([c,c,c,255],i);}ctx.putImageData(data,0,0);
   });
   plaster.colorSpace=THREE.NoColorSpace;plaster.wrapS=plaster.wrapT=THREE.RepeatWrapping;plaster.repeat.set(15,11);
   wall.bumpMap=plaster;wall.bumpScale=.0016;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {astronautDrawing,notebookCover,ufoBookCover,turboWrapper,carInsert} from './desk-art.js';
+import {astronautDrawing,notebookCover,ufoBookCover,scannedGumInsert} from './desk-art.js';
 
 export function buildDeskClutter(api){
   const {V,box,mesh,tube,group,mat,assembly,label}=api;
@@ -71,7 +71,7 @@ export function buildDeskClutter(api){
   }
   notebook('Turquoise squared exercise notebook',.920,.170,-.15,'#3e7771',0);
   notebook('Terracotta exercise notebook lying across the first',.913,.187,.16,'#9e584c',.0087);
-  notebook('Old indigo exercise notebook at the unseen rear of the desk',.835,-.131,.11,'#454b74',0);
+  notebook('Indigo exercise notebook on top of the stack',.922,.174,-.065,'#454b74',.0174);
   const book=item('Hardcover book about UFOs',1.135,.025,.165,.230,-.085),bookCover=colored(0x1b3447,.64);bookCover.clearcoat=.16;
   box(V(0,.001,0),[.165,.002,.230],bookCover,'UFO book bottom hard cover',book,.0005);
   box(V(.0015,.013,0),[.159,.022,.223],paper,'UFO book bound page block',book,.001);
@@ -80,16 +80,16 @@ export function buildDeskClutter(api){
   box(V(-.082,.013,0),[.005,.026,.230],bookCover,'Rounded UFO book bound spine',book,.0018);
   const bookmark=colored(0x9a4141,.8);box(V(.024,.0232,.122),[.011,.0006,.029],bookmark,'Red cloth bookmark protruding from the book',book,.0002);
   for(const [i,p]of [[0,[.11,.343,.54]],[1,[.50,.349,-.35]],[2,[1.064,.326,.35]]]){
-    const root=item(['Pink','Yellow','Blue'][i]+' discarded Turbo gum wrapper',p[0],p[1],.078,.052,p[2],i===0?.00035:0);
-    sheet(root,.078,.052,turboWrapper(i),'Folded and wrinkled printed Turbo wrapper',(u,v)=>.0017*Math.pow(Math.sin(u*Math.PI*3+.6*v),2)+.0011*Math.pow(Math.abs(v-.5)*2,5),20);
+    const name=['turbo-porsche','turbo-ferrari','turbo-carrera'][i],root=item(['Porsche 968','Ferrari GTO','Porsche 911 Carrera'][i]+' Turbo photo insert',p[0],p[1],.085,.063,p[2],i===0?.00035:0);
+    sheet(root,.085,.063,scannedGumInsert(api.gumInsertTextures[name],name),'Wrinkled Turbo insert with real car photograph and specifications',(u,v)=>.0011*Math.pow(Math.sin(u*Math.PI*3+.6*v),2)+.0007*Math.pow(Math.abs(v-.5)*2,5),20);
   }
   for(const [i,p]of [[0,[.730,.302,-.33]],[1,[1.038,-.187,.27]]]){
-    const root=item('Turbo car collectible insert '+(i+1),p[0],p[1],.072,.045,p[2]);sheet(root,.072,.045,carInsert(i),'Printed collectible car insert',(u,v)=>.0008*Math.pow(Math.abs(u-.5)*2,8));
+    const root=item('Donald Duck comic gum insert '+(i+1),p[0],p[1],.086,.070,p[2]);sheet(root,.086,.070,scannedGumInsert(api.gumInsertTextures['donald-duck'],'donald-duck'),'Four panel Donald Duck comic gum insert',(u,v)=>.0008*Math.pow(Math.abs(u-.5)*2,8));
   }
   api.deskClutterAudit=()=>({deskClutter:items.map(({name,root,w,d,yaw,supportY})=>{
     const position=root.getWorldPosition(V()),projected=position.clone().project(api.refCamera),corners=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]].map(([x,z])=>root.localToWorld(V(x,0,z)));
     const table=api.tableAudit().corners,xs=table.map(p=>p[0]),zs=table.map(p=>p[2]);
     return {name,position:position.toArray(),width:w,depth:d,yaw,supportY,insideTable:corners.every(p=>p.x>=Math.min(...xs)&&p.x<=Math.max(...xs)&&p.z>=Math.min(...zs)&&p.z<=Math.max(...zs)),outsidePhoto:Math.abs(projected.x)>1||Math.abs(projected.y)>1};
-  }),drawingFormat:'A4',stationery:{markers:2,pens:1,pencils:1},exerciseNotebooks:3,ufoBooks:1,turboWrappers:3,turboCarInserts:2,overlappingNotebooks:true});
+  }),drawingFormat:'A4',stationery:{markers:2,pens:1,pencils:1},exerciseNotebooks:3,ufoBooks:1,turboCarInserts:3,donaldDuckInserts:2,notebooksStacked:3,objectInscriptionLanguage:'en',overlappingNotebooks:true});
   return props;
 }

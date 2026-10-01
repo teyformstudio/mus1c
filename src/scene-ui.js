@@ -32,15 +32,15 @@ document.getElementById('compare').onclick=()=>{
 document.getElementById('photo-texture').onchange=e=>{photoEnabled=e.target.checked;model.setPhoto(photoEnabled);renderer.shadowMap.needsUpdate=true;};
 document.getElementById('wireframe').onchange=e=>{wireframe=e.target.checked;model.setWireframe(wireframe);renderer.shadowMap.needsUpdate=true;};
 function syncTransport(){
-  sound.sync(model.state.playing&&model.state.mode==='play',model.state.volume,model.state.balance);
-  const b=document.getElementById('sound');b.textContent=sound.started?(model.state.playing?'Ⅱ Пауза':'▶ Пуск'):'▶ Звук';
-  b.setAttribute('aria-pressed',String(sound.started&&model.state.playing));document.getElementById('volume').value=model.state.volume;
+  sound.sync(model.state.audioPlaying,model.state.volume,model.state.balance);
+  const b=document.getElementById('sound');b.textContent=sound.started?(model.state.audioPlaying?'Ⅱ Пауза':'▶ Пуск'):'▶ Звук';
+  b.setAttribute('aria-pressed',String(sound.started&&model.state.audioPlaying));document.getElementById('volume').value=model.state.volume;
 }
 function actuate(action,deck=model.state.deck){
   const wasOpen=model.state.lids[deck];model.transport(action,deck);
   void sound.mechanical(action,{deck,opening:!wasOpen&&model.state.lids[deck],closing:wasOpen&&!model.state.lids[deck]});
 }
-document.getElementById('sound').onclick=async()=>{if(sound.started&&model.state.playing)actuate('pause');else{actuate('play');await sound.start();}syncTransport();};
+document.getElementById('sound').onclick=async()=>{if(sound.started&&model.state.audioPlaying){for(let d=0;d<2;d++){const mechanism=model.audit().deckTransportStates[d];if(mechanism.mode==='play'&&!mechanism.paused)actuate('pause',d);}}else{actuate('play');await sound.start();}syncTransport();};
 document.getElementById('volume').oninput=e=>{model.state.volume=Number(e.target.value);syncTransport();};
 document.getElementById('motion').onchange=e=>setLavaPaused(!e.target.checked);
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;
