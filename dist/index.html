@@ -7,11 +7,10 @@
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090709;color:#f1eae4;font-family:Inter,Arial,sans-serif}button,input{font:inherit}button{color:inherit;cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid #fdaf65;outline-offset:4px}[hidden]{display:none!important}
 #viewport{position:absolute;inset:0;margin:auto;overflow:hidden;background:#090709;touch-action:none}canvas{display:block;touch-action:none}#comparison{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:2}#loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#090709;z-index:5;font-size:16px;color:#d3bec9}.loader-ring{width:30px;height:30px;border:1px solid #493541;border-top-color:#f18b49;border-radius:50%;margin:0 auto 16px;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
-#interface{position:fixed;inset:0;pointer-events:none;z-index:3}.identity{position:absolute;left:max(24px,env(safe-area-inset-left));top:max(23px,env(safe-area-inset-top));display:flex;align-items:center;gap:13px;text-shadow:0 2px 10px #000}.identity strong{font-size:15px;font-weight:500;letter-spacing:.13em}.identity span{font-size:12px;color:#d3bdb9;letter-spacing:.03em;border-left:1px solid #a38b7655;padding-left:13px}#options{position:absolute;right:24px;top:18px;pointer-events:auto;border:1px solid #b2a69e33;background:#171213b8;border-radius:9px;width:40px;height:40px;backdrop-filter:blur(14px);font-size:21px;color:#d7c9bf}
-.toolbar{position:absolute;bottom:max(23px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:3px;white-space:nowrap;padding:5px;border:1px solid #9e776844;border-radius:12px;background:#110c0dd9;backdrop-filter:blur(18px);box-shadow:0 7px 30px #0005;pointer-events:auto}.toolbar button{background:transparent;border:0;border-radius:8px;min-height:42px;padding:0 17px;font-size:14px;transition:background .18s}.toolbar button:hover,.toolbar button[aria-pressed=true]{background:#b061352e}.toolbar .separator{height:22px;width:1px;background:#b5a6a133;margin:0 3px}#hint{position:absolute;left:0;right:0;text-align:center;bottom:92px;color:#d9c7bde8;font-size:12px;text-shadow:0 2px 7px #000;transition:opacity .3s}.dismissed{opacity:0}#settings{pointer-events:auto;position:absolute;right:24px;top:68px;width:295px;border:1px solid #84685766;border-radius:13px;background:#171112f2;backdrop-filter:blur(18px);padding:20px;box-shadow:0 20px 60px #0008}#settings h2{font-size:15px;font-weight:500;margin:0 0 20px}#settings label{display:flex;align-items:center;gap:12px;font-size:14px;line-height:1.7;margin:14px 0}input{accent-color:#dc8c54;width:16px;height:16px}#settings p{font-size:12px;line-height:1.65;color:#c1aaa2;margin:20px 0 0}#settings .keys{color:#d5c4bb;margin-top:17px}#close-settings{position:absolute;top:11px;right:13px;border:0;background:none;font-size:22px;color:#bbaaa3}#fullscreen{margin-top:18px;min-height:38px;padding:7px 12px;background:#382222;border:1px solid #735048;border-radius:7px;font-size:13px}.mobile-hint{display:none}
-.inspection-views{display:flex;flex-wrap:wrap;gap:7px;margin-top:18px}.inspection-views button{border:1px solid #735048;background:#382222;border-radius:7px;padding:8px 10px;font-size:12px;min-height:38px}.inspection-views button:hover{background:#633a26}#settings{max-height:calc(100vh - 90px);overflow:auto}
-#fly{display:block;width:100%;min-height:42px;margin:12px 0 4px;border:1px solid #9a654b;border-radius:7px;background:#543021;font-size:14px}#fly:hover{background:#70422b}#fly:disabled{opacity:.55;cursor:wait}#fly-hint,#camera-status{position:absolute;left:16px;right:16px;bottom:28px;text-align:center;font-size:14px;line-height:1.6;color:#f1ded0;text-shadow:0 2px 7px #000}#camera-status{bottom:92px}.fly-mode .toolbar,.fly-mode #options,.fly-mode #settings,.fly-mode #hint{display:none}
-@media(max-width:600px){.identity{left:17px;top:20px;gap:10px}.identity strong{font-size:13px}.identity span{font-size:11px;padding-left:10px}#options{right:16px;top:14px}.toolbar{bottom:max(24px,env(safe-area-inset-bottom));gap:0;padding:4px;max-width:calc(100vw - 20px)}.toolbar button{font-size:12px;padding:0 11px;min-height:44px}.toolbar .separator{margin:0 1px}.desktop-hint{display:none}.mobile-hint{display:inline}#settings{right:16px;top:64px;width:min(295px,calc(100vw - 32px))}#hint{bottom:92px;font-size:12px}}
+#interface{position:fixed;inset:0;pointer-events:none;z-index:3}.identity{position:absolute;left:max(24px,env(safe-area-inset-left));top:max(23px,env(safe-area-inset-top));display:flex;align-items:center;gap:13px;text-shadow:0 2px 10px #000}.identity strong{font-size:15px;font-weight:500;letter-spacing:.13em}.identity span{font-size:12px;color:#d3bdb9;letter-spacing:.03em;border-left:1px solid #a38b7655;padding-left:13px}
+#controls-dock{position:absolute;inset:auto 0 0;pointer-events:auto;max-height:42vh;overflow:auto;padding:8px max(16px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-bottom));border-top:1px solid #9e776844;background:#110c0ded;backdrop-filter:blur(18px);box-shadow:0 -7px 30px #0005}.toolbar,.dock-row,#settings,.inspection-views{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px}.toolbar button,.inspection-views button{background:#25191a;border:1px solid #73504866;border-radius:7px;min-height:40px;padding:7px 13px;font-size:14px;white-space:nowrap}.toolbar button:hover,.inspection-views button:hover,.toolbar button[aria-pressed=true]{background:#633a26}.dock-row{margin-top:7px;gap:18px}#settings{gap:17px}#settings label{display:flex;align-items:center;gap:7px;font-size:14px;line-height:1.7;white-space:nowrap}input{accent-color:#dc8c54;width:16px;height:16px}#volume{width:120px}.dock-note{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 20px;margin-top:7px;font-size:12px;line-height:1.5;color:#bda69f}.dock-note a{color:#d1b7a8}#fly{border-color:#9a654b;background:#543021}#fly:hover{background:#70422b}.mobile-hint{display:none}
+#hint,#fly-hint,#camera-status{position:absolute;left:16px;right:16px;text-align:center;bottom:calc(var(--dock-height,140px) + 12px);color:#e3cfc4;text-shadow:0 2px 7px #000;line-height:1.6;font-size:14px}#hint{font-size:12px;transition:opacity .3s}.dismissed{opacity:0}.fly-mode #hint{display:none}.fly-mode #controls-dock{pointer-events:none;opacity:.42}body.fly-mode,body.fly-mode *{cursor:none!important}
+@media(max-width:600px){.identity{left:17px;top:18px;gap:10px}.identity strong{font-size:13px}.identity span{font-size:12px;padding-left:10px}#controls-dock{padding-left:8px;padding-right:8px}.toolbar button,.inspection-views button{padding:7px 9px;min-height:40px}.dock-row{gap:8px}#settings{gap:7px 13px}.dock-note{gap:4px 10px}.desktop-hint{display:none}.mobile-hint{display:inline}#hint,#fly-hint{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head><body>
@@ -19,28 +18,29 @@
 <div id="loading"><div class="loader-ring"></div><p>Собираем сцену…</p></div>
 <div id="interface" hidden>
   <div class="identity"><strong>SHARP QT88</strong><span id="view-label">Исходный ракурс</span></div>
-  <button id="options" aria-label="Настройки вида" aria-expanded="false" aria-controls="settings">⋯</button>
   <div id="hint"><span class="desktop-hint">Перетаскивание — вращение · Колесо — приближение · Правая кнопка — сдвиг</span><span class="mobile-hint">Проведите для вращения · Два пальца — приближение</span></div>
   <div id="fly-hint" hidden>WASD — движение · Мышь — направление · Shift — быстрее · Esc — выход</div>
   <div id="camera-status" role="status" aria-live="polite" hidden></div>
-  <nav class="toolbar" aria-label="Камера и сравнение">
-    <button id="reset">Исходный ракурс</button><span class="separator" aria-hidden="true"></span>
-    <button id="focus">Магнитофон</button><span class="separator" aria-hidden="true"></span>
+  <section id="controls-dock" aria-label="Управление сценой">
+  <nav class="toolbar" aria-label="Камера и звук">
+    <button id="reset">Исходный ракурс</button>
+    <button id="focus">Магнитофон</button>
     <button id="compare" aria-pressed="false">Фото</button>
-    <span class="separator" aria-hidden="true"></span><button id="sound" aria-pressed="false" title="Включить звук магнитофона">▶ Звук</button>
+    <button id="fly" aria-pressed="false" aria-describedby="fly-hint">WASD + мышь</button>
+    <button id="sound" aria-pressed="false" title="Включить звук магнитофона">▶ Звук</button>
+    <button id="fullscreen">На весь экран</button>
   </nav>
-  <aside id="settings" hidden aria-label="Настройки сцены">
-    <button id="close-settings" aria-label="Закрыть настройки">×</button><h2>Вид сцены</h2>
+  <div class="dock-row">
+    <div class="inspection-views" aria-label="Ракурсы для проверки сцены"><button id="view-table">Стол сверху</button><button id="view-corner">Угол за лавовой</button><button id="view-cassettes">Кассеты</button><button id="view-collection">Коллекция</button></div>
+    <div id="settings" aria-label="Настройки сцены">
     <label><input id="photo-texture" type="checkbox" checked>Цвета и материалы</label>
     <label><input id="wireframe" type="checkbox">Контуры геометрии</label>
     <label><input id="motion" type="checkbox" checked>Движение лавы</label>
-    <label>Громкость <input id="volume" aria-label="Громкость магнитофона" type="range" min="0" max="1" step=".01" value=".55" style="width:130px"></label>
-    <div class="inspection-views" aria-label="Ракурсы для проверки сцены"><button id="view-table">Стол сверху</button><button id="view-corner">Угол за лавовой</button><button id="view-cassettes">Кассеты</button><button id="view-collection">Коллекция</button></div>
-    <button id="fly" aria-pressed="false" aria-describedby="fly-hint">WASD + мышь</button>
-    <p>Клавиши на магнитофоне работают: воспроизведение, пауза, перемотка и открытие каждого кассетного отсека.</p>
-    <p>Кассеты: объёмная геометрия, открытые окна, лента и движущиеся катушки.<br>Исходный образец: <a href="https://polyhaven.com/a/cassette_player" target="_blank" rel="noopener">Oday Abuzaeed / Poly Haven</a> · CC0</p><p class="keys">R — исходный ракурс · F — магнитофон</p>
-    <button id="fullscreen">На весь экран</button>
-  </aside>
+    <label>Громкость <input id="volume" aria-label="Громкость магнитофона" type="range" min="0" max="1" step=".01" value=".55"></label>
+    </div>
+  </div>
+  <div class="dock-note"><span>R — исходный ракурс · F — магнитофон</span><span>Клавиши магнитофона работают</span><a href="https://polyhaven.com/a/cassette_player" target="_blank" rel="noopener">Cassette: Oday Abuzaeed / Poly Haven · CC0</a></div>
+  </section>
 </div>
 <script>window.SCENE_ASSETS={"reference":"./assets/reference.jpg","posters":"./assets/fsol-poster.jpg","clubPosters":["./assets/after-hours-poster.jpg","./assets/jungle-poster.jpg"],"gumInserts":{"turbo-porsche":"./assets/turbo-porsche.jpg","turbo-ferrari":"./assets/turbo-ferrari.jpg","turbo-carrera":"./assets/turbo-carrera.jpg","donald-duck":"./assets/donald-duck.jpg"}};</script>
 <script src="./scene.js" defer></script>

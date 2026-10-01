@@ -60,26 +60,21 @@ renderer.domElement.addEventListener('pointerup',async e=>{
 for(const [id,view]of Object.entries(inspectionViews))document.getElementById(id).onclick=()=>{
   comparing=false;compare.hidden=true;controls.enabled=true;document.getElementById('compare').setAttribute('aria-pressed','false');
   cameraRig.inspect(view.position,view.target,view.fov);render();document.getElementById('view-label').textContent=view.label;
-  document.getElementById('settings').hidden=true;document.getElementById('options').setAttribute('aria-expanded','false');
 };
 document.getElementById('fullscreen').onclick=()=>{
   if(document.fullscreenElement)document.exitFullscreen?.();else document.documentElement.requestFullscreen?.();
 };
-document.getElementById('options').onclick=()=>{
-  const panel=document.getElementById('settings');panel.hidden=!panel.hidden;
-  document.getElementById('options').setAttribute('aria-expanded',String(!panel.hidden));
-};
-document.getElementById('close-settings').onclick=()=>{document.getElementById('settings').hidden=true;document.getElementById('options').setAttribute('aria-expanded','false');};
-const flyButton=document.getElementById('fly'),flyHint=document.getElementById('fly-hint'),cameraStatus=document.getElementById('camera-status');
+const flyButton=document.getElementById('fly'),flyHint=document.getElementById('fly-hint'),cameraStatus=document.getElementById('camera-status'),dock=document.getElementById('controls-dock');
 flyButton.onclick=()=>{
   comparing=false;compare.hidden=true;document.getElementById('compare').setAttribute('aria-pressed','false');
-  document.getElementById('settings').hidden=true;document.getElementById('options').setAttribute('aria-expanded','false');
-  flyButton.blur?.();fly.start();
+  fly.start();
 };
 let wasFlying=false;
 fly.addEventListener('change',()=>{
   document.getElementById('interface').classList.toggle('fly-mode',fly.active);
-  flyHint.hidden=!fly.active;flyButton.disabled=fly.pending;flyButton.setAttribute('aria-pressed',String(fly.active));
+  document.body?.classList.toggle('fly-mode',fly.active);dock.inert=fly.active;
+  flyHint.hidden=!fly.active;flyButton.setAttribute('aria-pressed',String(fly.active));
+  flyHint.textContent='WASD — движение · Мышь — направление · Shift — быстрее · Esc — выход'+(fly.inputMode==='relative'?' · У края окна — продолжение поворота':'');
   cameraStatus.textContent=fly.error;cameraStatus.hidden=!fly.error;
   controls.enabled=!comparing&&!fly.active&&!fly.pending;
   if(fly.active){down=null;document.getElementById('hint').classList.add('dismissed');document.getElementById('view-label').textContent='WASD + мышь';}
@@ -91,12 +86,11 @@ controls.addEventListener('change',()=>{if(!cameraRig.transitioning)document.get
 window.addEventListener('keydown',e=>{
   if(fly.active||fly.pending)return;
   if(e.code==='Escape'){
-    document.getElementById('settings').hidden=true;document.getElementById('options').setAttribute('aria-expanded','false');
     if(comparing)document.getElementById('compare').click();return;
   }
   if(e.target.matches('input,button,textarea,select')||e.target.isContentEditable)return;
   if(e.code==='KeyR'){reset();e.preventDefault();}
   if(e.code==='KeyF'){focus();e.preventDefault();}
 });
-return {reset,focus,syncTransport,getState:()=>({comparing,photoEnabled,wireframe,cameraMode:fly.active?'fly':'orbit'})};
+return {reset,focus,syncTransport,getState:()=>({comparing,photoEnabled,wireframe,cameraMode:fly.active?'fly':'orbit',mouseInput:fly.inputMode})};
 }

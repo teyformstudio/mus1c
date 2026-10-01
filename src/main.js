@@ -17,7 +17,8 @@ async function start(){
   const renderer=createRenderer();
   RectAreaLightUniformsLib.init();
   viewport.appendChild(renderer.domElement);
-  renderer.domElement.setAttribute('aria-label','Объёмная сцена с магнитофоном Sharp QT88. Перетаскивайте для вращения камеры; режим WASD и мыши доступен в настройках.');
+  renderer.domElement.setAttribute('aria-label','Объёмная сцена с магнитофоном Sharp QT88. Перетаскивайте для вращения камеры; режим WASD и мыши включается кнопкой внизу.');
+  renderer.domElement.tabIndex=-1;
   renderer.domElement.setAttribute('role','img');
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x090709);
   const refCamera=createReferenceCamera(config),cameraRig=createCameraController(refCamera,renderer.domElement,config);

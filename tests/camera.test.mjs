@@ -7,6 +7,7 @@ import {createFlyCamera} from '../src/fly-camera.js';
 import {createReferenceCamera,createCameraController} from '../src/camera.js';
 import {bindSceneUI} from '../src/scene-ui.js';
 import {createViewerLoop} from '../src/viewer-loop.js';
+import {createResolutionController} from '../src/rendering.js';
 
 const config=JSON.parse(fs.readFileSync(new URL('../src/calibration.json',import.meta.url)));
 function pointerLockElement(){
@@ -48,7 +49,7 @@ test('Esc releases pointer lock, blocks menu shortcuts and restores orbit withou
   ui.reset(true);assert.equal(rig.controls.enabled,true);assert.equal(ui.getState().comparing,false);
   document.getElementById('settings').hidden=false;document.getElementById('fly').onclick();
   assert.equal(ui.getState().cameraMode,'fly');assert.equal(element.style.cursor,'none');assert.equal(rig.controls.enabled,false);
-  assert(document.getElementById('settings').hidden);assert(document.getElementById('interface').classList.contains('fly-mode'));
+  assert(!document.getElementById('settings').hidden);assert(document.getElementById('controls-dock').inert);assert(document.getElementById('interface').classList.contains('fly-mode'));
   rig.update(0);document.dispatch('mousemove',{movementX:-250,movementY:200});
   for(let frame=1;frame<=60;frame++)rig.update(frame*1000/60);
   const position=rig.camera.position.clone(),rotation=rig.camera.quaternion.clone();
@@ -57,6 +58,7 @@ test('Esc releases pointer lock, blocks menu shortcuts and restores orbit withou
   const escape=window.dispatch('keydown',{code:'Escape'});assert(escape.defaultPrevented);
   assert.equal(document.pointerLockElement,null);assert.equal(element.style.cursor,'');assert.equal(rig.controls.enabled,true);
   assert.equal(ui.getState().cameraMode,'orbit');assert(!document.getElementById('interface').classList.contains('fly-mode'));
+  assert.equal(document.getElementById('controls-dock').inert,false);assert(!document.body.classList.contains('fly-mode'));
   rig.update(1016);assert(position.distanceTo(rig.camera.position)<1e-8);assert(rotation.angleTo(rig.camera.quaternion)<1e-6);
   ui.reset(true);assert(rig.camera.position.distanceTo(ref.position)<1e-9);assert(rig.camera.quaternion.angleTo(ref.quaternion)<1e-7);
   rig.dispose();
@@ -74,14 +76,59 @@ test('wall collision preserves viewing direction and orbit resumes beside the wa
   rig.dispose();
 });
 
-test('blur, pointer loss and request rejection clear input without leaving a hidden cursor',async()=>{
+test('blur and native pointer loss release flight; request rejection keeps relative flight working',async()=>{
   installDOM();const element=pointerLockElement(),camera=new THREE.PerspectiveCamera(),fly=createFlyCamera(camera,element);
   fly.start();fly.update(0);window.dispatch('keydown',{code:'KeyW'});fly.update(100);window.dispatch('blur');
   assert.equal(fly.active,false);assert.equal(element.style.cursor,'');assert.equal(document.pointerLockElement,null);
   fly.start();const position=camera.position.clone();fly.update(1000);fly.update(1100);assert(camera.position.equals(position));
   document.exitPointerLock();assert.equal(fly.active,false);
   element.requestPointerLock=()=>Promise.reject(new Error('Denied'));fly.start();assert(fly.pending);
-  await Promise.resolve();assert(!fly.active&&!fly.pending);assert(fly.error);assert.equal(element.style.cursor,'');fly.dispose();
+  await Promise.resolve();assert(fly.active&&!fly.pending);assert.equal(fly.inputMode,'relative');assert.equal(fly.error,'');assert.equal(element.style.cursor,'none');
+  fly.update(2000);window.dispatch('keydown',{code:'KeyW'});fly.update(2100);assert(camera.position.distanceTo(position)>.02);
+  window.dispatch('keydown',{code:'Escape'});assert.equal(fly.active,false);assert.equal(element.style.cursor,'');fly.dispose();
+});
+
+test('a sandbox denial cannot freeze WASD, mouse look or the orbit camera after Esc',()=>{
+  installDOM();const element=new Element(),ref=createReferenceCamera(config),rig=createCameraController(ref,element,config);
+  element.requestPointerLock=()=>{throw new DOMException('Blocked in sandbox','SecurityError');};
+  const model={focus:new THREE.Vector3(),interactive:[],state:{},setPhoto(){},setWireframe(){}};
+  const ui=bindSceneUI({renderer:{domElement:element},cameraRig:rig,refCamera:ref,config,model,sound:{},assets:{reference:'test'},setLavaPaused(){},render(){}});
+  document.getElementById('fly').onclick();assert.equal(ui.getState().mouseInput,'relative');assert.equal(ui.getState().cameraMode,'fly');
+  rig.update(0);const start=rig.camera.position.clone(),rotation=rig.camera.quaternion.clone();
+  document.dispatch('mousemove',{clientX:400,clientY:200});document.dispatch('mousemove',{clientX:500,clientY:240});
+  window.dispatch('keydown',{code:'KeyW'});for(let frame=1;frame<=60;frame++)rig.update(frame*1000/60);
+  assert(start.distanceTo(rig.camera.position)>.3);assert(rotation.angleTo(rig.camera.quaternion)>.15);
+  assert.equal(document.getElementById('camera-status').hidden,true);assert(document.body.classList.contains('fly-mode'));
+  assert(document.dispatch('pointerdown').defaultPrevented,'flight owns clicks while the dock is inert');
+  window.dispatch('keydown',{code:'Escape'});assert.equal(rig.controls.enabled,true);
+  const orbitStart=rig.camera.position.clone();
+  element.dispatch('pointerdown',{pointerId:1,pointerType:'mouse',button:0,clientX:600,clientY:500});
+  element.dispatch('pointermove',{pointerId:1,pointerType:'mouse',clientX:800,clientY:540});element.dispatch('pointerup',{pointerId:1,pointerType:'mouse'});
+  rig.update(1016);assert(rig.camera.position.distanceTo(orbitStart)>.01);rig.dispose();
+});
+
+test('missing or unanswered pointer lock still allows mouse turning, including at the window edge',()=>{
+  installDOM();const element=new Element(),camera=new THREE.PerspectiveCamera(),fly=createFlyCamera(camera,element);
+  fly.start();assert(fly.active&&!fly.pending);assert.equal(fly.inputMode,'relative');fly.update(0);
+  document.dispatch('mousemove',{clientX:window.innerWidth-1,clientY:window.innerHeight/2});
+  for(let frame=1;frame<=60;frame++)fly.update(frame*1000/60);
+  assert(camera.quaternion.angleTo(new THREE.Quaternion())>1);
+  document.dispatch('mouseout',{relatedTarget:null});for(let frame=61;frame<=120;frame++)fly.update(frame*1000/60);
+  const stopped=camera.quaternion.clone();fly.update(2100);assert(stopped.angleTo(camera.quaternion)<1e-7);
+  fly.stop();element.requestPointerLock=()=>{};fly.start();assert(fly.active&&fly.pending);
+  fly.update(performance.now()+2000);assert(fly.active&&!fly.pending);assert.equal(fly.inputMode,'relative');
+  fly.dispose();assert.equal(element.style.cursor,'');
+});
+
+test('the scene fits above the open dock and reacts to its height without changing the lens',()=>{
+  installDOM();window.innerWidth=1200;window.innerHeight=700;
+  const dock=document.getElementById('controls-dock');dock.offsetHeight=150;
+  let observed,resize;globalThis.ResizeObserver=class{constructor(callback){resize=callback;}observe(element){observed=element;}};
+  const viewport=new Element(),camera=new THREE.PerspectiveCamera(29.2594),renderer={setPixelRatio(){},setSize(w,h){this.size=[w,h];}};
+  createResolutionController(renderer,viewport,camera,4/3);
+  assert.equal(observed,dock);assert.deepEqual(renderer.size,[733,550]);assert.equal(viewport.style.bottom,'150px');
+  dock.offsetHeight=230;resize();assert.deepEqual(renderer.size,[627,470]);assert.equal(document.documentElement.style['--dock-height'],'230px');
+  assert.equal(camera.fov,29.2594);assert.equal(camera.aspect,4/3);delete globalThis.ResizeObserver;
 });
 
 test('the viewer loop never re-enables orbit during pointer-lock flight',()=>{
