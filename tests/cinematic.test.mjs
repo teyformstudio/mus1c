@@ -1,39 +1,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {createRecorderFocus,createCinematicRenderer,createRecorderDepthMaterial} from '../src/cinematic.js';
+import {createCinematicRenderer} from '../src/cinematic.js';
 
-test('recorder focus protects the entire cabinet at close, side, overhead and distant angles',()=>{
-  const config={radioWidth:.58,radioHeight:.17,radioDepth:.11},hero=new T.Group();hero.position.set(.23,0,.003);hero.rotation.y=.194;hero.updateMatrixWorld(true);
-  const focus=hero.localToWorld(new T.Vector3(0,.085,.015)),tracker=createRecorderFocus({hero,focus},config);
-  const camera=new T.PerspectiveCamera(30,4/3,.005,12);
-  for(const position of [[.96,.24,1.05],[.24,.1,.17],[.95,.11,.04],[.25,1.2,.02],[-.25,.3,.2],[2,1.5,3]]){
-    camera.position.fromArray(position);camera.up.set(0,1,0);camera.lookAt(focus);camera.updateMatrixWorld(true);
-    const state=tracker.update(camera);
-    const expected=-focus.clone().applyMatrix4(camera.matrixWorldInverse).z;
-    assert(Math.abs(state.distance-expected)<1e-10);
-    assert(state.near>=state.distance-state.halfRange);assert(state.far<=state.distance+state.halfRange);
-    assert(Number.isFinite(state.halfRange)&&state.halfRange>0);
+function recordingRenderer(scene){
+  let target=null,color=new T.Color(0x090709),alpha=1;
+  const focusDraws=[],depthDraws=[];
+  return {focusDraws,depthDraws,capabilities:{maxSamples:2},autoClear:true,outputColorSpace:T.SRGBColorSpace,toneMapping:T.ACESFilmicToneMapping,toneMappingExposure:.9,
+    getPixelRatio:()=>1,getSize:v=>v.set(900,675),getDrawingBufferSize:v=>v.set(900,675),getRenderTarget:()=>target,setRenderTarget(value){target=value;},
+    getClearColor:c=>c.copy(color),getClearAlpha:()=>alpha,setClearAlpha:value=>{alpha=value;},setClearColor:(c,a=alpha)=>{color.set(c);alpha=a;},clear(){},
+    render(object){
+      if(object===scene){if(scene.overrideMaterial)depthDraws.push(scene.overrideMaterial);return;}
+      if(object.material?.uniforms?.focus)focusDraws.push(object.material.uniforms.focus.value);
+    }
+  };
+}
+
+test('focus stays fixed when the camera moves, the recorder moves and presets switch',()=>{
+  const scene=new T.Scene(),hero=new T.Mesh(new T.BoxGeometry(.58,.17,.11),new T.MeshStandardMaterial());scene.add(hero);
+  const camera=new T.PerspectiveCamera(30,4/3,.005,12),renderer=recordingRenderer(scene);
+  const presentation=createCinematicRenderer({renderer,scene,camera});presentation.setPreset(1);
+  for(const position of [[.96,.24,1.05],[.24,.1,.17],[.95,.11,.04],[.25,1.2,.02],[2,1.5,3]]){
+    camera.position.fromArray(position);hero.position.x+=.02;camera.lookAt(hero.position);scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);
+    presentation.render(1000);
+    assert.equal(presentation.audit().focusDistance,.8);assert.equal(presentation.audit().recorderSharpMask,false);
   }
-  camera.position.set(.3,.2,1);camera.lookAt(focus.clone().add(new T.Vector3(.6,0,0)));camera.updateMatrixWorld(true);
-  const state=tracker.update(camera);
-  assert(Math.abs(state.distance-camera.position.distanceTo(focus))>.01,'off-axis focus uses axial depth, not the wrong radial distance');
+  presentation.setPreset(0);presentation.setPreset(1);presentation.render(2000);
+  assert.deepEqual(renderer.focusDraws,[.8,.8,.8,.8,.8,.8]);
+  for(const depth of renderer.depthDraws){assert(depth.isMeshDepthMaterial);assert.equal(depth.depthPacking,T.RGBDepthPacking);assert.equal(depth.side,T.DoubleSide);}
+  assert.equal(scene.overrideMaterial,null);assert.equal(renderer.getRenderTarget(),null);assert.equal(renderer.autoClear,true);
+  presentation.dispose();hero.geometry.dispose();hero.material.dispose();
 });
 
 test('default presentation uses the existing direct renderer without allocating postprocessing',()=>{
   let renders=0;
-  const renderer={render(){renders++;}},scene=new T.Scene(),camera=new T.PerspectiveCamera(),hero=new T.Group();scene.add(hero);
-  const model={hero,focus:new T.Vector3(0,.1,0),organic:{}};
-  const presentation=createCinematicRenderer({renderer,scene,camera,model,config:{radioWidth:.58,radioHeight:.17,radioDepth:.11}});
+  const renderer={render(){renders++;}},scene=new T.Scene(),camera=new T.PerspectiveCamera();
+  const presentation=createCinematicRenderer({renderer,scene,camera});
   presentation.render(0);presentation.setPreset(0);presentation.render(10);
   assert.equal(renders,2);assert.equal(presentation.audit().postProcessingPixels,0);
   assert.equal(presentation.preset,0);presentation.dispose();
-});
-
-test('every recorder part stays sharp, including moving doors and newly added wireframe lines',()=>{
-  const hero=new T.Group(),door=new T.Group(),cassette=new T.Mesh(),background=new T.Mesh();hero.add(door);door.add(cassette);
-  const depth=createRecorderDepthMaterial(hero),draw=object=>{depth.uniformsNeedUpdate=false;depth.onBeforeRender(null,null,null,null,object);assert(depth.uniformsNeedUpdate);return depth.uniforms.recorderPart.value;};
-  assert.equal(draw(hero),1);assert.equal(draw(cassette),1);door.rotation.x=.72;assert.equal(draw(cassette),1);
-  const wire=new T.LineSegments();cassette.add(wire);assert.equal(draw(wire),1);assert.equal(draw(background),0);
-  assert.equal(depth.side,T.DoubleSide);assert.equal(depth.defines.DEPTH_PACKING,T.RGBDepthPacking);depth.dispose();
 });

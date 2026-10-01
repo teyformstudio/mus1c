@@ -6,23 +6,8 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 
-// Camera-space depth, rather than Euclidean distance, is what the depth texture stores.
-// Protect the entire main cabinet, including side-on and close inspection views.
-export function createRecorderFocus(model,config){
-  const point=new THREE.Vector3(),transform=new THREE.Matrix4();
-  const corners=[];
-  for(const x of [-config.radioWidth/2,config.radioWidth/2])for(const y of [0,config.radioHeight])for(const z of [-config.radioDepth,.024])corners.push(new THREE.Vector3(x,y,z));
-  const state={distance:1,halfRange:.12,near:1,far:1};
-  return {state,update(camera){
-    const distance=Math.max(camera.near*2,-point.copy(model.focus).applyMatrix4(camera.matrixWorldInverse).z);
-    transform.multiplyMatrices(camera.matrixWorldInverse,model.hero.matrixWorld);
-    let near=Infinity,far=-Infinity;
-    for(const corner of corners){const depth=-point.copy(corner).applyMatrix4(transform).z;near=Math.min(near,depth);far=Math.max(far,depth);}
-    state.distance=distance;state.near=near;state.far=far;
-    state.halfRange=Math.max(distance-near,far-distance,0)+.018;
-    return state;
-  }};
-}
+// Fixed camera-space focus plane, in metres. Every object obeys the same DOF.
+export const cinematicFocus=Object.freeze({distance:.8,halfRange:.08});
 
 export const cinematicFinishShader={
   uniforms:{tDiffuse:{value:null},time:{value:0},grain:{value:.021},grainPixel:{value:1.25},vignette:{value:.055}},
@@ -48,7 +33,7 @@ export const cinematicFinishShader={
     }`
 };
 
-export const recorderBokehFragment=`
+export const cinematicBokehFragment=`
   #include <common>
   #include <packing>
   varying vec2 vUv;uniform sampler2D tColor,tDepth;
@@ -56,17 +41,17 @@ export const recorderBokehFragment=`
   float depthAt(vec2 uv){return -perspectiveDepthToViewZ(unpackRGBToDepth(texture2D(tDepth,uv).rgb),nearClip,farClip);}
   void main(){
     vec4 centre=texture2D(tColor,vUv);float depth=depthAt(vUv);
-    if(texture2D(tDepth,vUv).a>.5){gl_FragColor=centre;return;}
     float separation=max(abs(depth-focus)-focusHalfRange,0.);
-    float radius=min(separation*aperture,maxblur);
+    // Reciprocal depth makes nearby defocus stronger, as in a thin lens.
+    float radius=min(separation*aperture/max(depth,.08),maxblur);
     if(radius<.00025){gl_FragColor=centre;return;}
     vec3 color=centre.rgb*2.;float weight=2.;
     for(int i=0;i<24;i++){
       float sampleIndex=float(i)+.5,angle=sampleIndex*2.399963;
       vec2 offset=vec2(cos(angle),sin(angle)*aspect)*sqrt(sampleIndex/24.)*radius;
       vec2 uv=clamp(vUv+offset,vec2(.001),vec2(.999));float other=depthAt(uv);
-      // Do not pull the sharp cabinet into blurred pixels along its silhouette.
-      float sharp=max(texture2D(tDepth,uv).a,1.-smoothstep(focusHalfRange,focusHalfRange+.025,abs(other-focus)));
+      // Preserve depth boundaries around any object that is actually in focus.
+      float sharp=1.-smoothstep(focusHalfRange,focusHalfRange+.025,abs(other-focus));
       float valid=1.-sharp*smoothstep(.018,.065,abs(other-depth));
       float sampleWeight=valid*exp(-sampleIndex/16.);
       color+=texture2D(tColor,uv).rgb*sampleWeight;weight+=sampleWeight;
@@ -74,25 +59,17 @@ export const recorderBokehFragment=`
     gl_FragColor=vec4(color/weight,centre.a);
   }`;
 
-export function createRecorderDepthMaterial(hero){
-  const uniforms=THREE.UniformsUtils.clone(THREE.ShaderLib.depth.uniforms);uniforms.recorderPart={value:0};
-  const material=new THREE.ShaderMaterial({uniforms,defines:{DEPTH_PACKING:THREE.RGBDepthPacking},vertexShader:THREE.ShaderLib.depth.vertexShader,fragmentShader:'uniform float recorderPart;\n'+THREE.ShaderLib.depth.fragmentShader.replace('vec4( packDepthToRGB( fragCoordZ ), 1.0 )','vec4( packDepthToRGB( fragCoordZ ), recorderPart )'),side:THREE.DoubleSide,blending:THREE.NoBlending});
-  const parts=new WeakSet();hero.traverse(object=>parts.add(object));
-  material.onBeforeRender=(_renderer,_scene,_camera,_geometry,object)=>{uniforms.recorderPart.value=parts.has(object)||parts.has(object.parent)?1:0;material.uniformsNeedUpdate=true;};
-  return material;
-}
-
-export function createCinematicRenderer({renderer,scene,model,camera,config}){
-  const focus=createRecorderFocus(model,config),size=new THREE.Vector2();
+export function createCinematicRenderer({renderer,scene,camera}){
+  const size=new THREE.Vector2();
   let preset=0,pipeline=null,width=0,height=0;
   function makePipeline(){
     const target=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:Math.min(2,renderer.capabilities.maxSamples)});
     const composer=new EffectComposer(renderer,target);composer.setPixelRatio(1);
-    const bokeh=new BokehPass(scene,camera,{focus:1,aperture:.010,maxblur:.004});
+    const bokeh=new BokehPass(scene,camera,{focus:cinematicFocus.distance,aperture:.010,maxblur:.004});
     bokeh._materialDepth.dispose();
-    const depthMaterial=createRecorderDepthMaterial(model.hero);
+    const depthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBDepthPacking,side:THREE.DoubleSide,blending:THREE.NoBlending});
     bokeh._materialDepth=depthMaterial;
-    bokeh.uniforms.focusHalfRange={value:.12};bokeh.materialBokeh.fragmentShader=recorderBokehFragment;
+    bokeh.uniforms.focusHalfRange={value:cinematicFocus.halfRange};bokeh.materialBokeh.fragmentShader=cinematicBokehFragment;
     const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.085,.33,.68);
     const finish=new ShaderPass(cinematicFinishShader);finish.material.toneMapped=false;
     const translucent=[];
@@ -107,7 +84,7 @@ export function createCinematicRenderer({renderer,scene,model,camera,config}){
       for(const object of translucent)if(object.visible){object.visible=false;hidden.push(object);}
       const oldAlpha=renderer.getClearAlpha(),oldAutoClear=renderer.autoClear,currentTarget=renderer.getRenderTarget();renderer.getClearColor(oldColour);
       try{
-        // RGB carries depth; alpha identifies recorder parts. Empty pixels are unmasked.
+        // Only opaque surfaces enter the depth pass; all share one focus plane.
         scene.overrideMaterial=depthMaterial;renderer.autoClear=false;renderer.setClearColor(0xffffff,0);
         renderer.setRenderTarget(bokeh._renderTargetDepth);renderer.clear();renderer.render(scene,camera);
         scene.overrideMaterial=override;renderer.setClearColor(oldColour,oldAlpha);
@@ -129,11 +106,9 @@ export function createCinematicRenderer({renderer,scene,model,camera,config}){
     if(!preset){renderer.render(scene,camera);return;}
     renderer.getDrawingBufferSize(size);
     if(width!==size.x||height!==size.y){width=size.x;height=size.y;pipeline.composer.setSize(width,height);}
-    const focal=focus.update(camera);
-    pipeline.bokeh.uniforms.focus.value=focal.distance;pipeline.bokeh.uniforms.focusHalfRange.value=THREE.MathUtils.clamp(focal.distance*.035,.022,.060);
     pipeline.finish.uniforms.time.value=now/1000;
     pipeline.finish.uniforms.grainPixel.value=1.25*renderer.getPixelRatio();
     pipeline.composer.render(0);
   }
-  return {setPreset,render,get preset(){return preset;},audit:()=>({visualPreset:preset,cinematic:!!preset,focusDistance:focus.state.distance,focusProtectedRange:pipeline?.bokeh.uniforms.focusHalfRange.value??0,recorderDepthExtent:focus.state.halfRange,recorderSharpMask:!!preset,postProcessingPixels:preset?width*height:0,bloomStrength:pipeline?.bloom.strength??.085}),dispose(){if(pipeline){for(const pass of pipeline.composer.passes)pass.dispose?.();pipeline.composer.dispose();}pipeline=null;}};
+  return {setPreset,render,get preset(){return preset;},audit:()=>({visualPreset:preset,cinematic:!!preset,focusMode:'fixed',focusDistance:cinematicFocus.distance,focusHalfRange:cinematicFocus.halfRange,recorderSharpMask:false,postProcessingPixels:preset?width*height:0,bloomStrength:pipeline?.bloom.strength??.085}),dispose(){if(pipeline){for(const pass of pipeline.composer.passes)pass.dispose?.();pipeline.composer.dispose();}pipeline=null;}};
 }
