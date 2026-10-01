@@ -10,6 +10,7 @@ import {bindSceneUI} from './scene-ui.js';
 import {createViewerLoop} from './viewer-loop.js';
 import {installDiagnostics} from './diagnostics.js';
 import {createLacquerReflectionPass} from './light-effects.js';
+import {captureCassetteReflections} from './deck-glass.js';
 import {RectAreaLightUniformsLib} from 'three/addons/lights/RectAreaLightUniformsLib.js';
 
 async function start(){
@@ -32,7 +33,11 @@ async function start(){
   const loop=createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,reflections,status,getViewState:()=>ui.getState()});
   ui=bindSceneUI({renderer,cameraRig,refCamera,config,model,sound,assets,setLavaPaused:loop.setLavaPaused,render:loop.render});
   installDiagnostics({model,renderer,cameraRig,refCamera,config,sound,resolution,getViewState:ui.getState,setSimulationTime:loop.setSimulationTime,syncTransport:ui.syncTransport,reset:ui.reset,focus:ui.focus,render:loop.render});
-  ui.reset(true);loop.render();loop.start();
+  ui.reset(true);loop.render();
+  // The first complete render initializes the cached room shadows. Capture
+  // those shadows with the room before switching the optical materials over.
+  captureCassetteReflections(renderer,scene,model);reflections.reset();
+  loop.render();loop.start();
   status.hidden=true;document.getElementById('interface').hidden=false;window.SCENE_READY=true;
 }
 

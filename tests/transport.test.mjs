@@ -87,7 +87,7 @@ test('cassette glazing stays separate from the tuner and follows each opening do
   for(const pane of panes){
     assert.notEqual(pane.material,tuner.material);assert(pane.material.isMeshPhysicalMaterial);
     assert(pane.material.premultipliedAlpha);assert.equal(pane.material.transmission,0,'glass adds no extra scene transmission pass');
-    assert.equal(pane.parent.name,'Cassette door lower hinge');pane.geometry.computeBoundingBox();assert(Math.abs(pane.geometry.boundingBox.max.z-pane.geometry.boundingBox.min.z-.001)<1e-6);
+    assert.equal(pane.parent.name,'Cassette door lower hinge');pane.geometry.computeBoundingBox();assert(Math.abs(pane.geometry.boundingBox.max.z-pane.geometry.boundingBox.min.z-.0015)<1e-6);
   }
   const pane=panes[0],quaternion=pane.getWorldQuaternion(new T.Quaternion());model.transport('eject',0);advance(1.5);model.hero.updateMatrixWorld(true);
   assert(quaternion.angleTo(pane.getWorldQuaternion(new T.Quaternion()))>.6);

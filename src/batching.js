@@ -16,7 +16,7 @@ export function batchStatic(api){
     return scope;
   }
   for(const mesh of all){
-    if(mesh.isMarchingCubes||mesh.isInstancedMesh||mesh.userData.dynamic||controls.has(mesh)||mesh.material.isShaderMaterial||mesh.material.transmission>0)continue;
+    if(mesh.isMarchingCubes||mesh.isInstancedMesh||mesh.userData.dynamic||mesh.userData.keepSeparate||controls.has(mesh)||mesh.material.isShaderMaterial||mesh.material.transmission>0)continue;
     const parent=owner(mesh);
     if(mesh.material.transparent&&!parent.userData.rigidAssembly&&!parent.userData.dynamic)continue;
     const key=[parent.uuid,mesh.material.uuid,mesh.castShadow,mesh.receiveShadow,mesh.renderOrder].join(':');

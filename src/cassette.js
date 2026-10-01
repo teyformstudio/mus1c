@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {canvasTexture} from './materials.js';
+import {createDeckGlassMaterial} from './deck-glass.js';
 
 // Procedural shells, print, exposed tape and independently rotating reels.
 const styles=[
@@ -88,10 +89,28 @@ export function buildCassette(api,parent,position,{deck=null,reels=[],title=null
       cylinder(V(x,y,z),.00105,.0006,mat.metal,'Cassette shell fastening screw',cassette,'z');
       box(V(x,y,z+(z>0?.00035:-.00035)),[.0013,.00016,.00012],mat.rubber,'Cassette screw slot',cassette,0);
     }
-    const paneShape=new THREE.Shape();paneShape.moveTo(-.0435,-.0185);paneShape.lineTo(.0435,-.0185);paneShape.lineTo(.0435,.0185);paneShape.lineTo(-.0435,.0185);paneShape.closePath();
-    for(const x of [-.023,.023]){const spindle=new THREE.Path();spindle.absarc(x,.0005,.0103,0,Math.PI*2,true);paneShape.holes.push(spindle);}
-    const paneMat=cachedMaterial('cassette-window:'+variant,()=>new THREE.MeshPhysicalMaterial({color:variant===0?0xa4b7bc:0xcbd6d7,transparent:true,opacity:.09,roughness:.045,clearcoat:1,depthWrite:false,side:THREE.DoubleSide}));
-    mesh(new THREE.ShapeGeometry(paneShape,36),V(0,0,z),paneMat,'Transparent cassette window with open spindle holes',cassette,false);
+    // Real 0.9 mm moulded inserts, recessed into both shell halves. Their
+    // spindle apertures stay open; the transparent areas around them have a
+    // front, a back and polished bevels instead of being empty holes.
+    const paneGeometry=geometry('cassette-volume-window:'+(style.splitWindow?'split':'wide'),()=>{
+      const shapes=[];
+      if(style.splitWindow){
+        for(const x of [-.023,.023]){
+          const lens=new THREE.Shape();lens.absarc(x,.0005,.01665,0,Math.PI*2);
+          const spindle=new THREE.Path();spindle.absarc(x,.0005,.01035,0,Math.PI*2,true);lens.holes.push(spindle);shapes.push(lens);
+        }
+        const gauge=new THREE.Shape();gauge.moveTo(-.00605,-.00835);gauge.lineTo(.00605,-.00835);gauge.lineTo(.00605,.00835);gauge.lineTo(-.00605,.00835);gauge.closePath();shapes.push(gauge);
+      }else{
+        const pane=new THREE.Shape();pane.moveTo(-.04335,-.01835);pane.lineTo(.04335,-.01835);pane.lineTo(.04335,.01835);pane.lineTo(-.04335,.01835);pane.closePath();
+        for(const x of [-.023,.023]){const spindle=new THREE.Path();spindle.absarc(x,.0005,.01035,0,Math.PI*2,true);pane.holes.push(spindle);}
+        shapes.push(pane);
+      }
+      const g=new THREE.ExtrudeGeometry(shapes,{depth:.00070,bevelEnabled:true,bevelThickness:.00010,bevelSize:.00010,bevelSegments:2,curveSegments:48});
+      g.translate(0,0,-.00035);return g;
+    });
+    const paneMat=cachedMaterial('cassette-window:'+variant,()=>createDeckGlassMaterial({cassette:true}));
+    const pane=mesh(paneGeometry,V(0,0,z>0?.00585:-.00585),paneMat,'Solid transparent cassette window · side '+side,cassette,false);
+    pane.userData.keepSeparate=true;
     label(style.type==='II'?'HIGH BIAS · 70 μs':'NORMAL BIAS · 120 μs',V(0,-.020,z+(z>0?.0001:-.0001)),.066,.004,{color:[0,2].includes(variant)?'#cbc6b6':'#59584f'},cassette);
   }
   for(const [index,x] of [[0,-.023],[1,.023]]){
