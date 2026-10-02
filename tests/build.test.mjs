@@ -17,8 +17,8 @@ test('the hosted page is complete and its runtime and images are present without
   assert.equal((toolbar.match(/<button /g)||[]).length,2);assert(toolbar.includes('id="fly"'));assert(toolbar.includes('>Camera</button>'));assert(toolbar.includes('id="presets-menu"'));
   assert(dock.includes('id="preset-2"'));assert(dock.includes('2 · After Midnight'));assert(!html.includes('Живая ризография'));
   const choices=dock.match(/<div id="presets-panel"[^>]*>([\s\S]*?)<\/div>/)[1];
-  assert.equal((choices.match(/<button /g)||[]).length,6);
-  for(const [id,label] of [[3,'Neon Drips'],[4,'Moon Collage'],[5,'Venus Dream']])assert(choices.includes(`id="preset-${id}"`)&&choices.includes(label));
+  assert.equal((choices.match(/<button /g)||[]).length,8);
+  for(const [id,label] of [[3,'Neon Drips'],[4,'Moon Collage'],[5,'Venus Dream'],[6,'Black &amp; White'],[7,'Sci-Fi · Teal &amp; Orange']])assert(choices.includes(`id="preset-${id}"`)&&choices.includes(label));
   for(const id of ['presets-panel'])assert(dock.match(new RegExp(`<div id="${id}"[^>]* hidden`)));
   for(const id of ['camera-menu','camera-panel','reset','focus','view-table','view-corner','view-cassettes','view-collection','view-screen','compare','sound','info','fullscreen','photo-texture','wireframe','motion','volume','hint'])assert(!html.includes(`id="${id}"`));
   const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];assert.equal(scripts.length,2);

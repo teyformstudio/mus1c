@@ -5,8 +5,8 @@ import {createCinematicRenderer} from '../src/cinematic.js';
 
 function recordingRenderer(scene){
   let target=null,color=new T.Color(0x090709),alpha=1;
-  const focusDraws=[],depthDraws=[],paintDraws=[],dreamDraws=[],finishDraws=[],dreamMaterials=new Set();
-  return {focusDraws,depthDraws,paintDraws,dreamDraws,finishDraws,dreamMaterials,capabilities:{maxSamples:2},autoClear:true,outputColorSpace:T.SRGBColorSpace,toneMapping:T.ACESFilmicToneMapping,toneMappingExposure:.9,
+  const focusDraws=[],depthDraws=[],paintDraws=[],dreamDraws=[],finishDraws=[],filmDraws=[],dreamMaterials=new Set();
+  return {focusDraws,depthDraws,paintDraws,dreamDraws,finishDraws,filmDraws,dreamMaterials,capabilities:{maxSamples:2},autoClear:true,outputColorSpace:T.SRGBColorSpace,toneMapping:T.ACESFilmicToneMapping,toneMappingExposure:.9,
     getPixelRatio:()=>1,getSize:v=>v.set(900,675),getDrawingBufferSize:v=>v.set(900,675),getRenderTarget:()=>target,setRenderTarget(value){target=value;},
     getClearColor:c=>c.copy(color),getClearAlpha:()=>alpha,setClearAlpha:value=>{alpha=value;},setClearColor:(c,a=alpha)=>{color.set(c);alpha=a;},clear(){},
     render(object){
@@ -15,7 +15,7 @@ function recordingRenderer(scene){
       const uniforms=object.material?.uniforms;
       if(uniforms?.pixelRatio&&!uniforms.brushTime)paintDraws.push(true);
       if(uniforms?.brushTime){dreamMaterials.add(object.material);dreamDraws.push({time:uniforms.brushTime.value,size:uniforms.resolution.value.toArray(),ratio:uniforms.pixelRatio.value,style:uniforms.paintStyle.value});}
-      if(uniforms?.grainPixel)finishDraws.push(true);
+      if(uniforms?.grainPixel){finishDraws.push(true);filmDraws.push({mode:uniforms.gradeMode.value,saturation:uniforms.saturation.value,grain:uniforms.grain.value,grainPixel:uniforms.grainPixel.value,vignette:uniforms.vignette.value});}
     }
   };
 }
@@ -54,4 +54,21 @@ test('art presets use independent passes and restore the main fixed lens without
   presentation.setPreset(0);presentation.render(3000);assert(!presentation.audit().cartoon);assert(!presentation.audit().dreamPaint);assert.equal(renderer.finishDraws.length,3);assert.deepEqual(renderer.paintDraws,[true]);
   assert.deepEqual(renderer.focusDraws,[.8,.8]);assert(presentation.audit().depthOfField);assert(camera.position.equals(pose));assert.equal(presentation.audit().bloomStrength,.085);
   presentation.dispose();
+});
+
+test('photographic grades reuse the main lens and restore their own grain after art switches',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,4/3,.005,12),renderer=recordingRenderer(scene);
+  const presentation=createCinematicRenderer({renderer,scene,camera}),pose=camera.position.clone(),projection=camera.projectionMatrix.clone();
+  for(const [preset,mode,grain,grainPixel]of [[0,0,.021,1.25],[6,1,.060,1.5],[7,2,.021,1.25],[6,1,.060,1.5],[0,0,.021,1.25]]){
+    presentation.setPreset(preset);presentation.render(1000);
+    assert.deepEqual(renderer.filmDraws.at(-1),{mode,saturation:.88,grain,grainPixel,vignette:.055});
+    assert(presentation.audit().depthOfField);assert(!presentation.audit().dreamPaint);assert(!presentation.audit().cartoonShapes);
+    assert.equal(presentation.audit().focusDistance,.8);assert.equal(presentation.audit().bloomStrength,.085);
+    assert(camera.position.equals(pose));assert(camera.projectionMatrix.equals(projection));
+    presentation.setPreset(1);presentation.render(1001);
+    assert.deepEqual(renderer.filmDraws.at(-1),{mode:0,saturation:1,grain:.021,grainPixel:1.25,vignette:.055});
+    presentation.setPreset(5);presentation.render(1002);assert.equal(renderer.dreamDraws.at(-1).style,3);
+  }
+  assert.equal(renderer.focusDraws.length,5);assert(renderer.focusDraws.every(value=>value===.8));
+  assert.equal(renderer.dreamMaterials.size,1);presentation.dispose();
 });

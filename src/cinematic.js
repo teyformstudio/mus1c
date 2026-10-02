@@ -12,13 +12,37 @@ import {createRenderState} from './render-state.js';
 
 // Fixed camera-space focus plane, in metres. Every object obeys the same DOF.
 export const cinematicFocus=Object.freeze({distance:.8,halfRange:.08});
+const isPhotographic=preset=>preset===0||preset===6||preset===7;
+const isPaint=preset=>preset>=2&&preset<=5;
+const filmPresets=Object.freeze({
+  0:Object.freeze({name:'main',saturation:.88,gradeMode:0,grain:.021,grainPixel:1.25}),
+  1:Object.freeze({name:'cartoon',saturation:1,gradeMode:0,grain:.021,grainPixel:1.25}),
+  6:Object.freeze({name:'black-and-white',saturation:.88,gradeMode:1,grain:.060,grainPixel:1.5}),
+  7:Object.freeze({name:'teal-and-orange',saturation:.88,gradeMode:2,grain:.021,grainPixel:1.25})
+});
 
 export const cinematicFinishShader={
-  uniforms:{tDiffuse:{value:null},time:{value:0},grain:{value:.021},grainPixel:{value:1.25},vignette:{value:.055}},
+  uniforms:{tDiffuse:{value:null},time:{value:0},grain:{value:.021},grainPixel:{value:1.25},vignette:{value:.055},saturation:{value:.88},gradeMode:{value:0}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
-    uniform sampler2D tDiffuse;uniform float time,grain,grainPixel,vignette;varying vec2 vUv;
+    uniform sampler2D tDiffuse;uniform float time,grain,grainPixel,vignette,saturation,gradeMode;varying vec2 vUv;
     float noise(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+    float filmLuma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+    vec3 tealOrange(vec3 c){
+      float l=filmLuma(c);
+      // Hue-selective dye separation retains the original practical light sources.
+      float whites=1.-smoothstep(.68,.96,l);
+      float cool=smoothstep(.018,.18,c.b-c.r)*whites;
+      float warm=smoothstep(.025,.20,c.r-c.b)*whites;
+      c=mix(c,l*vec3(.56,1.10,1.28),cool*.48);
+      c=mix(c,l*vec3(1.45,.90,.58),warm*.38);
+      float shadows=(1.-smoothstep(.14,.58,l))*smoothstep(0.,.11,l);
+      float lights=smoothstep(.32,.72,l)*(1.-smoothstep(.78,.98,l));
+      c+=vec3(-.027,.009,.022)*shadows+vec3(.036,.008,-.027)*lights;
+      // Film contrast leaves black black and rolls the brightest whites to neutral.
+      c+=c*(1.-c)*(c-.5)*.24;
+      return c;
+    }
     void main(){
       vec3 c=texture2D(tDiffuse,vUv).rgb;
       float l=dot(c,vec3(.2126,.7152,.0722));
@@ -27,6 +51,10 @@ export const cinematicFinishShader={
       float shadow=(1.-smoothstep(.03,.35,l))*smoothstep(0.,.06,l);
       float middle=smoothstep(.1,.4,l)*(1.-smoothstep(.6,.9,l));
       c+=vec3(.0005,-.0003,.0015)*shadow+vec3(.0015,.0005,-.0005)*middle;
+      c=mix(vec3(filmLuma(c)),c,saturation);
+      if(gradeMode>.5&&gradeMode<1.5)c=vec3(filmLuma(c));
+      else if(gradeMode>1.5)c=tealOrange(c);
+      l=filmLuma(c);
       float edge=smoothstep(.23,.69,length((vUv-.5)*vec2(1.,.88)));
       c*=1.-vignette*edge;
       float frame=floor(time*24.);
@@ -76,15 +104,15 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
     const target=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:Math.min(2,renderer.capabilities.maxSamples)});
     const composer=new EffectComposer(renderer,target);composer.setPixelRatio(1);
     const bokeh=new BokehPass(scene,camera,{focus:cinematicFocus.distance,aperture:.010,maxblur:.004});
-    bokeh.enabled=preset===0;
+    bokeh.enabled=isPhotographic(preset);
     bokeh._materialDepth.dispose();
     const depthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBDepthPacking,side:THREE.DoubleSide,blending:THREE.NoBlending});
     bokeh._materialDepth=depthMaterial;
     bokeh.uniforms.focusHalfRange={value:cinematicFocus.halfRange};bokeh.materialBokeh.fragmentShader=cinematicBokehFragment;
     const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.085,.33,.68);
-    const finish=new ShaderPass(cinematicFinishShader);finish.material.toneMapped=false;finish.enabled=preset<2;
+    const finish=new ShaderPass(cinematicFinishShader);finish.material.toneMapped=false;finish.enabled=isPhotographic(preset)||preset===1;
     const cartoon=new ShaderPass(cartoonShader);cartoon.material.toneMapped=false;cartoon.enabled=preset===1;
-    const dreamPaint=new ShaderPass(dreamPaintShader);dreamPaint.material.toneMapped=false;dreamPaint.enabled=preset>=2;
+    const dreamPaint=new ShaderPass(dreamPaintShader);dreamPaint.material.toneMapped=false;dreamPaint.enabled=isPaint(preset);
     const translucent=[];
     scene.traverse(object=>{
       if(!object.material)return;
@@ -112,18 +140,18 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
     return {composer,bokeh,bloom,cartoon,dreamPaint,finish};
   }
   function setPreset(value){
-    preset=Number.isInteger(value)&&value>=0&&value<=5?value:0;
+    preset=Number.isInteger(value)&&value>=0&&value<=7?value:0;
     if(shapes.setEnabled(preset===1)){if(renderer.shadowMap)renderer.shadowMap.needsUpdate=true;onStyleChange?.();}
-    if(pipeline){pipeline.cartoon.enabled=preset===1;pipeline.dreamPaint.enabled=preset>=2;pipeline.bokeh.enabled=preset===0;pipeline.finish.enabled=preset<2;}
+    if(pipeline){pipeline.cartoon.enabled=preset===1;pipeline.dreamPaint.enabled=isPaint(preset);pipeline.bokeh.enabled=isPhotographic(preset);pipeline.finish.enabled=isPhotographic(preset)||preset===1;}
   }
   function render(now=performance.now()){
     if(!pipeline)pipeline=makePipeline();
     renderer.getDrawingBufferSize(size);
     if(width!==size.x||height!==size.y){width=size.x;height=size.y;pipeline.composer.setSize(width,height);}
-    if(pipeline.finish.enabled){pipeline.finish.uniforms.time.value=now/1000;pipeline.finish.uniforms.grainPixel.value=1.25*renderer.getPixelRatio();}
+    if(pipeline.finish.enabled){const settings=filmPresets[preset],uniforms=pipeline.finish.uniforms;uniforms.time.value=now/1000;uniforms.grainPixel.value=settings.grainPixel*renderer.getPixelRatio();uniforms.grain.value=settings.grain;uniforms.saturation.value=settings.saturation;uniforms.gradeMode.value=settings.gradeMode;}
     if(preset===1){pipeline.cartoon.uniforms.resolution.value.set(width,height);pipeline.cartoon.uniforms.pixelRatio.value=renderer.getPixelRatio();}
-    if(preset>=2){pipeline.dreamPaint.uniforms.resolution.value.set(width,height);pipeline.dreamPaint.uniforms.pixelRatio.value=renderer.getPixelRatio();pipeline.dreamPaint.uniforms.brushTime.value=now/1000;pipeline.dreamPaint.uniforms.paintStyle.value=preset-2;}
+    if(isPaint(preset)){pipeline.dreamPaint.uniforms.resolution.value.set(width,height);pipeline.dreamPaint.uniforms.pixelRatio.value=renderer.getPixelRatio();pipeline.dreamPaint.uniforms.brushTime.value=now/1000;pipeline.dreamPaint.uniforms.paintStyle.value=preset-2;}
     pipeline.composer.render(0);
   }
-  return {setPreset,render,get preset(){return preset;},audit:()=>({visualPreset:preset,cinematic:true,cartoon:preset===1,dreamPaint:preset>=2,paintStyle:preset>=2?preset-2:null,depthOfField:preset===0,focusMode:'fixed',focusDistance:cinematicFocus.distance,focusHalfRange:cinematicFocus.halfRange,recorderSharpMask:false,postProcessingPixels:width*height,bloomStrength:pipeline?.bloom.strength??.085,...shapes.audit()}),dispose(){shapes.dispose();if(pipeline){for(const pass of pipeline.composer.passes)pass.dispose?.();pipeline.composer.dispose();}pipeline=null;}};
+  return {setPreset,render,get preset(){return preset;},audit:()=>({visualPreset:preset,cinematic:true,cartoon:preset===1,dreamPaint:isPaint(preset),paintStyle:isPaint(preset)?preset-2:null,depthOfField:isPhotographic(preset),filmGrade:isPhotographic(preset)?filmPresets[preset].name:null,filmSaturation:filmPresets[preset]?.saturation??null,filmGrain:filmPresets[preset]?.grain??null,focusMode:'fixed',focusDistance:cinematicFocus.distance,focusHalfRange:cinematicFocus.halfRange,recorderSharpMask:false,postProcessingPixels:width*height,bloomStrength:pipeline?.bloom.strength??.085,...shapes.audit()}),dispose(){shapes.dispose();if(pipeline){for(const pass of pipeline.composer.passes)pass.dispose?.();pipeline.composer.dispose();}pipeline=null;}};
 }

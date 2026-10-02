@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,render}){
   const {camera,controls,fly,initialPosition,originalTarget}=cameraRig;
-  const presets=[0,1,2,3,4,5];
+  const presets=[0,1,2,3,4,5,6,7];
   const ids=['fly','fly-hint','camera-status','controls-dock','interface','view-label','presets-menu','presets-panel',...presets.map(preset=>`preset-${preset}`)];
   const ui=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
   let menu=null;

@@ -65,7 +65,7 @@ test('UI controls remain connected and moving-camera resolution recovers after s
   const pose=rig.camera.position.clone();document.getElementById('presets-menu').onclick();assert.equal(ui.getState().menu,'presets');
   document.getElementById('preset-1').onclick();assert.equal(ui.getState().visualPreset,1);assert.equal(ui.getState().menu,null);assert(document.getElementById('presets-panel').hidden);assert.equal(rendered,1);assert(rig.camera.position.equals(pose));
   document.getElementById('presets-menu').onclick();document.getElementById('preset-2').onclick();assert.equal(ui.getState().visualPreset,2);assert.equal(ui.getState().menu,null);assert(document.getElementById('presets-panel').hidden);assert(rig.camera.position.equals(pose));
-  for(const preset of [3,4,5]){
+  for(const preset of [3,4,5,6,7]){
     document.getElementById('presets-menu').onclick();document.getElementById(`preset-${preset}`).onclick();
     assert.equal(ui.getState().visualPreset,preset);assert.equal(ui.getState().menu,null);assert(document.getElementById('presets-panel').hidden);assert(rig.camera.position.equals(pose));
   }
