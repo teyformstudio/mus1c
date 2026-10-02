@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 
 test('the hosted page is complete and its runtime and images are present without truncation',()=>{
@@ -36,11 +37,14 @@ test('the hosted page is complete and its runtime and images are present without
     assert(url.startsWith('./assets/'));const data=fs.readFileSync(new URL(url,dist));
     assert(data.length<4*1024*1024);assert.equal(data.readUInt16BE(0),0xffd8);assert.equal(data.readUInt16BE(data.length-2),0xffd9);
   }
-  assert.equal(scripts[1][1].trim(),'src="./scene.js" defer');
   const runtime=fs.readFileSync(new URL('scene.js',dist),'utf8');
+  const version=createHash('sha256').update(runtime).digest('hex').slice(0,12);
+  assert.equal(scripts[1][1].trim(),`type="module" src="./scene.js?v=${version}"`);
   assert(!/[А-Яа-яЁё]/.test(runtime),'runtime messages and scene inscriptions must be English');
   assert(Buffer.byteLength(runtime)<4*1024*1024);assert(runtime.includes('SCENE_READY'));
-  assert.doesNotThrow(()=>new vm.Script(runtime));
+  assert.doesNotThrow(()=>execFileSync(process.execPath,['--check',new URL('scene.js',dist).pathname]));
+  const visited=new Set();function verifyModule(filename){if(visited.has(filename))return;visited.add(filename);const source=fs.readFileSync(filename,'utf8');assert.doesNotThrow(()=>execFileSync(process.execPath,['--check',filename]));for(const [,relative] of source.matchAll(/(?:from|import\()\s*["'](\.\/[^"']+)["']/g)){const dependency=path.resolve(path.dirname(filename),relative);assert(fs.statSync(dependency).size>0);verifyModule(dependency);}}
+  verifyModule(new URL('scene.js',dist).pathname);assert(visited.size>3);
 });
 
 test('project statistics report the actual packaged bytes and source lines without inventing usage',()=>{

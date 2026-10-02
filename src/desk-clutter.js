@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import {astronautDrawing,notebookCover,ufoBookCover,scannedGumInsert} from './desk-art.js';
+import {paperMaterial} from './paper-finish.js';
 
 export function buildDeskClutter(api){
   const {V,box,mesh,tube,group,mat,assembly,label}=api;
   const props=group('Scattered drawing and stationery',assembly),items=[];
-  const paper=new THREE.MeshStandardMaterial({color:0xd6ceae,roughness:.94});
+  const paper=paperMaterial({color:0xd6ceae,roughness:.84});
   const ink=new THREE.MeshStandardMaterial({color:0x222836,roughness:.53});
   const steel=new THREE.MeshStandardMaterial({color:0xb4b5b1,metalness:.88,roughness:.27});
   const colored=(color,roughness=.38)=>new THREE.MeshPhysicalMaterial({color,roughness,clearcoat:.35,clearcoatRoughness:.27});

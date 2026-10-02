@@ -1,7 +1,21 @@
 import test from 'node:test';import assert from 'node:assert/strict';import * as T from 'three';
 import {MarchingCubes} from 'three/addons/objects/MarchingCubes.js';import {createLavaPhysics,smallBubblePose} from '../src/lava-physics.js';import {createLavaAnimation} from '../src/lava-animation.js';
 import {WebGLAttributes} from 'three/src/renderers/webgl/WebGLAttributes.js';
+import {createLavaVisibility} from '../src/lava-visibility.js';
 const snapshot=points=>points.map(point=>({...point}));
+
+test('offscreen lava skips mesh uploads but remains identical when it reappears, including views in the table reflection',()=>{
+  const create=()=>{const wax=new MarchingCubes(40,new T.MeshBasicMaterial(),false,false,16000);return {wax,animation:createLavaAnimation(wax,[new T.Vector3(),new T.Vector3(),new T.Vector3()],{maxRadius:.04,topRadius:.025})};};
+  const visible=create(),hidden=create();visible.animation.update(0);hidden.animation.update(0);const version=hidden.wax.geometry.attributes.position.version;
+  for(let frame=1;frame<=180;frame++){visible.animation.update(frame/60);assert.equal(hidden.animation.update(frame/60,false),false);}
+  assert.equal(hidden.wax.geometry.attributes.position.version,version);assert(hidden.animation.update(3));
+  const count=visible.wax.geometry.drawRange.count;assert.equal(hidden.wax.geometry.drawRange.count,count);
+  for(const name of ['position','normal'])assert.deepEqual(hidden.wax.geometry.attributes[name].array.subarray(0,count*3),visible.wax.geometry.attributes[name].array.subarray(0,count*3));
+  const lava=new T.Group();lava.position.set(0,0,0);const inView=createLavaVisibility(lava,{bottom:.1,height:.3,radius:.04});
+  const camera=new T.PerspectiveCamera(35,16/9,.005,12);camera.position.set(0,.5,1);camera.lookAt(0,.25,0);assert(inView(camera));camera.lookAt(0,.5,3);assert(!inView(camera));
+  camera.position.set(0,1,1);camera.lookAt(0,-.35,0);assert(inView(camera),'the lamp remains animated when only its tabletop reflection is visible');
+  camera.position.set(.1,.25,.20);camera.lookAt(0,.25,0);for(const side of [-1,1])for(const delta of [-.0001,0,.0001]){camera.lookAt(0,.25,0);camera.rotateY(Math.atan(side*.93*camera.aspect*Math.tan(T.MathUtils.degToRad(camera.fov/2)))+delta);assert(inView(camera),'close lamp at either image edge must stay animated');}
+});
 
 test('thermal motion is deterministic at different display rates and stays bounded',()=>{
   const coarse=createLavaPhysics(.55),fine=createLavaPhysics(.55);

@@ -11,7 +11,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
   const information=bindProjectInfo(),frames=createCameraFrames(cameraRig);
   let preparedRoute=null,returnPage='tour',menuOpen=false,page='home',unlockTime=-Infinity,durationChoice=30,loopAudio=false,startingLoop=false;
   const exporter=viewerLoop?exportFactory({renderer,cameraRig,loop:viewerLoop,sound,model,onState:state=>{
-    if(state.phase!=='idle')ui['export-status'].textContent=({preparing:'Preparing video…',encoding:`Exporting · ${Math.round(state.progress*100)}%`,finalizing:'Finishing MP4…',complete:state.saved?'Video saved.':'Video ready.',canceled:'Export canceled.',error:state.error})[state.phase];
+    if(state.phase!=='idle')ui['export-status'].textContent=({preparing:state.progress>0?`Preparing audio · ${Math.round(state.progress*100)}%`:'Preparing video…',encoding:`Exporting · ${Math.round(state.progress*100)}%`,finalizing:'Finishing MP4…',complete:state.saved?'Video saved.':'Video ready.',canceled:'Export canceled.',error:state.error})[state.phase];
     ui['export-progress'].hidden=!state.active||state.phase==='preparing';ui['export-progress'].value=state.progress??1;
     ui['export-cancel'].hidden=!state.active;ui['export-start'].hidden=state.active;ui['menu-back'].disabled=state.active;ui.resume.disabled=state.active;
     for(const value of [30,60,90,'full'])ui[`export-${value}`].disabled=state.active;

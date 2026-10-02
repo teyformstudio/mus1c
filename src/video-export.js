@@ -1,5 +1,7 @@
 // Every video frame and audio sample uses the same timeline. Encoding is local;
 // a slow renderer can take longer without dropping frames or stretching sound.
+export {audioSlice} from './audio-samples.js';
+import {createAudioMeter} from './audio-samples.js';
 export const VIDEO_DURATIONS=Object.freeze([30,60,90,'full']);
 export function exportDuration(choice,track){
   if(!track||!Number.isFinite(track.duration)||track.duration<=0)throw new Error('Load audio first.');
@@ -9,19 +11,6 @@ export function exportDuration(choice,track){
 export function videoDimensions(aspect){
   const width=Math.min(1920,1080*aspect),height=width/aspect;
   return {width:Math.max(2,Math.round(width/2)*2),height:Math.max(2,Math.round(height/2)*2)};
-}
-export function audioSlice(buffer,start,count){
-  const channels=buffer.numberOfChannels,data=new Float32Array(count*channels);
-  for(let channel=0;channel<channels;channel++){
-    const source=buffer.getChannelData(channel);
-    for(let index=0;index<count;index++)data[index*channels+channel]=source[(start+index)%buffer.length];
-  }
-  return {data,numberOfChannels:channels,sampleRate:buffer.sampleRate,format:'f32',timestamp:start/buffer.sampleRate};
-}
-function audioLevel(buffer,time){
-  const source=buffer.getChannelData(0),start=Math.floor(time*buffer.sampleRate)%buffer.length;let sum=0;
-  for(let index=0;index<512;index++)sum+=source[(start+index)%source.length]**2;
-  return Math.min(1,Math.sqrt(sum/512)*12);
 }
 const yieldFrame=()=>new Promise(resolve=>setTimeout(resolve,0));
 const presetNames=['main','blue-orange','after-midnight','neon-drips','moon-collage','venus-dream','black-white','sci-fi'];
@@ -35,6 +24,7 @@ export function createVideoExporter({renderer,cameraRig,loop,sound,model,onState
       if(active)throw new Error('An export is already running.');
       if(frameCount!==4)throw new Error('Save all four frames first.');
       const duration=exportDuration(choice,sound.trackInfo),{width,height}=videoDimensions(cameraRig.camera.aspect),fps=30;
+      const file=sound.trackFile;
       // Unlock Web Audio inside the original export click, before file picking.
       void sound.context?.resume()?.catch(()=>{});
       active=true;cancelled=false;emit({phase:'preparing',progress:0});
@@ -44,24 +34,28 @@ export function createVideoExporter({renderer,cameraRig,loop,sound,model,onState
         let handle=null;
         if(savePicker)handle=await savePicker({suggestedName:filename,types:[{description:'MP4 video',accept:{'video/mp4':['.mp4']}}]});
         check();const backend=await loadBackend();check();
-        const buffer=await sound.decodeTrack();check();
-        if(!buffer?.length)throw new Error('This audio file could not be decoded.');
+        const audioPlan=await backend.prepareExportAudio(file,duration,{check,onProgress:progress=>emit({phase:'preparing',progress})});check();
+        if(file!==sound.trackFile)throw new Error('The audio changed. Start the export again.');
+        let level=audioPlan.level;
+        // MP3 packets never pass through this decoder. It supplies only the
+        // recorder's visual meter; failure cannot change the exported sound.
+        if(!level){try{level=createAudioMeter(await sound.decodeTrack());}catch{level=()=>0;}check();}
         if(handle)writable=await handle.createWritable();
-        encoder=await backend.createMp4Encoder({canvas:renderer.domElement,width,height,fps,duration,sampleRate:buffer.sampleRate,channels:buffer.numberOfChannels,writable});check();
+        encoder=await backend.createMp4Encoder({canvas:renderer.domElement,width,height,fps,duration,sampleRate:audioPlan.sampleRate,channels:audioPlan.channels,writable,audioPlan});check();
         cameraRig.cancel();capture=loop.beginCapture(width,height);restoring=true;
         const deck=sound.activeDeck??model.state.deck??1;model.transport('play',deck);model.setNowPlaying?.(sound.currentTrack);
         await sound.startLoop();check();
         emit({phase:'encoding',progress:0});
-        const count=Math.ceil(duration*fps),audioFrames=Math.round(duration*buffer.sampleRate);let audioPosition=0;
+        const count=Math.ceil(duration*fps);let audioPosition=0;
         for(let index=0;index<count;index++){
           check();const seconds=index/fps,frameDuration=Math.min(1/fps,duration-seconds),frame=route.sample(seconds);
-          cameraRig.applyFrame(frame);capture.render(seconds,audioLevel(buffer,seconds));
+          cameraRig.applyFrame(frame);capture.render(seconds,level(seconds));
           // Capture before yielding: WebGL's default buffer may be discarded
           // after the browser composites this task.
           const videoPromise=encoder.addVideo(seconds,frameDuration);
           void videoPromise.catch(()=>{});
-          const until=Math.min(audioFrames,Math.round((seconds+frameDuration)*buffer.sampleRate));
-          while(until-audioPosition>=1024||(index===count-1&&audioPosition<until)){const length=Math.min(1024,until-audioPosition);await encoder.addAudio(audioSlice(buffer,audioPosition,length));audioPosition+=length;check();}
+          const until=seconds+frameDuration;
+          while(audioPosition<audioPlan.packets.length&&(audioPlan.packets[audioPosition].timestamp<until||index===count-1)){await encoder.addAudioPacket(audioPlan.packets[audioPosition++]);check();}
           await videoPromise;check();
           if(index%3===0){emit({phase:'encoding',progress:(index+1)/count});await yieldFrame();}
         }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {signedGaussianGLSL} from './shader-math.js';
 
 const safeNormals=`vec3 lavaUnit(vec3 value){return value*inversesqrt(max(dot(value,value),1.e-20));}`;
 
@@ -25,7 +26,7 @@ export function lavaMaterials(bottom,top,radius,chrome){
       float nearest=100.;for(int i=0;i<3;i++){vec3 d=(vPoint-centres[i])*vec3(1.,1.3,1.);nearest=min(nearest,dot(d,d));}
       for(int i=0;i<3;i++){vec3 d=(vPoint-centres[i])*vec3(1.,1.3,1.);float weight=exp(-(dot(d,d)-nearest)*8.);centre+=centres[i]*weight;weightSum+=weight;}
       centre/=weightSum;
-      vec3 N=lavaUnit(vNormal);float facing=abs(dot(N,lavaUnit(vEye)));
+      vec3 N=lavaUnit(vNormal);float facing=clamp(abs(dot(N,lavaUnit(vEye))),0.,1.);
       float below=clamp(.5-(vPoint.y-centre.y)*2.4,0.,1.);
       float internalLight=max(0.,dot(N,normalize(vec3(-.25,-.80,.55))));
       float transmittedRim=pow(1.-facing,1.8)*below;
@@ -48,7 +49,7 @@ export function lavaMaterials(bottom,top,radius,chrome){
     uniform float bottom,top,front,radius;uniform vec3 centres[3];
     void main(){
       float h=clamp((vPoint.y-bottom)/(top-bottom),0.,1.);
-      float facing=abs(dot(lavaUnit(vNormal),lavaUnit(vEye))),edge=pow(1.-facing,2.4);
+      float facing=clamp(abs(dot(lavaUnit(vNormal),lavaUnit(vEye))),0.,1.),edge=pow(1.-facing,2.4);
       vec3 normalizedPoint=vec3(vPoint.x/radius,h*2.-1.,vPoint.z/radius);
       float glow=0.;for(int i=0;i<3;i++){vec3 d=(normalizedPoint-centres[i])*vec3(1.,1.1,1.);glow+=exp(-dot(d,d)*4.2);}
       glow=clamp(glow,0.,1.);
@@ -70,13 +71,13 @@ export function lavaMaterials(bottom,top,radius,chrome){
       #include <colorspace_fragment>
     }`});
   const metal=chrome.clone();metal.color.setHex(0xaaa3b1);metal.roughness=.15;metal.envMapIntensity=.55;
-  metal.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-    vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-    float phi=atan(ray.x,ray.z);
-    float blueStripe=exp(-pow(atan(sin(phi-.08),cos(phi-.08))/.080,2.));
-    float pinkStripe=exp(-pow(atan(sin(phi-.48),cos(phi-.48))/.060,2.));
-    float warmStripe=exp(-pow(atan(sin(phi-1.22),cos(phi-1.22))/.100,2.));
+  metal.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\n${safeNormals}\n${signedGaussianGLSL}`).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+    vec3 ray=inverseTransformDirection(reflect(-lavaUnit(vViewPosition),normal),viewMatrix);
+    float phi=dot(ray.xz,ray.xz)>1.e-20?atan(ray.x,ray.z):0.;
+    float blueStripe=signedGaussian(atan(sin(phi-.08),cos(phi-.08))/.080);
+    float pinkStripe=signedGaussian(atan(sin(phi-.48),cos(phi-.48))/.060);
+    float warmStripe=signedGaussian(atan(sin(phi-1.22),cos(phi-1.22))/.100);
     totalEmissiveRadiance+=vec3(.02,.065,1.30)*blueStripe+vec3(1.25,.045,.30)*pinkStripe+vec3(1.5,.42,.04)*warmStripe;
-  `);};metal.customProgramCacheKey=()=> 'lava-neon-reflections-v1';
+  `);};metal.customProgramCacheKey=()=> 'lava-neon-reflections-v2';
   return {wax,centres,liquid,liquidFront,glass,pool,metal};
 }

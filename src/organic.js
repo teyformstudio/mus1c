@@ -3,6 +3,7 @@ import {lavaMaterials} from './lava-materials.js';
 import {createLavaGlow} from './lava-glow.js';
 import {MarchingCubes} from 'three/addons/objects/MarchingCubes.js';
 import {createLavaAnimation} from './lava-animation.js';
+import {createLavaVisibility} from './lava-visibility.js';
 import {smallBubblePose} from './lava-physics.js';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -31,6 +32,7 @@ export function buildOrganic(api){
   torus(V(0,bottom,0),maxR,.00065,rimMat,'Bright lower glass seat',lava,'y');torus(V(0,top,0),topR,.00055,rimMat,'Bright upper glass seat',lava,'y');
   const wax=new MarchingCubes(40,lavaMat.wax,false,false,16000);wax.name='Continuous flowing and merging lava wax';wax.position.set(0,bottom+height/2,0);wax.scale.set(maxR-.002,height/2,maxR-.002);lava.add(wax);wax.castShadow=false;all.push(wax);
   const waxAnimation=createLavaAnimation(wax,lavaMat.centres,{maxRadius:maxR,topRadius:topR});
+  const lavaInView=createLavaVisibility(lava,{bottom,height,radius:maxR});let waxVisible=true;
   const pool=cylinder(V(0,bottom+.002,0),maxR-.003,.003,lavaMat.pool,'Hot yellow centre and orange edge of the wax pool',lava);pool.castShadow=false;
   const halo=createLavaGlow(maxR*3.1,height*1.3);halo.position.set(0,bottom+height*.48,0);lava.add(halo);all.push(halo);
   const lavaLight=new THREE.PointLight(0xff4b0a,.083,.72,2);lavaLight.position.copy(lavaPos).add(V(0,bottom+.01,0));scene.add(lavaLight);
@@ -119,8 +121,8 @@ export function buildOrganic(api){
   function update(time,lavaTime=time){
     for(const steam of api.coffeeSteamMaterials)steam.uniforms.uTime.value=time;
     if(lavaTime!==lastBubbleTime){lastBubbleTime=lavaTime;for(let i=0;i<bubbleCount;i++){const b=smallBubblePose(i,lavaTime,bubbleBounds,bubblePose);bubbleTransform.makeScale(b.radius,b.radius,b.radius).setPosition(b.x,b.y,b.z);bubbles.setMatrixAt(i,bubbleTransform);}bubbles.instanceMatrix.needsUpdate=true;}
-    waxAnimation.update(lavaTime);
+    waxAnimation.update(lavaTime,waxVisible);
   }
   function audit(){const pos=wax.geometry.attributes.position;let overflow=0;for(let i=0;i<wax.geometry.drawRange.count;i++){const y=(pos.getY(i)+1)/2,r=(maxR+(topR-maxR)*y-.001)/(maxR-.002);overflow=Math.max(overflow,Math.hypot(pos.getX(i),pos.getZ(i))-r);}return {waxVertices:wax.geometry.drawRange.count,waxOverflow:overflow,lavaGlassHeight:height,smallLavaBubbles:bubbleCount,dustParticles:0,dustGpuAnimation:false,dustOverlayDraws:0,wallLightWashes:wallLights.map(l=>({name:l.name,intensity:l.intensity})),maxLeafAttachmentGap,lampWallClearances:{baseBack:api.wallNormal.dot(lampPos.clone().sub(api.roomCorner))-.049,baseLeft:api.wallRight.dot(lampPos.clone().sub(api.roomCorner))-.049,shadeBack:api.wallNormal.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR,shadeLeft:api.wallRight.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR}};}
-  return {update,audit,leafCount:anchors.length,wax,lava,lamp};
+  return {update,audit,leafCount:anchors.length,wax,lava,lamp,setView:camera=>{waxVisible=lavaInView(camera);}};
 }

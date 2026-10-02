@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 
 export function installDiagnostics({model,renderer,cameraRig,refCamera,config,sound,resolution,cinematic,getViewState,setSimulationTime,syncTransport,getCapturePlan,reset,focus,render}){
 const {camera}=cameraRig;
@@ -15,6 +14,7 @@ window.setInspectionCamera=(position,target,fov=config.fov)=>{cameraRig.inspect(
 window.controlLocations=()=>model.interactive.map(m=>{const p=m.getWorldPosition(new THREE.Vector3()).project(camera),r=renderer.domElement.getBoundingClientRect();return {action:m.userData.action,deck:m.userData.deck,x:r.left+(p.x+1)*r.width/2,y:r.top+(1-p.y)*r.height/2};});
 window.inspectAngle=angle=>{cameraRig.inspect([Math.sin(angle)*.94,.30,Math.cos(angle)*.94],model.focus.toArray(),camera.fov);render();};
 window.exportScene=async heroOnly=>{
+  const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js');
   const {photoEnabled,wireframe}=getViewState();
   model.setWireframe(false);model.setPhoto(true);
   try{

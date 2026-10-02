@@ -4,7 +4,7 @@ import path from 'node:path';
 export function validateHostedHtml(html){
   if(!/^<!doctype html>/i.test(html)||!html.trimEnd().endsWith('</body></html>'))
     throw new Error('Hosted HTML is empty or incomplete');
-  if(!html.includes('<script src="./scene.js" defer></script>')||/__ASSETS__|__PROJECT_INFO__|__SCENE_RUNTIME__/.test(html))
+  if(!(/<script (?:src="\.\/scene\.js" defer|type="module" src="\.\/scene\.js\?v=[a-f0-9]{12}")><\/script>/).test(html)||/__ASSETS__|__PROJECT_INFO__|__SCENE_RUNTIME__/.test(html))
     throw new Error('Hosted HTML has no runtime or contains unresolved placeholders');
   if(Buffer.byteLength(html)>=4*1024*1024)throw new Error('Hosted HTML exceeds the build limit');
 }

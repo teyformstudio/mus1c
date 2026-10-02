@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {buildCassette} from './cassette.js';
 import {canvasTexture} from './materials.js';
+import {paperMaterial} from './paper-finish.js';
 
 const covers=[
   ['#bf654b','#fff0cf','#513549'],['#e1bd64','#35251b','#aa523e'],
@@ -35,7 +36,7 @@ export function buildCassetteCase(api,parent,position,{title,variant=2}={}){
     c.font='600 25px Arial';c.fillText('STEREO  /  ELECTRONIC MUSIC',34,481,w-68);
     c.font='500 19px Arial';c.fillText('SIDE A  ·  SIDE B                 ANALOG COLLECTION',34,516,w-68);
   });
-  const insertMaterial=new THREE.MeshStandardMaterial({map:coverTexture,roughness:.91,side:THREE.DoubleSide});
+  const insertMaterial=paperMaterial({map:coverTexture,roughness:.75,coating:.04});
   const insert=mesh(new THREE.PlaneGeometry(w-.003,d-.004),V(0,.0161,0),insertMaterial,'Coloured printed J-card beneath the clear lid',root,false);insert.rotation.x=-Math.PI/2;
   root.userData.coverColour=paper;
   label(title,V(0,.0088,d/2+.0007),w-.004,.012,{color:ink,background:paper},root);

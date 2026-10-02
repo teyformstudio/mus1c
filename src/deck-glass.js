@@ -3,15 +3,15 @@ import {createRenderState} from './render-state.js';
 
 // A thin transparent cover keeps the dielectric reflection independent of its
 // faint haze. Ordinary opacity would attenuate the Fresnel reflection twice.
-export function createDeckGlassMaterial({cassette=false}={}){
+export function createDeckGlassMaterial({cassette=false,casePlastic=false}={}){
   const material=new THREE.MeshPhysicalMaterial({
-    color:cassette?0xb4ccc9:0x738e91,transparent:true,opacity:cassette?.12:.20,roughness:cassette?.050:.055,metalness:0,
-    ior:1.49,specularIntensity:.9,envMapIntensity:cassette?2.5:2.1,clearcoat:0,
-    depthWrite:false,premultipliedAlpha:true,side:THREE.FrontSide,fog:false
+    color:casePlastic?0xecf3f2:cassette?0xb4ccc9:0x738e91,transparent:true,opacity:casePlastic?.10:cassette?.12:.20,roughness:casePlastic?.075:cassette?.050:.055,metalness:0,
+    ior:1.49,specularIntensity:.9,envMapIntensity:casePlastic?1.05:cassette?2.5:2.1,clearcoat:0,
+    depthWrite:false,premultipliedAlpha:true,side:casePlastic?THREE.DoubleSide:THREE.FrontSide,fog:false
   });
-  material.name=cassette?'Polished clear moulded cassette window':'Smoky polished cassette door glazing';
+  material.name=casePlastic?'Polished clear jewel case plastic':cassette?'Polished clear moulded cassette window':'Smoky polished cassette door glazing';
   material.onBeforeCompile=shader=>{
-    shader.uniforms.paneHighlightCeiling={value:cassette?1.4:1.0};
+    shader.uniforms.paneHighlightCeiling={value:casePlastic?.75:cassette?1.4:1.0};
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vPanePoint;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvPanePoint=position.xy;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
@@ -38,7 +38,7 @@ export function createDeckGlassMaterial({cassette=false}={}){
         outgoingLight=(paneSpecular+totalDiffuse*paneHaze)/max(paneAlpha,.001);
         #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey=()=> 'dielectric-cassette-cover-v3';
+  material.customProgramCacheKey=()=> 'dielectric-cassette-cover-v4';
   return material;
 }
 

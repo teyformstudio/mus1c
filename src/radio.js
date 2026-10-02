@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {signedGaussianGLSL} from './shader-math.js';
 import {perforatedGrille} from './geometry.js';
 import {buildCassette} from './cassette.js';
 import {buildRecorderCabinet} from './radio-cabinet.js';
@@ -40,8 +41,8 @@ export function buildRadio(api){
   const dy=RH-.020;
   box(V(0,dy,.002),[.254,.032,.004],mat.rubber,'Radio dial recess');
   const dialMaterial=new THREE.MeshStandardMaterial({color:0x080504,emissive:0xff8109,emissiveIntensity:.16,roughness:.7});
-  dialMaterial.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vDialPoint;').replace('#include <begin_vertex>','#include <begin_vertex>\nvDialPoint=position;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vDialPoint;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance*=.20+.65*exp(-pow((vDialPoint.x+.060)/.035,2.))+.95*exp(-pow((vDialPoint.x-.060)/.055,2.));\n totalEmissiveRadiance+=vec3(.32,.008,.003)*exp(-pow((vDialPoint.x+.089)/.023,2.));');};
-  dialMaterial.customProgramCacheKey=()=> 'lit-analog-tuner-red-v3';
+  dialMaterial.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vDialPoint;').replace('#include <begin_vertex>','#include <begin_vertex>\nvDialPoint=position;');s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec3 vDialPoint;\n${signedGaussianGLSL}`).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance*=.20+.65*signedGaussian((vDialPoint.x+.060)/.035)+.95*signedGaussian((vDialPoint.x-.060)/.055);\n totalEmissiveRadiance+=vec3(.32,.008,.003)*signedGaussian((vDialPoint.x+.089)/.023);');};
+  dialMaterial.customProgramCacheKey=()=> 'lit-analog-tuner-red-v4';
   box(V(0,dy,.0043),[.244,.026,.001],dialMaterial,'Warm graduated tuner backlight');
   label('FM   88   92   96   100   104   108  MHz',V(.025,dy+.005,.0054),.190,.0105,{color:'#ffc749',lit:true,font:'700 66px Arial'});
   label('AM  530   600   800   1000   1400   1600 kHz',V(.024,dy-.007,.0054),.193,.0045,{color:'#dba558',lit:true});

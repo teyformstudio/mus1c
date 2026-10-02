@@ -38,10 +38,11 @@ export function createLavaAnimation(wax,centres,{maxRadius,topRadius}){
   wax.field.fill(0);addBall(.5,.105,.5,1.45,1,.36);
   const poolField=wax.field.slice();
   const streamedAttributes=[wax.geometry.attributes.position,wax.geometry.attributes.normal];
-  function update(time){
+  function update(time,visible=true){
     if(time===lastTime)return false;
-    lastTime=time;wax.field.set(poolField);wax.normal_cache.fill(0);
     const bodies=physics.sample(time);
+    if(!visible)return false;
+    lastTime=time;wax.field.set(poolField);wax.normal_cache.fill(0);
     for(let i=0;i<bodies.length;i++){
       const body=bodies[i];addBall(body.x,body.y,body.z,body.strength,body.stretch);
       centres[i].set((body.x-.5)*2,(body.y-.5)*2,(body.z-.5)*2);

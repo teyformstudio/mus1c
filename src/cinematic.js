@@ -10,6 +10,7 @@ import {createCartoonShapes} from './cartoon-shapes.js';
 import {dreamPaintShader} from './dream-paint.js';
 import {createRenderState} from './render-state.js';
 import {filmGrainUniforms,filmGrainGLSL,createFilmGrainTexture,updateFilmGrain} from './film-grain.js';
+import {finiteHDRGLSL,withFiniteHDRInput} from './shader-math.js';
 
 // Fixed camera-space focus plane, in metres. Every object obeys the same DOF.
 export const cinematicFocus=Object.freeze({distance:.8,halfRange:.08});
@@ -73,9 +74,10 @@ export const cinematicBokehFragment=`
   varying vec2 vUv;uniform sampler2D tColor,tDepth;
   uniform float focus,focusHalfRange,aperture,maxblur,nearClip,farClip,aspect;
   const vec3 focusKernel[24]=vec3[24](${focusKernel});
+  ${finiteHDRGLSL}
   float depthAt(vec2 uv){return -perspectiveDepthToViewZ(unpackRGBToDepth(texture2D(tDepth,uv).rgb),nearClip,farClip);}
   void main(){
-    vec4 centre=texture2D(tColor,vUv);float depth=depthAt(vUv);
+    vec4 centre=finiteHDR(texture2D(tColor,vUv));float depth=depthAt(vUv);
     float separation=max(abs(depth-focus)-focusHalfRange,0.);
     // Reciprocal depth makes nearby defocus stronger, as in a thin lens.
     float radius=min(separation*aperture/max(depth,.08),maxblur);
@@ -89,7 +91,7 @@ export const cinematicBokehFragment=`
       float sharp=1.-smoothstep(focusHalfRange,focusHalfRange+.025,abs(other-focus));
       float valid=1.-sharp*smoothstep(.018,.065,abs(other-depth));
       float sampleWeight=valid*sampleKernel.z;
-      color+=texture2D(tColor,uv).rgb*sampleWeight;weight+=sampleWeight;
+      color+=finiteHDR(texture2D(tColor,uv)).rgb*sampleWeight;weight+=sampleWeight;
     }
     gl_FragColor=vec4(color/weight,centre.a);
   }`;
@@ -109,6 +111,9 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
     bokeh._materialDepth=depthMaterial;
     bokeh.uniforms.focusHalfRange={value:cinematicFocus.halfRange};bokeh.materialBokeh.fragmentShader=cinematicBokehFragment;
     const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.085,.33,.68);
+    bloom.materialHighPassFilter.fragmentShader=withFiniteHDRInput(bloom.materialHighPassFilter.fragmentShader);
+    const output=new OutputPass();
+    output.material.fragmentShader=withFiniteHDRInput(output.material.fragmentShader);
     const finish=new ShaderPass(cinematicFinishShader);finish.material.toneMapped=false;finish.enabled=isPhotographic(preset)||preset===1;
     const cartoon=new ShaderPass(cartoonShader);cartoon.material.toneMapped=false;cartoon.enabled=preset===1;
     const dreamPaint=new ShaderPass(dreamPaintShader);dreamPaint.material.toneMapped=false;dreamPaint.enabled=isPaint(preset);
@@ -136,7 +141,7 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
         depthRenderState.restore();
       }
     };
-    composer.addPass(new RenderPass(scene,camera));composer.addPass(bokeh);composer.addPass(bloom);composer.addPass(new OutputPass());composer.addPass(cartoon);composer.addPass(dreamPaint);composer.addPass(finish);
+    composer.addPass(new RenderPass(scene,camera));composer.addPass(bokeh);composer.addPass(bloom);composer.addPass(output);composer.addPass(cartoon);composer.addPass(dreamPaint);composer.addPass(finish);
     return {composer,bokeh,bloom,cartoon,dreamPaint,finish,grainTexture};
   }
   function setPreset(value){

@@ -9,16 +9,17 @@ test('duration presets preserve full audio length, sample copying preserves leve
 });
 function fixture({fail=false}={}){
   const calls=[],states=[],cameraRig={camera:{aspect:16/9},snapshot:()=>({saved:true}),cancel:()=>calls.push('cancel-camera'),applyFrame:value=>calls.push(['pose',value.time]),restore:value=>calls.push(['restore',value.saved])};
-  const sound={trackInfo:{duration:.12},activeDeck:1,decodeTrack:async()=>buffer,startLoop:async()=>calls.push('audio-start'),stopLoop:()=>calls.push('audio-stop')};
+  const sound={trackInfo:{duration:.12},trackFile:new Blob(['recording']),activeDeck:1,decodeTrack:async()=>buffer,startLoop:async()=>calls.push('audio-start'),stopLoop:()=>calls.push('audio-stop')};
   const model={state:{deck:0},transport:(action,deck)=>calls.push([action,deck])};
-  const encoder={addVideo:async(time,duration)=>{calls.push(['video',time,duration]);if(fail)throw new Error('encoder failed');},addAudio:async value=>calls.push(['audio',value.timestamp,value.data.length]),finish:async()=>calls.push('finish'),cancel:async()=>calls.push('cancel-encoder'),blob:()=>new Blob(['mp4'])};
-  const exporter=createVideoExporter({renderer:{domElement:{}},cameraRig,sound,model,loop:{beginCapture:(w,h)=>{calls.push(['capture',w,h]);return {render:(time,level)=>calls.push(['render',time,level]),close:()=>calls.push('close-capture')};}},savePicker:null,loadBackend:async()=>({createMp4Encoder:async()=>encoder}),urls:{createObjectURL:()=> 'blob:mp4',revokeObjectURL(){}},onState:state=>states.push(state)});
+  const encoder={addVideo:async(time,duration)=>{calls.push(['video',time,duration]);if(fail)throw new Error('encoder failed');},addAudioPacket:async value=>calls.push(['audio',value.timestamp,value.data.length]),finish:async()=>calls.push('finish'),cancel:async()=>calls.push('cancel-encoder'),blob:()=>new Blob(['mp4'])};
+  const exporter=createVideoExporter({renderer:{domElement:{}},cameraRig,sound,model,loop:{beginCapture:(w,h)=>{calls.push(['capture',w,h]);return {render:(time,level)=>calls.push(['render',time,level]),close:()=>calls.push('close-capture')};}},savePicker:null,loadBackend:async()=>({prepareExportAudio:async file=>{assert.equal(file,sound.trackFile);calls.push('prepare-original');return {sampleRate:8,channels:2,packets:[{timestamp:0,data:new Uint8Array(8)}],level:()=>.3};},createMp4Encoder:async()=>encoder}),urls:{createObjectURL:()=> 'blob:mp4',revokeObjectURL(){}},onState:state=>states.push(state)});
   return {calls,states,exporter,route:{sample:time=>({time})}};
 }
 test('export emits every frame on the same zero-based audio timeline, waits for encoding, then restores the camera and render ownership',async()=>{
   const f=fixture(),result=await f.exporter.start({route:f.route,choice:'full',preset:7,frameCount:4});assert.equal(result.filename,'mus1c-sci-fi-full.mp4');assert.equal(result.url,'blob:mp4');
   assert.deepEqual(f.calls.filter(v=>Array.isArray(v)&&v[0]==='video').map(v=>v[1]),[0,1/30,2/30,3/30]);assert.equal(f.calls.filter(v=>Array.isArray(v)&&v[0]==='audio')[0][1],0);
   assert(f.calls.indexOf('audio-start')<f.calls.findIndex(v=>v[0]==='video'));assert(f.calls.includes('finish'));assert(f.calls.includes('audio-stop'));assert.deepEqual(f.calls.at(-2),['restore',true]);assert.equal(f.calls.at(-1),'close-capture');assert(!f.exporter.active);assert.equal(f.states.at(-1).active,false);
+  assert(f.calls.indexOf('prepare-original')<f.calls.indexOf('cancel-camera'));
 });
 test('canceling or a failed encoder does not download an incomplete movie, and always releases the renderer',async()=>{
   for(const fail of [true,false]){const f=fixture({fail});const pending=f.exporter.start({route:f.route,choice:30,preset:0,frameCount:4});if(!fail)f.exporter.cancel();const result=await pending;assert.equal(result,null);assert(!f.exporter.active);assert(!f.states.some(value=>value.phase==='complete'));if(fail){assert(f.calls.includes('cancel-encoder'));assert(f.calls.includes('close-capture'));assert.deepEqual(f.calls.at(-2),['restore',true]);}}

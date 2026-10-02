@@ -1,6 +1,7 @@
 """Compile/link actual Three.js shader sources with a headless GLES3 context."""
 import ctypes as C
 import json
+import math
 import os
 import sys
 
@@ -29,6 +30,48 @@ compile_shader=gl('glCompileShader',None,U);shader_status=gl('glGetShaderiv',Non
 create_program=gl('glCreateProgram',U);attach=gl('glAttachShader',None,U,U);link=gl('glLinkProgram',None,U)
 program_status=gl('glGetProgramiv',None,U,U,C.POINTER(I));program_log=gl('glGetProgramInfoLog',None,U,I,P,P)
 delete_shader=gl('glDeleteShader',None,U);delete_program=gl('glDeleteProgram',None,U)
+def raster(program, spec):
+    # Render the real shader/geometry into float HDR, where NaNs remain visible
+    # to readback instead of silently turning into zero in an 8-bit screenshot.
+    viewport=gl('glViewport',None,I,I,I,I);use=gl('glUseProgram',None,U)
+    bind_fbo=gl('glBindFramebuffer',None,U,U);generate_fbo=gl('glGenFramebuffers',None,I,C.POINTER(U))
+    generate_tex=gl('glGenTextures',None,I,C.POINTER(U));bind_tex=gl('glBindTexture',None,U,U)
+    tex_image=gl('glTexImage2D',None,U,I,I,I,I,I,U,U,P);tex_param=gl('glTexParameteri',None,U,U,I)
+    attach_tex=gl('glFramebufferTexture2D',None,U,U,U,U,I)
+    fbo=U();texture=U();generate_fbo(1,C.byref(fbo));generate_tex(1,C.byref(texture));bind_tex(0x0de1,texture.value)
+    tex_image(0x0de1,0,0x8814,64,32,0,0x1908,0x1406,None);tex_param(0x0de1,0x2801,0x2600);tex_param(0x0de1,0x2800,0x2600)
+    bind_fbo(0x8d40,fbo.value);attach_tex(0x8d40,0x8ce0,0x0de1,texture.value,0)
+    assert gl('glCheckFramebufferStatus',U,U)(0x8d40)==0x8cd5
+    use(program);viewport(0,0,64,32)
+    generate_buffer=gl('glGenBuffers',None,I,C.POINTER(U));bind_buffer=gl('glBindBuffer',None,U,U);buffer_data=gl('glBufferData',None,U,C.c_ssize_t,P,U)
+    buffers=[];arrays=[]
+    for name,values in spec['attributes'].items():
+        location=gl('glGetAttribLocation',I,U,C.c_char_p)(program,name.encode())
+        if location<0:continue
+        data=(C.c_float*len(values))(*values);arrays.append(data);buffer=U();generate_buffer(1,C.byref(buffer));buffers.append(buffer)
+        bind_buffer(0x8892,buffer.value);buffer_data(0x8892,C.sizeof(data),data,0x88e4)
+        gl('glEnableVertexAttribArray',None,U)(location);gl('glVertexAttribPointer',None,U,I,U,U,I,P)(location,3,0x1406,0,0,None)
+    read=gl('glReadPixels',None,I,I,I,I,U,U,P);pixels=(C.c_float*(64*32*4))();coverage=0
+    for uniforms in spec['frames']:
+        for name,entry in uniforms.items():
+            location=gl('glGetUniformLocation',I,U,C.c_char_p)(program,name.encode())
+            if location<0:continue
+            kind,value=entry['kind'],entry['value']
+            if kind=='f':gl('glUniform1f',None,I,C.c_float)(location,value)
+            else:
+                data=(C.c_float*len(value))(*value)
+                if kind=='v3':gl('glUniform3fv',None,I,I,P)(location,len(value)//3,data)
+                elif kind=='m3':gl('glUniformMatrix3fv',None,I,I,U,P)(location,1,0,data)
+                elif kind=='m4':gl('glUniformMatrix4fv',None,I,I,U,P)(location,1,0,data)
+        gl('glClearColor',None,C.c_float,C.c_float,C.c_float,C.c_float)(0,0,0,0);gl('glClear',None,U)(0x4000)
+        gl('glDrawArrays',None,U,I,I)(0x0004,0,spec['count']);read(0,0,64,32,0x1908,0x1406,pixels)
+        assert gl('glGetError',U)()==0
+        assert all(math.isfinite(value) for value in pixels), 'non-finite HDR pixel during a close edge view'
+        coverage+=sum(pixels[i+3]>0 for i in range(0,len(pixels),4))
+    assert coverage>0, 'shader must cover actual pixels, not just compile'
+    for buffer in buffers:gl('glDeleteBuffers',None,I,C.POINTER(U))(1,C.byref(buffer))
+    gl('glDeleteFramebuffers',None,I,C.POINTER(U))(1,C.byref(fbo));gl('glDeleteTextures',None,I,C.POINTER(U))(1,C.byref(texture))
+    print('FINITE:',spec['name'],len(spec['frames']),coverage)
 for item in json.load(sys.stdin):
     program=create_program();shaders=[]
     for stage,kind in [('vertex',0x8b31),('fragment',0x8b30)]:
@@ -42,6 +85,7 @@ for item in json.load(sys.stdin):
     if not ok.value:
         message=C.create_string_buffer(16000);program_log(program,len(message),None,message)
         sys.exit(f"{item['name']} link: {message.value.decode()}")
+    if 'raster' in item:raster(program,item['raster'])
     for shader in shaders:delete_shader(shader)
     delete_program(program)
     print('PASS:',item['name'])

@@ -84,6 +84,7 @@ export class SoundDeck{
   stopLoop(){this.localTrack?.stopLoop();this.setWinding(null);}
   decodeTrack(){return this.localTrack?.decode();}
   get trackInfo(){return this.localTrack?.info??null;}
+  get trackFile(){return this.localTrack?.file??null;}
   getCaptureStream(){
     if(!this.ensureContext())return null;
     if(!this.captureDestination){this.captureDestination=this.context.createMediaStreamDestination();this.captureDestination.channelCount=2;this.panner.connect(this.captureDestination);this.mechanics.connect(this.captureDestination);this.localTrack?.connectCapture(this.captureDestination);}

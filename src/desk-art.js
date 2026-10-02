@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import {canvasTexture} from './materials.js';
+import {paperMaterial} from './paper-finish.js';
 
-function printed(width,height,draw,roughness=.92){
-  return new THREE.MeshStandardMaterial({map:canvasTexture(width,height,draw),roughness,metalness:0,side:THREE.DoubleSide});
+function printed(width,height,draw,roughness=.78){
+  return paperMaterial({map:canvasTexture(width,height,draw),roughness,coating:roughness<.76?.08:0});
 }
 
 export function astronautDrawing(){
@@ -88,7 +89,7 @@ export function ufoBookCover(){
 
 // Reference scans remain packaged unchanged; this material lays their print on paper.
 export function scannedGumInsert(texture,name){
-  if(!texture?.image)return new THREE.MeshStandardMaterial({color:0xe1dbc4,roughness:.91,side:THREE.DoubleSide});
+  if(!texture?.image)return paperMaterial({color:0xe1dbc4});
   if(name==='donald-duck')return printed(850,700,(c,w,h)=>{
     const image=texture.image;
     c.drawImage(image,image.width*72/730,image.height*20/548,image.width*591/730,image.height*499/548,0,0,w,h);
@@ -100,5 +101,5 @@ export function scannedGumInsert(texture,name){
     c.fillStyle='#32333a';c.textAlign='left';c.font='600 21px Arial';
     c.fillText('ENGINE  2990 cc',425,665);c.fillText('POWER   237 hp',425,697);c.fillText('TOP SPEED  252 km/h',425,728);
   });
-  return new THREE.MeshStandardMaterial({map:texture,roughness:.91,metalness:0,side:THREE.DoubleSide});
+  return paperMaterial({map:texture,roughness:.70,coating:.04});
 }

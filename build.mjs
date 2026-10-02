@@ -1,6 +1,7 @@
 import {build} from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {collectProjectMetrics,directoryMetrics} from './tools/project-metrics.mjs';
 import {writeHostedHtml,validateHostedHtml} from './tools/hosted-html.mjs';
@@ -19,13 +20,23 @@ const inlineAssets=assetMap(name=>`data:image/jpeg;base64,${fs.readFileSync(path
 
 // Keep hosted files separate: embedding every image made the HTML vulnerable to truncation.
 const dist=path.join(root,'dist');fs.mkdirSync(path.join(dist,'assets'),{recursive:true});
+// The interactive scene starts without the audio codecs and GLTF exporter.
+// Export modules arrive only when that feature is actually used.
+fs.rmSync(path.join(dist,'chunks'),{recursive:true,force:true});
+const hostedBuild=await build({entryPoints:{scene:path.join(root,'src/main.js')},bundle:true,format:'esm',splitting:true,target:'es2022',outdir:dist,chunkNames:'chunks/[name]-[hash]',minify:true,metafile:true});
+const emitted=new Set(Object.keys(hostedBuild.metafile.outputs).map(name=>path.resolve(name)));
+for(const name of fs.readdirSync(path.join(dist,'chunks'))){
+  const filename=path.join(dist,'chunks',name);
+  if(!emitted.has(filename)){fs.unlinkSync(filename);continue;}
+  if(fs.statSync(filename).size===0)fs.writeFileSync(filename,'export {};\n');
+}
+const runtimeVersion=createHash('sha256').update(fs.readFileSync(path.join(dist,'scene.js'))).digest('hex').slice(0,12);
 for(const name of imageNames)fs.copyFileSync(path.join(root,'public',`${name}.jpg`),path.join(dist,'assets',`${name}.jpg`));
 fs.copyFileSync(path.join(root,'public/media-notices.txt'),path.join(dist,'assets/media-notices.txt'));
-fs.copyFileSync(path.join(root,'bundle.js'),path.join(dist,'scene.js'));
 let metrics={...projectMetrics,projectBytes:0,deploymentBytes:0,projectFiles:0},html,settled=false;
 // The HTML contains its own size; a short fixed-point pass makes the byte totals exact.
 for(let pass=0;pass<8;pass++){
-  html=render(assetMap(name=>`./assets/${name}.jpg`),'<script src="./scene.js" defer></script>',metrics);
+  html=render(assetMap(name=>`./assets/${name}.jpg`),`<script type="module" src="./scene.js?v=${runtimeVersion}"></script>`,metrics);
   writeHostedHtml(path.join(dist,'index.html'),html);
   const deployment=directoryMetrics(dist),projectBytes=projectMetrics.sourceBytes+deployment.bytes,projectFiles=projectMetrics.sourceFiles+deployment.files;
   if(metrics.projectBytes===projectBytes&&metrics.deploymentBytes===deployment.bytes&&metrics.projectFiles===projectFiles){settled=true;break;}

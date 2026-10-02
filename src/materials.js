@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {createDeckGlassMaterial} from './deck-glass.js';
+import {paperMaterial} from './paper-finish.js';
 
 export function canvasTexture(width,height,draw){
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
@@ -64,7 +65,7 @@ export function makeMaterials(){
     metal:new THREE.MeshStandardMaterial({color:0x343238,metalness:.83,roughness:.31}),
     grille:new THREE.MeshStandardMaterial({color:0x303139,metalness:.78,roughness:.39,side:THREE.DoubleSide}),
     brass:new THREE.MeshStandardMaterial({color:0xbca282,metalness:.95,roughness:.24}),
-    clear:new THREE.MeshPhysicalMaterial({color:0xe1e5e6,transparent:true,opacity:.29,roughness:.045,metalness:0,ior:1.49,clearcoat:1,clearcoatRoughness:.045,envMapIntensity:1.4,depthWrite:false,side:THREE.DoubleSide}),
+    clear:createDeckGlassMaterial({casePlastic:true}),
     glass:new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.065,roughness:.045,metalness:0,clearcoat:.8,specularIntensity:.5,depthWrite:false,side:THREE.FrontSide}),
     deckGlass:createDeckGlassMaterial(),
     warm:new THREE.MeshBasicMaterial({color:0xffbd63,toneMapped:false}),
@@ -178,5 +179,5 @@ export function coverMaterial(which){
       ctx.fillStyle='#dfb588';ctx.font='16px Arial';ctx.fillText('ELECTRONIC / 1994',35,477);
     }
   });
-  return new THREE.MeshStandardMaterial({map:texture,roughness:.8,metalness:0,side:THREE.DoubleSide});
+  return paperMaterial({map:texture,roughness:.74,coating:.05});
 }
