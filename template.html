@@ -11,8 +11,10 @@
 #controls-dock{position:absolute;inset:auto 0 0;pointer-events:auto;padding:8px max(16px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-bottom));border-top:1px solid #899dcc24;background:#0b0d15ee;backdrop-filter:blur(18px)}.toolbar{display:flex;align-items:center;justify-content:center;gap:8px}.toolbar button,.dock-panel button{background:#1b2031;border:1px solid #8498c544;border-radius:7px;min-height:38px;padding:7px 16px;font-size:14px;white-space:nowrap}.toolbar button{min-width:112px}.toolbar button:hover,.dock-panel button:hover,.toolbar button[aria-expanded=true],.toolbar button[aria-pressed=true],.dock-panel button[aria-pressed=true]{background:#344c78}
 .dock-panel{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);width:min(350px,calc(100vw - 24px));padding:12px;background:#101625f5;border:1px solid #92add53b;border-radius:12px;box-shadow:0 8px 30px #0007;backdrop-filter:blur(18px);display:grid;gap:7px}.dock-panel button{text-align:left}.presets-panel{width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 100px);overflow-y:auto}
 #fly-hint,#camera-status{position:absolute;left:16px;right:16px;text-align:center;bottom:calc(var(--dock-height,55px) + 12px);color:#e3cfc4;text-shadow:0 2px 7px #000;line-height:1.6;font-size:14px}.fly-mode #controls-dock{pointer-events:none;opacity:.42}body.fly-mode,body.fly-mode *{cursor:none!important}
+#camera-open-tab{display:block;color:#a7cbff;pointer-events:auto}#project-info{position:absolute;top:65px;right:max(20px,env(safe-area-inset-right));width:min(305px,calc(100vw - 32px));padding:14px 16px;border:1px solid #8498c533;border-radius:9px;background:#0b0d15ed;font-size:12px;line-height:1.7;box-shadow:0 8px 28px #0005}#project-info dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0}#project-info dt{color:#9dabc4}#project-info dd{margin:0;text-align:right;overflow-wrap:anywhere}
 @media(max-width:600px){.identity{left:17px;top:18px;gap:10px}.identity strong{font-size:13px}.identity span{font-size:12px;padding-left:10px}#controls-dock{padding-left:8px;padding-right:8px}.dock-panel{width:min(320px,calc(100vw - 24px))}.dock-panel button{padding:7px 9px}#fly-hint{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:600px){.toolbar button{min-width:0;padding:7px 12px}}
 </style>
 </head><body>
 <main id="viewport"></main>
@@ -20,7 +22,19 @@
 <div id="interface" hidden>
   <div class="identity"><strong>SHARP QT88</strong><span id="view-label">Reference view</span></div>
   <div id="fly-hint" hidden>WASD — Move · Mouse — Look · Shift — Faster · Esc — Exit</div>
-  <div id="camera-status" role="status" aria-live="polite" hidden></div>
+  <div id="camera-status" role="status" aria-live="polite" hidden><span id="camera-status-text"></span><a id="camera-open-tab" href="./" target="_blank" rel="noopener" hidden>Open scene in a browser tab</a></div>
+  <aside id="project-info" aria-label="Project information" hidden>
+    <dl>
+      <dt>Requests</dt><dd id="info-iterations"></dd>
+      <dt>Versions</dt><dd id="info-versions"></dd>
+      <dt>Model</dt><dd id="info-model"></dd>
+      <dt>Estimated cost</dt><dd id="info-cost"></dd>
+      <dt>Project size</dt><dd id="info-size"></dd>
+      <dt>Build size</dt><dd id="info-deployment"></dd>
+      <dt>Code lines</dt><dd id="info-lines"></dd>
+      <dt>Scene lines</dt><dd id="info-scene"></dd>
+    </dl>
+  </aside>
   <section id="controls-dock" aria-label="Scene controls">
     <div id="presets-panel" class="dock-panel presets-panel" hidden aria-label="Presets">
       <button id="preset-0" aria-pressed="true">Main</button>
@@ -32,9 +46,10 @@
       <button id="preset-6" aria-pressed="false">6 · Black &amp; White</button>
       <button id="preset-7" aria-pressed="false">7 · Sci-Fi · Teal &amp; Orange</button>
     </div>
-    <nav class="toolbar" aria-label="Camera and presets">
+    <nav class="toolbar" aria-label="Scene controls">
       <button id="fly" aria-pressed="false" aria-describedby="fly-hint" title="WASD + mouse · Esc — Exit">Camera</button>
       <button id="presets-menu" aria-controls="presets-panel" aria-expanded="false">Presets</button>
+      <button id="info" aria-controls="project-info" aria-expanded="false" aria-pressed="false">Information</button>
     </nav>
   </section>
 </div>

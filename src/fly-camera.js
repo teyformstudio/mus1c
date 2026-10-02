@@ -7,10 +7,11 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
   const document=element.ownerDocument??globalThis.document,window=document.defaultView??globalThis.window;
   const events=new THREE.EventDispatcher(),keys=new Set(),look=new THREE.Euler(0,0,0,'YXZ'),orientation=new THREE.Quaternion();
   const velocity=new THREE.Vector3(),desired=new THREE.Vector3(),previous=new THREE.Vector3(),rotation=new THREE.Quaternion();
-  let active=false,pending=false,lastTime=null,error='',previousCursor='',inputMode=null,requestDeadline=0;
+  let active=false,pending=false,lastTime=null,error='',previousCursor='',inputMode=null,requestDeadline=0,requestId=0,errorReason=null;
   const notify=()=>events.dispatchEvent({type:'change',active,pending,error,inputMode});
   function finish(){
     const wasActive=active,wasPending=pending;
+    requestId++;
     active=false;pending=false;inputMode=null;lastTime=null;requestDeadline=0;keys.clear();velocity.set(0,0,0);
     if(wasActive){element.style.cursor=previousCursor;onExit();}
     if(wasActive||wasPending)notify();
@@ -25,19 +26,28 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
     previousCursor=element.style.cursor??'';element.style.cursor='none';
     active=true;inputMode='locked';lastTime=null;
   }
-  function fail(){
+  function fail(reason){
     if(!pending||active)return;
-    error='Unable to lock the pointer. Open the scene in a separate tab and click Camera.';
+    if(document.pointerLockElement===element){lockChanged();return;}
+    errorReason=reason?.name==='SecurityError'?'sandbox':reason?.name==='NotAllowedError'?'denied':reason==='timeout'?'timeout':'unavailable';
+    error=errorReason==='sandbox'?'Pointer lock is blocked in this embedded view. Open the scene in its own browser tab and click Camera.'
+      :errorReason==='timeout'?'Mouse capture timed out. Click Camera to try again.'
+      :'Mouse capture was denied. Open the scene in its own browser tab and click Camera. Dragging and zooming remain available.';
     finish();
   }
   function start(){
     if(active||pending)return;
-    error='';
-    if(typeof element.requestPointerLock!=='function'){error='This browser does not support pointer lock.';notify();return;}
-    pending=true;requestDeadline=performance.now()+1500;notify();
+    error='';errorReason=null;
+    if(typeof element.requestPointerLock!=='function'){errorReason='unsupported';error='This browser does not support pointer lock. Drag the scene to orbit and use the wheel to zoom.';notify();return;}
+    const id=++requestId;
+    try{window.focus?.();}catch{/* A host may forbid focusing the embedded window. */}
     element.focus?.({preventScroll:true});
+    pending=true;requestDeadline=performance.now()+5000;notify();
     // Called synchronously by the Camera click to retain browser user activation.
-    try{const request=element.requestPointerLock();request?.then(lockChanged).catch(fail);}catch{fail();}
+    try{
+      const request=element.requestPointerLock();
+      if(typeof request?.then==='function')request.then(()=>{if(id===requestId)lockChanged();},reason=>{if(id===requestId)fail(reason);});
+    }catch(reason){if(id===requestId)fail(reason);}
   }
   function lockChanged(){
     if(document.pointerLockElement!==element){if(active)finish();return;}
@@ -73,8 +83,13 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
   window.addEventListener('keydown',keyDown,true);window.addEventListener('keyup',keyUp,true);
   window.addEventListener('blur',stop);document.addEventListener('visibilitychange',hidden);
   function update(now){
-    if(pending){if(now>=requestDeadline)fail();return false;}
+    if(pending){
+      // Some hosts delay or miss pointerlockchange while a frame is rendering.
+      if(document.pointerLockElement===element)lockChanged();
+      else {if(now>=requestDeadline)fail('timeout');return false;}
+    }
     if(!active)return false;
+    if(document.pointerLockElement!==element){finish();return false;}
     const dt=lastTime===null?0:THREE.MathUtils.clamp((now-lastTime)/1000,0,.1);lastTime=now;
     previous.copy(camera.position);rotation.copy(camera.quaternion);
     camera.quaternion.slerp(orientation,1-Math.exp(-32*dt));
@@ -95,5 +110,5 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
     document.removeEventListener('pointerdown',blockPointer,true);document.removeEventListener('wheel',blockPointer,true);
     window.removeEventListener('blur',stop);document.removeEventListener('visibilitychange',hidden);
   }
-  return {start,stop,update,dispose,addEventListener:(...args)=>events.addEventListener(...args),get active(){return active;},get pending(){return pending;},get error(){return error;},get inputMode(){return inputMode;}};
+  return {start,stop,update,dispose,addEventListener:(...args)=>events.addEventListener(...args),get active(){return active;},get pending(){return pending;},get error(){return error;},get errorReason(){return errorReason;},get inputMode(){return inputMode;},audit:()=>({active,pending,pointerLocked:document.pointerLockElement===element,documentFocused:document.hasFocus?.()??null,errorReason,error})};
 }

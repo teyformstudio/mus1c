@@ -105,13 +105,38 @@ test('flight waits for actual pointer lock and a cancelled late lock is released
   installDOM();const element=new Element(),camera=new THREE.PerspectiveCamera(),fly=createFlyCamera(camera,element);
   fly.start();assert(!fly.active&&!fly.pending);assert(fly.error);assert.equal(element.style.cursor,undefined);
   element.requestPointerLock=()=>{};fly.start();assert(!fly.active&&fly.pending);const position=camera.position.clone();
-  window.dispatch('keydown',{code:'KeyW'});document.dispatch('mousemove',{movementX:300});fly.update(performance.now()+2000);
+  window.dispatch('keydown',{code:'KeyW'});document.dispatch('mousemove',{movementX:300});fly.update(performance.now()+6000);
   assert(!fly.active&&!fly.pending);assert(camera.position.equals(position));assert(camera.quaternion.equals(new THREE.Quaternion()));
   fly.start();window.dispatch('keydown',{code:'Escape'});assert(!fly.pending);
   document.pointerLockElement=element;document.dispatch('pointerlockchange');assert.equal(document.pointerLockElement,null);assert(!fly.active);
   fly.start();document.pointerLockElement=element;document.dispatch('pointerlockchange');assert(fly.active&&!fly.pending);assert.equal(fly.inputMode,'locked');assert.equal(element.style.cursor,'none');
   document.dispatch('mouseout',{relatedTarget:null});assert(fly.active);assert.equal(document.pointerLockElement,element);
   window.dispatch('keydown',{code:'Escape'});assert(!fly.active);assert.equal(document.pointerLockElement,null);assert.equal(element.style.cursor,'');fly.dispose();
+});
+
+test('a delayed rejection cannot cancel a later Camera click',async()=>{
+  installDOM();const element=new Element(),fly=createFlyCamera(new THREE.PerspectiveCamera(),element);
+  let rejectFirst;element.requestPointerLock=()=>new Promise((resolve,reject)=>{rejectFirst=reject;});
+  fly.start();fly.stop();element.requestPointerLock=()=>{};fly.start();assert(fly.pending);
+  rejectFirst(new DOMException('Denied','NotAllowedError'));await Promise.resolve();
+  assert(fly.pending);assert.equal(fly.error,'');
+  document.pointerLockElement=element;document.dispatch('pointerlockchange');assert(fly.active);
+  fly.dispose();
+});
+
+test('missed native lock events recover from actual browser state and restore the dock on unlock',()=>{
+  installDOM();const element=new Element(),rig=createCameraController(createReferenceCamera(config),element);
+  element.requestPointerLock=()=>{};
+  const ui=bindSceneUI({renderer:{domElement:element},cameraRig:rig,refCamera:rig.camera,model:{interactive:[]},sound:{},render(){}});
+  document.getElementById('info').onclick();assert(ui.getState().infoVisible);
+  document.getElementById('fly').onclick();assert(rig.fly.pending);assert(!ui.getState().infoVisible);
+  assert.equal(document.getElementById('camera-status-text').textContent,'Capturing mouse…');
+  document.pointerLockElement=element;rig.update(performance.now()+6000);assert(rig.fly.active);assert(document.getElementById('controls-dock').inert);
+  const start=rig.camera.position.clone();window.dispatch('keydown',{code:'KeyW'});rig.update(performance.now()+6100);assert(rig.camera.position.distanceTo(start)>.001);
+  document.pointerLockElement=null;rig.update(performance.now()+6200);assert(!rig.fly.active);assert(rig.controls.enabled);
+  assert(!document.getElementById('controls-dock').inert);assert.equal(element.style.cursor,'');
+  document.getElementById('info').onclick();assert(ui.getState().infoVisible);window.dispatch('keydown',{code:'Escape'});assert(!ui.getState().infoVisible);
+  rig.dispose();
 });
 
 test('the scene fits above the open dock and reacts to its height without changing the lens',()=>{
