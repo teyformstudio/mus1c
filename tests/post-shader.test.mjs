@@ -9,6 +9,8 @@ import {cinematicFinishShader,cinematicBokehFragment} from '../src/cinematic.js'
 import {ShaderLib,PCFShadowMap} from 'three';
 import {makeMaterials} from '../src/materials.js';
 import {installLacquerReflections} from '../src/light-effects.js';
+import {createLavaGlow} from '../src/lava-glow.js';
+import {lavaMaterials} from '../src/lava-materials.js';
 import {installDOM} from './support.mjs';
 
 test('all postprocessing programs compile and link with Three.js generated declarations',t=>{
@@ -22,6 +24,8 @@ test('all postprocessing programs compile and link with Three.js generated decla
     const shader={defines:material.defines,uniforms:{...ShaderLib.physical.uniforms},vertexShader:ShaderLib.physical.vertexShader,fragmentShader:ShaderLib.physical.fragmentShader};
     material.onBeforeCompile(shader);shaders.push([name,shader,surfaceParameters]);
   }
+  const lava=lavaMaterials(.1,.3,.04,materials.chrome),glow=createLavaGlow(.1,.2);
+  for(const [name,material]of [['lava_wax',lava.wax],['lava_liquid',lava.liquid],['lava_pool',lava.pool],['lava_glow',glow.material]])shaders.push([name,material]);
   const result=spawnSync('python3',[fileURLToPath(new URL('./support-gles.py',import.meta.url))],{
     input:JSON.stringify(shaders.map(([name,shader,parameters])=>postShaderSource(shader,name,parameters))),encoding:'utf8',timeout:15000});
   if(result.status===77||result.error?.code==='ENOENT'){t.skip('native EGL compiler unavailable');return;}

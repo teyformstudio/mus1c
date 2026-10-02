@@ -24,6 +24,8 @@ test('the hosted page is complete and its runtime and images are present without
   const home=html.match(/<nav id="menu-home"[^>]*>([\s\S]*?)<\/nav>/)[1];assert.equal((home.match(/<button /g)||[]).length,4);assert(home.includes('Presets')&&home.includes('Information')&&home.includes('Load audio')&&home.includes('Frames'));
   assert(html.includes('<title>mus1c</title>'));assert(html.includes('type="file" accept=".wav,.mp3'));
   for(let slot=0;slot<4;slot++)for(const action of ['save','recall','clear'])assert(html.includes(`id="frame-${slot}-${action}"`));
+  assert(html.includes('id="frames-motion"')&&html.includes('id="tour-play"')&&html.includes('Play loop'));assert(/id="tour-page" hidden/.test(html));
+  assert(!html.includes('id="tour-style"')&&!html.includes('id="tour-speed"'),'camera movement and speed are calculated automatically');
   for(const id of ['camera-menu','camera-panel','reset','focus','compare','sound','fullscreen','photo-texture','wireframe','motion','volume'])assert(!html.includes(`id="${id}"`));
   const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];assert.equal(scripts.length,2);
   const context={window:{}};vm.runInNewContext(scripts[0][2],context);

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+const safeNormals=`vec3 lavaUnit(vec3 value){return value*inversesqrt(max(dot(value,value),1.e-20));}`;
+
 const vertex=`
   varying vec3 vPoint;
   varying vec3 vNormal;
@@ -7,7 +9,7 @@ const vertex=`
   void main(){
     vPoint=position;
     vec4 viewPoint=modelViewMatrix*vec4(position,1.);
-    vNormal=normalize(normalMatrix*normal);
+    vNormal=normalMatrix*normal;vNormal*=inversesqrt(max(dot(vNormal,vNormal),1.e-20));
     vEye=-viewPoint.xyz;
     gl_Position=projectionMatrix*viewPoint;
   }`;
@@ -15,6 +17,7 @@ const vertex=`
 export function lavaMaterials(bottom,top,radius,chrome){
   const centres=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()];
   const wax=new THREE.ShaderMaterial({toneMapped:false,uniforms:{centres:{value:centres},red:{value:new THREE.Color('#ff422b')},orange:{value:new THREE.Color('#ff7936')},yellow:{value:new THREE.Color('#ffc65c')}},vertexShader:vertex,fragmentShader:`
+    ${safeNormals}
     varying vec3 vPoint; varying vec3 vNormal; varying vec3 vEye;
     uniform vec3 centres[3]; uniform vec3 red,orange,yellow;
     void main(){
@@ -22,7 +25,7 @@ export function lavaMaterials(bottom,top,radius,chrome){
       float nearest=100.;for(int i=0;i<3;i++){vec3 d=(vPoint-centres[i])*vec3(1.,1.3,1.);nearest=min(nearest,dot(d,d));}
       for(int i=0;i<3;i++){vec3 d=(vPoint-centres[i])*vec3(1.,1.3,1.);float weight=exp(-(dot(d,d)-nearest)*8.);centre+=centres[i]*weight;weightSum+=weight;}
       centre/=weightSum;
-      vec3 N=normalize(vNormal);float facing=abs(dot(N,normalize(vEye)));
+      vec3 N=lavaUnit(vNormal);float facing=abs(dot(N,lavaUnit(vEye)));
       float below=clamp(.5-(vPoint.y-centre.y)*2.4,0.,1.);
       float internalLight=max(0.,dot(N,normalize(vec3(-.25,-.80,.55))));
       float transmittedRim=pow(1.-facing,1.8)*below;
@@ -40,11 +43,12 @@ export function lavaMaterials(bottom,top,radius,chrome){
       #include <colorspace_fragment>
     }`});
   const liquid=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.BackSide,toneMapped:false,uniforms:{bottom:{value:bottom},top:{value:top},radius:{value:radius-.002},centres:{value:centres},front:{value:0}},vertexShader:vertex,fragmentShader:`
+    ${safeNormals}
     varying vec3 vPoint; varying vec3 vNormal; varying vec3 vEye;
     uniform float bottom,top,front,radius;uniform vec3 centres[3];
     void main(){
       float h=clamp((vPoint.y-bottom)/(top-bottom),0.,1.);
-      float facing=abs(dot(normalize(vNormal),normalize(vEye))),edge=pow(1.-facing,2.4);
+      float facing=abs(dot(lavaUnit(vNormal),lavaUnit(vEye))),edge=pow(1.-facing,2.4);
       vec3 normalizedPoint=vec3(vPoint.x/radius,h*2.-1.,vPoint.z/radius);
       float glow=0.;for(int i=0;i<3;i++){vec3 d=(normalizedPoint-centres[i])*vec3(1.,1.1,1.);glow+=exp(-dot(d,d)*4.2);}
       glow=clamp(glow,0.,1.);

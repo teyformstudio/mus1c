@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {buildCameraRoute,createCameraTour} from './camera-route.js';
 import {createFlyCamera} from './fly-camera.js';
 
 export const inspectionViews={
@@ -39,13 +40,16 @@ export function createCameraController(refCamera,element,room=null){
   const initialPosition=refCamera.position.clone(),forward=new THREE.Vector3(0,0,-1).applyQuaternion(refCamera.quaternion);
   const originalTarget=initialPosition.clone().addScaledVector(forward,refCamera.position.z),originalUp=new THREE.Vector3(0,1,0).applyQuaternion(refCamera.quaternion);
   let transition=null;
+  const events=new THREE.EventDispatcher();
+  function alignControls(){controls.target.copy(camera.position).addScaledVector(new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),.5);}
+  const tour=createCameraTour(camera,{onChange:()=>events.dispatchEvent({type:'tourchange'}),onFinish:()=>{alignControls();events.dispatchEvent({type:'tourfinished'});}});
   const boundary=room?createRoomBoundary(room):()=>false;
   function constrain(){if(boundary(camera.position,controls.target)){camera.lookAt(controls.target);camera.updateMatrixWorld();return true;}return false;}
   camera.up.copy(originalUp);controls.target.copy(originalTarget);controls.update();
   function clearInertia(){controls.enableDamping=false;controls.update();controls.enableDamping=true;}
   let orbitDistance=1;
   const fly=createFlyCamera(camera,element,{constrain:room?createRoomBoundary(room,.030):()=>false,onEnter:()=>{
-    transition=null;clearInertia();orbitDistance=camera.position.distanceTo(controls.target);controls.enabled=false;
+    tour.stop();transition=null;clearInertia();orbitDistance=camera.position.distanceTo(controls.target);controls.enabled=false;
   },onExit:()=>{
     const direction=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
     let distance=THREE.MathUtils.clamp(orbitDistance,.11,3.8);
@@ -63,17 +67,18 @@ export function createCameraController(refCamera,element,room=null){
   function restoreOrbitLimits(){controls.minDistance=.11;controls.minPolarAngle=.08;controls.maxPolarAngle=Math.PI*.56;}
   function place(position,target){clearInertia();camera.position.copy(position);controls.target.copy(target);controls.update();constrain();}
   function goTo(position,target,instant=false){
-    fly.stop();restoreOrbitLimits();camera.fov=refCamera.fov;camera.updateProjectionMatrix();clearInertia();
+    tour.stop();fly.stop();restoreOrbitLimits();camera.fov=refCamera.fov;camera.updateProjectionMatrix();clearInertia();
     if(instant){transition=null;place(position,target);return;}
     transition={from:camera.position.clone(),to:position.clone(),fromTarget:controls.target.clone(),toTarget:target.clone(),start:performance.now()};
   }
   function reset(instant=false){fly.stop();camera.up.copy(originalUp);goTo(initialPosition,originalTarget,instant);}
   function inspect(position,target,fov=refCamera.fov){
-    fly.stop();restoreOrbitLimits();transition=null;camera.up.set(0,1,0);camera.fov=fov;camera.updateProjectionMatrix();
+    tour.stop();fly.stop();restoreOrbitLimits();transition=null;camera.up.set(0,1,0);camera.fov=fov;camera.updateProjectionMatrix();
     place(new THREE.Vector3().fromArray(position),new THREE.Vector3().fromArray(target));
   }
   function update(now){
     if(fly.active||fly.pending)return fly.update(now);
+    if(tour.playing){const changed=tour.update(now);alignControls();return changed;}
     if(!controls.enabled&&!transition)return false;
     const transitioning=!!transition;
     if(transition){
@@ -85,10 +90,12 @@ export function createCameraController(refCamera,element,room=null){
   }
   function snapshot(){return {position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),up:camera.up.toArray(),fov:camera.fov};}
   function restore(frame){
-    fly.stop();transition=null;clearInertia();camera.position.fromArray(frame.position);camera.quaternion.fromArray(frame.quaternion);camera.up.fromArray(frame.up);camera.fov=frame.fov;
+    tour.stop();fly.stop();transition=null;clearInertia();camera.position.fromArray(frame.position);camera.quaternion.fromArray(frame.quaternion);camera.up.fromArray(frame.up);camera.fov=frame.fov;
     controls.target.copy(camera.position).addScaledVector(new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),.5);
     camera.updateProjectionMatrix();camera.updateMatrixWorld();
   }
-  controls.addEventListener('start',()=>{transition=null;});
-  return {camera,controls,fly,initialPosition,originalTarget,goTo,reset,inspect,snapshot,restore,update,dispose:()=>{fly.dispose();controls.dispose();},cancel:()=>{transition=null;},get transitioning(){return !!transition;}};
+  function playRoute(route){fly.stop();transition=null;clearInertia();controls.enabled=false;tour.play(route);alignControls();}
+  const suspendTour=()=>tour.suspend();window.addEventListener('blur',suspendTour);document.addEventListener('visibilitychange',suspendTour);
+  controls.addEventListener('start',()=>{tour.stop();transition=null;});
+  return {camera,controls,fly,initialPosition,originalTarget,tour,createRoute:(frames,options={})=>buildCameraRoute(frames,{...options,room}),playRoute,addEventListener:(...args)=>events.addEventListener(...args),goTo,reset,inspect,snapshot,restore,update,dispose:()=>{tour.stop();fly.dispose();controls.dispose();window.removeEventListener('blur',suspendTour);document.removeEventListener('visibilitychange',suspendTour);},cancel:()=>{tour.stop();alignControls();transition=null;},get transitioning(){return !!transition;}};
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {lavaMaterials} from './lava-materials.js';
-import {canvasTexture} from './materials.js';
+import {createLavaGlow} from './lava-glow.js';
 import {MarchingCubes} from 'three/addons/objects/MarchingCubes.js';
 import {createLavaAnimation} from './lava-animation.js';
 import {smallBubblePose} from './lava-physics.js';
@@ -32,8 +32,7 @@ export function buildOrganic(api){
   const wax=new MarchingCubes(40,lavaMat.wax,false,false,16000);wax.name='Continuous flowing and merging lava wax';wax.position.set(0,bottom+height/2,0);wax.scale.set(maxR-.002,height/2,maxR-.002);lava.add(wax);wax.castShadow=false;all.push(wax);
   const waxAnimation=createLavaAnimation(wax,lavaMat.centres,{maxRadius:maxR,topRadius:topR});
   const pool=cylinder(V(0,bottom+.002,0),maxR-.003,.003,lavaMat.pool,'Hot yellow centre and orange edge of the wax pool',lava);pool.castShadow=false;
-  const haloMap=canvasTexture(128,128,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);g.addColorStop(0,'rgba(255,255,255,.24)');g.addColorStop(.40,'rgba(255,255,255,.13)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,w,h);});
-  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:haloMap,color:0xff1548,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));halo.name='Soft local red glow around the liquid';halo.position.set(0,bottom+height*.48,0);halo.scale.set(maxR*3.1,height*1.3,1);lava.add(halo);
+  const halo=createLavaGlow(maxR*3.1,height*1.3);halo.position.set(0,bottom+height*.48,0);lava.add(halo);all.push(halo);
   const lavaLight=new THREE.PointLight(0xff4b0a,.083,.72,2);lavaLight.position.copy(lavaPos).add(V(0,bottom+.01,0));scene.add(lavaLight);
   const wallGlow=new THREE.SpotLight(0xff304b,.15,.9,.55,.85,2);wallGlow.position.copy(lavaPos).add(V(0,bottom+height*.42,-.025));wallGlow.target.position.copy(api.roomCorner).setY(bottom+height*.43);scene.add(wallGlow,wallGlow.target);
   // Low energy diffuse fills approximate coloured bounce. Unlike a one-sided

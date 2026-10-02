@@ -5,15 +5,15 @@ import {bindProjectInfo} from './project-info.js';
 export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,render}){
   const {camera,controls,fly,initialPosition,originalTarget}=cameraRig;
   const presets=[0,1,2,3,4,5,6,7];
-  const ids=['scene-menu','menu-backdrop','menu-panel','menu-title','menu-back','menu-home','presets-menu','presets-page','info-page','audio-menu','audio-page','audio-choose','audio-file','audio-name','audio-details','audio-error','frames-menu','frames-page','frame-status','interaction-cursor','resume','camera-reticle','camera-status','camera-status-text','camera-open-tab','interface','info',...presets.map(preset=>`preset-${preset}`),...[0,1,2,3].flatMap(slot=>['save','recall','clear','state'].map(action=>`frame-${slot}-${action}`))];
+  const ids=['scene-menu','menu-backdrop','menu-panel','menu-title','menu-back','menu-home','presets-menu','presets-page','info-page','audio-menu','audio-page','audio-choose','audio-file','audio-name','audio-details','audio-error','frames-menu','frames-page','frame-status','frames-motion','tour-page','tour-summary','tour-play','tour-error','interaction-cursor','resume','camera-reticle','camera-status','camera-status-text','camera-open-tab','interface','info',...presets.map(preset=>`preset-${preset}`),...[0,1,2,3].flatMap(slot=>['save','recall','clear','state'].map(action=>`frame-${slot}-${action}`))];
   const ui=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
   const information=bindProjectInfo(),frames=createCameraFrames(cameraRig);
-  let menuOpen=false,page='home',unlockTime=-Infinity;
+  let preparedRoute=null,returnPage='tour',menuOpen=false,page='home',unlockTime=-Infinity;
   function syncInterface(){
     ui.interface.classList.toggle('fly-mode',fly.active);document.body?.classList.toggle('fly-mode',fly.active);
     ui['scene-menu'].hidden=!menuOpen;ui['menu-panel'].inert=fly.active||fly.pending;
-    ui['menu-home'].hidden=page!=='home';ui['presets-page'].hidden=page!=='presets';ui['info-page'].hidden=page!=='info';ui['audio-page'].hidden=page!=='audio';ui['frames-page'].hidden=page!=='frames';
-    ui['menu-title'].textContent=page==='home'?'mus1c':({presets:'Presets',info:'Information',audio:'Load audio',frames:'Frames'})[page];
+    ui['menu-home'].hidden=page!=='home';ui['presets-page'].hidden=page!=='presets';ui['info-page'].hidden=page!=='info';ui['audio-page'].hidden=page!=='audio';ui['frames-page'].hidden=page!=='frames';ui['tour-page'].hidden=page!=='tour';
+    ui['menu-title'].textContent=page==='home'?'mus1c':({presets:'Presets',info:'Information',audio:'Load audio',frames:'Frames',tour:'Camera motion'})[page];
     ui['menu-back'].hidden=page==='home';ui['presets-menu'].setAttribute('aria-expanded',String(menuOpen&&page==='presets'));
     ui['camera-reticle'].hidden=!fly.active||fly.interacting;ui['interaction-cursor'].hidden=!fly.active||!fly.interacting;
     ui['camera-status-text'].textContent=fly.errorReason==='sandbox'?'Mouse capture is blocked in this view.':fly.errorReason==='unsupported'?'Mouse capture is unavailable in this browser.':fly.errorReason==='timeout'?'Mouse capture timed out. Click to retry.':'Mouse capture was denied. Click to retry.';
@@ -28,6 +28,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     if(next==='presets')ui[`preset-${cinematic?.preset??0}`].focus?.({preventScroll:true});
     else if(next==='audio')ui['audio-choose'].focus?.({preventScroll:true});
     else if(next==='frames')ui['frame-0-save'].focus?.({preventScroll:true});
+    else if(next==='tour')ui['tour-play'].focus?.({preventScroll:true});
     else if(next==='info')ui['menu-back'].focus?.({preventScroll:true});
     else ui['presets-menu'].focus?.({preventScroll:true});
   }
@@ -41,13 +42,13 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
   }
   ui.resume.onclick=capture;ui['menu-backdrop'].onclick=capture;
   renderer.domElement.addEventListener('click',event=>{
-    if(event.button===0&&!fly.active&&!fly.pending&&!menuOpen){event.stopPropagation();capture();}
+    if(event.button===0&&!cameraRig.tour?.playing&&!fly.active&&!fly.pending&&!menuOpen){event.stopPropagation();capture();}
   },true);
   ui['presets-menu'].onclick=()=>{if(menuOpen&&!fly.active&&!fly.pending)setPage('presets');};
   ui['audio-menu'].onclick=()=>{if(menuOpen)setPage('audio');};
   ui['frames-menu'].onclick=()=>{if(menuOpen){syncFrames();setPage('frames');}};
   ui.info.onclick=()=>{if(menuOpen&&!fly.active&&!fly.pending)setPage('info');};
-  ui['menu-back'].onclick=()=>{if(menuOpen)setPage('home');};
+  ui['menu-back'].onclick=()=>{if(menuOpen)setPage(page==='tour'?'frames':'home');};
   for(const preset of presets)ui[`preset-${preset}`].onclick=()=>{
     if(!menuOpen||page!=='presets'||fly.active||fly.pending)return;
     cinematic?.setPreset(preset);
@@ -86,10 +87,23 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     }
   }
   for(let slot=0;slot<4;slot++){
-    ui[`frame-${slot}-save`].onclick=()=>{if(!menuOpen||page!=='frames')return;const {persistent}=frames.save(slot);syncFrames();ui['frame-status'].textContent=persistent?`Frame ${slot+1} saved.`:`Frame ${slot+1} saved for this session.`;};
+    ui[`frame-${slot}-save`].onclick=()=>{if(!menuOpen||page!=='frames')return;const {persistent}=frames.save(slot);preparedRoute=null;syncFrames();ui['frame-status'].textContent=persistent?`Frame ${slot+1} saved.`:`Frame ${slot+1} saved for this session.`;};
     ui[`frame-${slot}-recall`].onclick=()=>{if(!menuOpen||page!=='frames')return;if(frames.recall(slot)){controls.enabled=false;render();ui['frame-status'].textContent=`Frame ${slot+1} restored.`;}};
-    ui[`frame-${slot}-clear`].onclick=()=>{if(!menuOpen||page!=='frames')return;frames.clear(slot);syncFrames();ui['frame-status'].textContent=`Frame ${slot+1} cleared.`;};
+    ui[`frame-${slot}-clear`].onclick=()=>{if(!menuOpen||page!=='frames')return;frames.clear(slot);preparedRoute=null;syncFrames();ui['frame-status'].textContent=`Frame ${slot+1} cleared.`;};
   }
+  function prepareRoute(){
+    const settings={mode:'auto',loop:true,speed:.08,target:model.focus?.toArray()??[0,.1,0]};
+    try{
+      preparedRoute=cameraRig.createRoute(frames.export(),settings);
+      const details=preparedRoute.audit(),moves=[...new Set(details.segments.map(segment=>segment.kind))].join(' · ');
+      ui['tour-summary'].textContent=`${moves} · ${details.duration.toFixed(1)} s loop`;
+      ui['tour-error'].hidden=true;ui['tour-play'].disabled=false;
+    }catch(error){preparedRoute=null;ui['tour-summary'].textContent='';ui['tour-error'].textContent=error.message;ui['tour-error'].hidden=false;ui['tour-play'].disabled=true;}
+  }
+  ui['frames-motion'].onclick=()=>{if(!menuOpen||page!=='frames')return;prepareRoute();setPage('tour');};
+  ui['tour-play'].onclick=()=>{if(!menuOpen||page!=='tour'||!preparedRoute)return;const route=preparedRoute;returnPage='tour';setMenu(false);cameraRig.playRoute(route);render();};
+  cameraRig.addEventListener?.('tourchange',syncInterface);
+  cameraRig.addEventListener?.('tourfinished',()=>{setMenu(true);syncFrames();setPage(returnPage);});
   function syncAudio(){
     const track=sound.trackInfo;ui['audio-name'].textContent=track?.name??'No audio selected';
     ui['audio-details'].textContent=track?`${Math.floor(track.duration/60)}:${String(Math.floor(track.duration%60)).padStart(2,'0')} · Local file`:'WAV or MP3 · Stays on your device';
@@ -121,7 +135,8 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
       event.preventDefault();
       // Native Esc can unlock before delivering its key event; keep that first menu open.
       if(event.repeat||menuOpen&&performance.now()-unlockTime<220)return;
-      if(menuOpen&&page!=='home')setPage('home');else setMenu(!menuOpen);return;
+      if(cameraRig.tour?.playing){cameraRig.cancel();setMenu(true);setPage(returnPage);return;}
+      if(menuOpen&&page!=='home')setPage(page==='tour'?'frames':'home');else setMenu(!menuOpen);return;
     }
     if(menuOpen&&event.code==='Tab'){
       const targets=Array.from(ui['menu-panel'].querySelectorAll?.('button,a[href]')??[]).filter(node=>!node.hidden&&!node.disabled&&node.getClientRects().length);
@@ -132,5 +147,5 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     }
   });
   syncInterface();
-  return {reset,focus,syncTransport,getCapturePlan:()=>({version:1,style:{preset:cinematic?.preset??0,...cinematic?.audit()},camera:cameraRig.snapshot(),frames:frames.export(),audio:sound.trackInfo,renderSource:'postprocessed-canvas'}),getState:()=>({comparing:false,photoEnabled:true,wireframe:false,infoVisible:menuOpen&&information.visible,menu:menuOpen?'scene':null,menuPage:menuOpen?page:null,visualPreset:cinematic?.preset??0,cameraMode:fly.active?(fly.interacting?'interact':'fly'):menuOpen?'menu':'ready',mouseInput:fly.inputMode})};
+  return {reset,focus,syncTransport,getCapturePlan:()=>({version:1,style:{preset:cinematic?.preset??0,...cinematic?.audit()},camera:cameraRig.snapshot(),frames:frames.export(),motion:preparedRoute?.audit()??null,audio:sound.trackInfo,renderSource:'postprocessed-canvas'}),getState:()=>({comparing:false,photoEnabled:true,wireframe:false,infoVisible:menuOpen&&information.visible,menu:menuOpen?'scene':null,menuPage:menuOpen?page:null,visualPreset:cinematic?.preset??0,cameraMode:cameraRig.tour?.playing?'tour':fly.active?(fly.interacting?'interact':'fly'):menuOpen?'menu':'ready',mouseInput:fly.inputMode})};
 }
