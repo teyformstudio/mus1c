@@ -4,6 +4,11 @@ const vec=value=>new THREE.Vector3().fromArray(value),quat=value=>new THREE.Quat
 function frame(position,target=[0,.1,0],fov=35){const camera=new THREE.PerspectiveCamera(fov);camera.position.fromArray(position);camera.lookAt(vec(target));return {position,quaternion:camera.quaternion.toArray(),up:[0,1,0],fov};}
 function rates(route,fps=120){let previous=route.sample(0),minimum=Infinity,maximum=0,maxTurn=0;for(let time=1/fps;time<route.duration;time+=1/fps){const current=route.sample(time),speed=vec(current.position).distanceTo(vec(previous.position))*fps;minimum=Math.min(minimum,speed);maximum=Math.max(maximum,speed);maxTurn=Math.max(maxTurn,quat(current.quaternion).angleTo(quat(previous.quaternion))*fps);previous=current;}return {minimum,maximum,maxTurn};}
 const room={roomCorner:[-.4,0,-.5],roomYaw:0};
+test('a fifteen-percent faster pace scales the complete loop uniformly without changing poses or its smooth joins',()=>{
+  const frames=[frame([.05,.3,1]),frame([.08,.3,1],[1,.3,0]),frame([.9,.7,.1]),frame([.04,.31,1])],original=buildCameraRoute(frames,{room}),faster=buildCameraRoute(frames,{room,pace:1.15});
+  assert(Math.abs(faster.speed/original.speed-1.15)<1e-12);assert(Math.abs(original.duration/faster.duration-1.15)<1e-12);
+  for(let step=0;step<300;step++){const fraction=step/300,a=original.sample(original.duration*fraction),b=faster.sample(faster.duration*fraction);assert(vec(a.position).distanceTo(vec(b.position))<1e-10);assert(quat(a.quaternion).angleTo(quat(b.quaternion))<1e-7);}
+});
 test('sharp reversals and close keys have continuous acceleration and an automatically bounded turn rate',()=>{
   const frames=[frame([.05,.3,1]),frame([.08,.3,1],[1,.3,0]),frame([.9,.7,.1]),frame([.04,.31,1])],route=buildCameraRoute(frames,{room});
   const h=.005,velocity=(a,b)=>vec(b.position).sub(vec(a.position)).divideScalar(h);

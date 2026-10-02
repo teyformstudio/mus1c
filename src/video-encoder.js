@@ -4,7 +4,9 @@ import {registerAacEncoder} from '@mediabunny/aac-encoder';
 export async function createMp4Encoder({canvas,width,height,fps,duration,sampleRate,channels,writable},{Canvas=CanvasSource,canVideo=canEncodeVideo}={}){
   const videoQuality=new Quality({bitrate:8_000_000}),audioQuality=new Quality({bitrate:320_000});
   if(!await canVideo('avc',{width,height,frameRate:fps,quality:videoQuality}))throw new Error('MP4 encoding is unavailable in this browser. Try Chrome, Edge or Safari.');
-  if(!await canEncodeAudio('aac',{numberOfChannels:channels,sampleRate,quality:audioQuality}))registerAacEncoder();
+  // Always use the same PCM -> AAC encoder. Native browser AAC implementations
+  // differ; the software path is deterministic for levels and channel layout.
+  registerAacEncoder();
   if(!await canEncodeAudio('aac',{numberOfChannels:channels,sampleRate,quality:audioQuality}))throw new Error('This audio format cannot be encoded.');
   // A seekable disk target avoids retaining a full-length movie in memory.
   // BufferTarget is the fallback for browsers without the save picker.

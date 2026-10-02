@@ -4,7 +4,7 @@ import {bindSceneUI} from '../src/scene-ui.js';import {createCameraController} f
 const buffer={numberOfChannels:2,length:8,sampleRate:8,getChannelData:c=>Float32Array.from({length:8},(_,i)=>(c?-.5:.25)+i*.01)};
 test('duration presets preserve full audio length, sample copying preserves levels and channels across loops, and dimensions stay even',()=>{
   for(const value of [30,60,90])assert.equal(exportDuration(value,{duration:12}),value);assert.equal(exportDuration('full',{duration:83.137}),83.137);assert.throws(()=>exportDuration(10,{duration:12}));assert.throws(()=>exportDuration(30,null));
-  const slice=audioSlice(buffer,6,5);assert.deepEqual([...slice.data],[...buffer.getChannelData(0).slice(6),...buffer.getChannelData(0).slice(0,3),...buffer.getChannelData(1).slice(6),...buffer.getChannelData(1).slice(0,3)]);assert.equal(slice.timestamp,.75);
+  const slice=audioSlice(buffer,6,5);assert.deepEqual([...slice.data],[6,7,0,1,2].flatMap(index=>[buffer.getChannelData(0)[index],buffer.getChannelData(1)[index]]));assert.equal(slice.format,'f32');assert.equal(slice.timestamp,.75);
   for(const aspect of [16/9,4/3,9/16,32/9]){const {width,height}=videoDimensions(aspect);assert(width<=1920&&height<=1080);assert.equal(width%2,0);assert.equal(height%2,0);assert(Math.abs(width/height-aspect)<.004);}
 });
 function fixture({fail=false}={}){

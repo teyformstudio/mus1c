@@ -105,7 +105,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     ui[`frame-${slot}-clear`].onclick=()=>{if(!menuOpen||page!=='frames')return;frames.clear(slot);preparedRoute=null;syncFrames();ui['frame-status'].textContent=`Frame ${slot+1} cleared.`;};
   }
   function prepareRoute(){
-    const settings={mode:'auto',loop:true,speed:.08,target:model.focus?.toArray()??[0,.1,0]};
+    const settings={mode:'auto',loop:true,speed:.08,pace:1.15,target:model.focus?.toArray()??[0,.1,0]};
     try{
       preparedRoute=cameraRig.createRoute(frames.export(),settings);
       const details=preparedRoute.audit(),moves=[...new Set(details.segments.map(segment=>segment.kind))].join(' · ');

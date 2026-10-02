@@ -73,7 +73,7 @@ function makeControls(quaternions,durations,loop){
 
 // Translation is parametrized by metres along a precomputed curve. Rotations
 // use time-aware quaternion tangents, including unequal distances between keys.
-export function buildCameraRoute(input,{mode='auto',speed=.08,room=null,target=[0,.1,0],loop=true}={}){
+export function buildCameraRoute(input,{mode='auto',speed=.08,room=null,target=[0,.1,0],loop=true,pace=1}={}){
   const valid=input.filter(validCameraFrame);
   const same=(a,b)=>v(a.position).distanceToSquared(v(b.position))<=1e-10&&q(a.quaternion).angleTo(q(b.quaternion))<=1e-7&&Math.abs(a.fov-b.fov)<=1e-7;
   const keyframes=valid.filter((frame,index)=>index===0||!same(frame,valid[index-1])).map(frame=>structuredClone(frame));
@@ -126,7 +126,8 @@ export function buildCameraRoute(input,{mode='auto',speed=.08,room=null,target=[
   // Translation therefore retains one speed, rather than braking at that key.
   let curvature=0;
   for(const curve of curves){const length=curve.getLength();let tangent=curve.getTangentAt(0);for(let step=1;step<=256;step++){const nextTangent=curve.getTangentAt(step/256);curvature=Math.max(curvature,tangent.angleTo(nextTangent)*256/Math.max(length,1e-9));tangent=nextTangent;}}
-  const stretch=Math.max(1,maxRate/.22,Math.sqrt(maxAcceleration/.10),Math.sqrt(curvature*speed*speed/.025));durations.forEach((duration,index)=>{durations[index]=duration*stretch;});controls=makeControls(quaternions,durations,loop);
+  pace=clamp(Number(pace)||1,.5,1.25);
+  const stretch=Math.max(1,maxRate/.22,Math.sqrt(maxAcceleration/.10),Math.sqrt(curvature*speed*speed/.025))/pace;durations.forEach((duration,index)=>{durations[index]=duration*stretch;});controls=makeControls(quaternions,durations,loop);
   let duration=0;segments.forEach((segment,index)=>{segment.start=duration;segment.duration=durations[index];duration+=segment.duration;});
   const sampleQuaternion=new THREE.Quaternion(),samplePosition=new THREE.Vector3();
   function sample(seconds){

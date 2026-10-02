@@ -13,10 +13,10 @@ export function videoDimensions(aspect){
 export function audioSlice(buffer,start,count){
   const channels=buffer.numberOfChannels,data=new Float32Array(count*channels);
   for(let channel=0;channel<channels;channel++){
-    const source=buffer.getChannelData(channel);let copied=0;
-    while(copied<count){const offset=(start+copied)%buffer.length,length=Math.min(count-copied,buffer.length-offset);data.set(source.subarray(offset,offset+length),channel*count+copied);copied+=length;}
+    const source=buffer.getChannelData(channel);
+    for(let index=0;index<count;index++)data[index*channels+channel]=source[(start+index)%buffer.length];
   }
-  return {data,numberOfChannels:channels,sampleRate:buffer.sampleRate,format:'f32-planar',timestamp:start/buffer.sampleRate};
+  return {data,numberOfChannels:channels,sampleRate:buffer.sampleRate,format:'f32',timestamp:start/buffer.sampleRate};
 }
 function audioLevel(buffer,time){
   const source=buffer.getChannelData(0),start=Math.floor(time*buffer.sampleRate)%buffer.length;let sum=0;
@@ -61,7 +61,7 @@ export function createVideoExporter({renderer,cameraRig,loop,sound,model,onState
           const videoPromise=encoder.addVideo(seconds,frameDuration);
           void videoPromise.catch(()=>{});
           const until=Math.min(audioFrames,Math.round((seconds+frameDuration)*buffer.sampleRate));
-          while(audioPosition<until){const length=Math.min(4096,until-audioPosition);await encoder.addAudio(audioSlice(buffer,audioPosition,length));audioPosition+=length;check();}
+          while(until-audioPosition>=1024||(index===count-1&&audioPosition<until)){const length=Math.min(1024,until-audioPosition);await encoder.addAudio(audioSlice(buffer,audioPosition,length));audioPosition+=length;check();}
           await videoPromise;check();
           if(index%3===0){emit({phase:'encoding',progress:(index+1)/count});await yieldFrame();}
         }
