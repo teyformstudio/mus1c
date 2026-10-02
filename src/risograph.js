@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-// A procedural two-plate print. Scene lighting controls ink density rather
-// than screen brightness; paper, screens and registration need no textures.
+// A procedural dark two-plate print. Bright neutral source surfaces remain
+// white while the paper, ink screens and engraving marks are inverted.
 export const risographShader={
   uniforms:{tDiffuse:{value:null},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},paperTime:{value:0}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -46,6 +46,14 @@ export const risographShader={
       colour*=1.-hatch*.12*smoothstep(.35,.8,shade)-cross*.07*smoothstep(.68,.95,shade);
       float scuff=smoothstep(.986,.999,hash(floor(paperPoint*.55)+vec2(8.,21.)));
       colour=mix(colour,paper,scuff*.32);
+      // Invert the finished print, including both halftone screens and hatch marks.
+      // A darker magenta bias keeps the plate contours luminous on dark paper.
+      colour=pow(1.-clamp(colour,0.,1.),vec3(1.35,1.55,1.35))*vec3(.82,.72,.94);
+      vec3 source=sampleInk(vUv);
+      float high=max(source.r,max(source.g,source.b)),low=min(source.r,min(source.g,source.b));
+      float saturation=(high-low)/max(high,.001);
+      float preserveWhite=smoothstep(.52,.78,low)*(1.-smoothstep(.14,.36,saturation));
+      colour=mix(colour,vec3(.97,.97,.96)*(1.-fibre*.009),preserveWhite);
       gl_FragColor=vec4(clamp(colour,0.,1.),1.);
     }`
 };

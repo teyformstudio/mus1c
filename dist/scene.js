@@ -4393,6 +4393,14 @@ totalEmissiveRadiance*=vLedPower;`)},p.customProgramCacheKey=()=>"instanced-ambe
       colour*=1.-hatch*.12*smoothstep(.35,.8,shade)-cross*.07*smoothstep(.68,.95,shade);
       float scuff=smoothstep(.986,.999,hash(floor(paperPoint*.55)+vec2(8.,21.)));
       colour=mix(colour,paper,scuff*.32);
+      // Invert the finished print, including both halftone screens and hatch marks.
+      // A darker magenta bias keeps the plate contours luminous on dark paper.
+      colour=pow(1.-clamp(colour,0.,1.),vec3(1.35,1.55,1.35))*vec3(.82,.72,.94);
+      vec3 source=sampleInk(vUv);
+      float high=max(source.r,max(source.g,source.b)),low=min(source.r,min(source.g,source.b));
+      float saturation=(high-low)/max(high,.001);
+      float preserveWhite=smoothstep(.52,.78,low)*(1.-smoothstep(.14,.36,saturation));
+      colour=mix(colour,vec3(.97,.97,.96)*(1.-fibre*.009),preserveWhite);
       gl_FragColor=vec4(clamp(colour,0.,1.),1.);
     }`};var Za=Object.freeze({distance:.8,halfRange:.08}),Od={uniforms:{tDiffuse:{value:null},time:{value:0},grain:{value:.021},grainPixel:{value:1.25},vignette:{value:.055}},vertexShader:"varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:`
     uniform sampler2D tDiffuse;uniform float time,grain,grainPixel,vignette;varying vec2 vUv;
