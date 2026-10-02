@@ -74,6 +74,7 @@ export function createCameraController(refCamera,element,room=null){
   }
   function update(now){
     if(fly.active||fly.pending)return fly.update(now);
+    if(!controls.enabled&&!transition)return false;
     const transitioning=!!transition;
     if(transition){
       const t=Math.min(1,(now-transition.start)/420),smooth=t*t*(3-2*t);

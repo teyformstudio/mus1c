@@ -22,7 +22,6 @@ export function createRenderer(){
 }
 
 export function createResolutionController(renderer,viewport,camera){
-  const dock=document.getElementById('controls-dock');
   let width=0,height=0,ratio=0,lastMovement=-Infinity;
   function apply(now,moving){
     if(moving)lastMovement=now;
@@ -31,15 +30,11 @@ export function createResolutionController(renderer,viewport,camera){
     if(next!==ratio){ratio=next;renderer.setPixelRatio(ratio);}
   }
   function resize(){
-    const dockHeight=dock?.offsetHeight||0,availableHeight=Math.max(1,window.innerHeight-dockHeight);
-    width=Math.max(1,window.innerWidth);height=availableHeight;
-    viewport.style.bottom=dockHeight+'px';
-    document.documentElement?.style.setProperty('--dock-height',dockHeight+'px');
+    width=Math.max(1,window.innerWidth);height=Math.max(1,window.innerHeight);
     viewport.style.width=width+'px';viewport.style.height=height+'px';
     apply(performance.now(),false);renderer.setSize(Math.round(width),Math.round(height));
     camera.aspect=width/height;camera.updateProjectionMatrix();
   }
   window.addEventListener('resize',resize);resize();
-  if(typeof ResizeObserver!=='undefined'&&dock)new ResizeObserver(resize).observe(dock);
   return {update:apply,get pixelRatio(){return ratio;},get pixels(){return Math.round(width*height*ratio*ratio);}};
 }

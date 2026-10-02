@@ -19,7 +19,7 @@ async function start(){
   const renderer=createRenderer();
   RectAreaLightUniformsLib.init();
   viewport.appendChild(renderer.domElement);
-  renderer.domElement.setAttribute('aria-label','Interactive 3D scene with a Sharp QT88 tape recorder. Drag to orbit; use the Camera button below for WASD and mouse controls.');
+  renderer.domElement.setAttribute('aria-label','Interactive Sharp QT88 room. Click to capture the mouse and explore with WASD. Press Esc to open the menu.');
   renderer.domElement.tabIndex=-1;
   renderer.domElement.setAttribute('role','img');
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x090709);

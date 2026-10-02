@@ -5,53 +5,62 @@
 <title>Sharp QT88 — 3D scene</title>
 <meta name="description" content="An interactive Sharp QT88 room with cinematic lighting, painted presets and a free camera.">
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090709;color:#dde5f7;font-family:Inter,Arial,sans-serif}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:2px solid #a7cbff;outline-offset:3px}[hidden]{display:none!important}
-#viewport{position:absolute;inset:0;margin:auto;overflow:hidden;background:#090709;touch-action:none}canvas{display:block;touch-action:none}#loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#090709;z-index:5;font-size:16px;color:#d3bec9}.loader-ring{width:30px;height:30px;border:1px solid #493541;border-top-color:#f18b49;border-radius:50%;margin:0 auto 16px;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
-#interface{position:fixed;inset:0;pointer-events:none;z-index:3}.identity{position:absolute;left:max(24px,env(safe-area-inset-left));top:max(23px,env(safe-area-inset-top));display:flex;align-items:center;gap:13px;text-shadow:0 2px 10px #000}.identity strong{font-size:15px;font-weight:500;letter-spacing:.13em}.identity span{font-size:12px;color:#d3bdb9;letter-spacing:.03em;border-left:1px solid #a38b7655;padding-left:13px}
-#controls-dock{position:absolute;inset:auto 0 0;pointer-events:auto;padding:8px max(16px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-bottom));border-top:1px solid #899dcc24;background:#0b0d15ee;backdrop-filter:blur(18px)}.toolbar{display:flex;align-items:center;justify-content:center;gap:8px}.toolbar button,.dock-panel button{background:#1b2031;border:1px solid #8498c544;border-radius:7px;min-height:38px;padding:7px 16px;font-size:14px;white-space:nowrap}.toolbar button{min-width:112px}.toolbar button:hover,.dock-panel button:hover,.toolbar button[aria-expanded=true],.toolbar button[aria-pressed=true],.dock-panel button[aria-pressed=true]{background:#344c78}
-.dock-panel{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);width:min(350px,calc(100vw - 24px));padding:12px;background:#101625f5;border:1px solid #92add53b;border-radius:12px;box-shadow:0 8px 30px #0007;backdrop-filter:blur(18px);display:grid;gap:7px}.dock-panel button{text-align:left}.presets-panel{width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 100px);overflow-y:auto}
-#fly-hint,#camera-status{position:absolute;left:16px;right:16px;text-align:center;bottom:calc(var(--dock-height,55px) + 12px);color:#e3cfc4;text-shadow:0 2px 7px #000;line-height:1.6;font-size:14px}.fly-mode #controls-dock{pointer-events:none;opacity:.42}body.fly-mode,body.fly-mode *{cursor:none!important}
-#camera-open-tab{display:block;color:#a7cbff;pointer-events:auto}#project-info{position:absolute;top:65px;right:max(20px,env(safe-area-inset-right));width:min(305px,calc(100vw - 32px));padding:14px 16px;border:1px solid #8498c533;border-radius:9px;background:#0b0d15ed;font-size:12px;line-height:1.7;box-shadow:0 8px 28px #0005}#project-info dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0}#project-info dt{color:#9dabc4}#project-info dd{margin:0;text-align:right;overflow-wrap:anywhere}
-@media(max-width:600px){.identity{left:17px;top:18px;gap:10px}.identity strong{font-size:13px}.identity span{font-size:12px;padding-left:10px}#controls-dock{padding-left:8px;padding-right:8px}.dock-panel{width:min(320px,calc(100vw - 24px))}.dock-panel button{padding:7px 9px}#fly-hint{font-size:12px}}
+:root{--ui-bg:#11141ded;--ui-text:#eff1f8;--ui-muted:#9fa7b9;--ui-border:#ffffff14;--ui-accent:#adb9ff;--ui-selected:#abb9ff1b}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090709;color:var(--ui-text);font-family:Inter,Arial,sans-serif}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,a:focus-visible{outline:2px solid var(--ui-accent);outline-offset:3px}[hidden]{display:none!important}
+#viewport{position:absolute;inset:0;overflow:hidden;background:#090709;touch-action:none}canvas{display:block;touch-action:none}#loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#090709;z-index:5;font-size:16px;color:#d3bec9}.loader-ring{width:30px;height:30px;border:1px solid #493541;border-top-color:#f18b49;border-radius:50%;margin:0 auto 16px;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+#interface{position:fixed;inset:0;pointer-events:none;z-index:3}.identity{position:absolute;left:max(24px,env(safe-area-inset-left));top:max(23px,env(safe-area-inset-top));font-size:12px;font-weight:500;letter-spacing:.16em;color:#e3ddd5aa;text-shadow:0 2px 10px #000}
+#entry-hint{position:absolute;bottom:max(28px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);text-align:center;padding:11px 18px;border:1px solid #ffffff16;border-radius:40px;background:#11131bcc;box-shadow:0 6px 24px #0003;line-height:1.5;font-size:14px}#entry-hint span{display:block;color:var(--ui-muted);font-size:12px;margin-top:2px}kbd{font:inherit;font-size:12px;padding:3px 6px;border:1px solid #ffffff20;border-radius:5px;color:#c8cede;background:#ffffff05}
+#escape-hint{position:absolute;top:max(23px,env(safe-area-inset-top));right:max(24px,env(safe-area-inset-right));color:#e3ddd5aa;font-size:12px;text-shadow:0 2px 10px #000}#camera-reticle{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#ffffffb0;box-shadow:0 0 0 1px #0005}
+#scene-menu{position:absolute;inset:0;display:grid;place-items:center;padding:24px;pointer-events:auto}#menu-backdrop{position:absolute;inset:0;background:#05070d80}#menu-panel{position:relative;display:flex;flex-direction:column;width:min(480px,100%);max-height:calc(100dvh - 48px);overflow:hidden;padding:26px;border:1px solid #ffffff20;border-radius:20px;background:var(--ui-bg);box-shadow:0 24px 100px #0008;backdrop-filter:blur(18px);animation:menu-in .16s ease-out}.menu-heading,.menu-footer{flex-shrink:0}.menu-content{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}@keyframes menu-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.menu-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}.menu-heading h1{font-size:22px;font-weight:500;letter-spacing:-.03em;margin:0}.menu-heading span{display:block;font-size:12px;color:var(--ui-muted);letter-spacing:.09em;margin-bottom:5px}.section-label{margin:0 0 11px;font-size:12px;font-weight:500;color:var(--ui-muted);letter-spacing:.08em;text-transform:uppercase}
+#presets-panel{display:grid;grid-template-columns:1fr 1fr;gap:8px}.preset{display:flex;align-items:center;gap:11px;min-height:57px;padding:10px 11px;text-align:left;font-size:14px;line-height:1.4;border:1px solid var(--ui-border);border-radius:10px;background:#ffffff03;transition:background .15s,border-color .15s}.preset:hover{background:#ffffff08;border-color:#ffffff28}.preset[aria-pressed=true]{background:var(--ui-selected);border-color:#abb9ff70}.preset-swatch{flex:0 0 20px;width:20px;height:28px;border:1px solid #ffffff24;border-radius:5px;background:linear-gradient(160deg,var(--swatch-a),var(--swatch-b))}.preset[aria-pressed=true] .preset-swatch{box-shadow:0 0 10px #adbbff1c}
+#info{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:20px;padding:15px 0;background:none;border:0;border-top:1px solid var(--ui-border);font-size:14px;text-align:left}#info span{color:var(--ui-muted);font-size:18px;line-height:1}#info[aria-expanded=true] span{transform:rotate(45deg)}#project-info{padding:0 0 16px;font-size:12px;line-height:1.65}#project-info dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0}#project-info dt{color:var(--ui-muted)}#project-info dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.menu-footer{border-top:1px solid var(--ui-border);padding-top:19px}.menu-footer p{margin:0 0 16px;color:var(--ui-muted);font-size:12px;line-height:1.7}.menu-footer p span{white-space:nowrap}#resume{width:100%;min-height:44px;border:1px solid #cbd2ff22;border-radius:10px;background:#c2cbf0;color:#171c2d;font-size:14px;font-weight:500;transition:background .15s}#resume:hover{background:#d2d9f7}
+#camera-status{margin:0 0 16px;padding:12px;font-size:14px;line-height:1.6;color:#f0d2be;background:#dd956d0c;border:1px solid #dd956d24;border-radius:10px}#capture-status{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);padding:10px 16px;border-radius:30px;font-size:14px;background:var(--ui-bg);color:var(--ui-muted)}#camera-open-tab{display:block;color:var(--ui-accent);margin-top:6px}body.fly-mode,body.fly-mode *{cursor:none!important}
+@media(max-width:600px){.identity{left:17px;top:18px}#escape-hint{right:17px;top:18px}#scene-menu{padding:12px}#menu-panel{padding:21px 18px;max-height:calc(100dvh - 24px);border-radius:16px}.menu-heading{margin-bottom:20px}.preset{padding:9px;gap:8px;min-height:59px}.preset-swatch{flex-basis:16px;width:16px;height:25px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media(max-width:600px){.toolbar button{min-width:0;padding:7px 12px}}
 </style>
 </head><body>
 <main id="viewport"></main>
 <div id="loading"><div class="loader-ring"></div><p>Loading scene…</p></div>
 <div id="interface" hidden>
-  <div class="identity"><strong>SHARP QT88</strong><span id="view-label">Free camera</span></div>
-  <div id="fly-hint" hidden>WASD — Move · Mouse — Look · Shift — Faster · Esc — Exit</div>
-  <div id="camera-status" role="status" aria-live="polite" hidden><span id="camera-status-text"></span><a id="camera-open-tab" href="./" target="_blank" rel="noopener" hidden>Open scene in a browser tab</a></div>
-  <aside id="project-info" aria-label="Project information" hidden>
-    <dl>
-      <dt>Requests</dt><dd id="info-iterations"></dd>
-      <dt>Versions</dt><dd id="info-versions"></dd>
-      <dt>Model</dt><dd id="info-model"></dd>
-      <dt>Estimated cost</dt><dd id="info-cost"></dd>
-      <dt>Project size</dt><dd id="info-size"></dd>
-      <dt>Build size</dt><dd id="info-deployment"></dd>
-      <dt>Code lines</dt><dd id="info-lines"></dd>
-      <dt>Scene lines</dt><dd id="info-scene"></dd>
-    </dl>
-  </aside>
-  <section id="controls-dock" aria-label="Scene controls">
-    <div id="presets-panel" class="dock-panel presets-panel" hidden aria-label="Presets">
-      <button id="preset-0" aria-pressed="true">Main</button>
-      <button id="preset-1" aria-pressed="false">1 · Blue / Orange</button>
-      <button id="preset-2" aria-pressed="false">2 · After Midnight</button>
-      <button id="preset-3" aria-pressed="false">3 · Neon Drips</button>
-      <button id="preset-4" aria-pressed="false">4 · Moon Collage</button>
-      <button id="preset-5" aria-pressed="false">5 · Venus Dream</button>
-      <button id="preset-6" aria-pressed="false">6 · Black &amp; White</button>
-      <button id="preset-7" aria-pressed="false">7 · Sci-Fi · Teal &amp; Orange</button>
+  <div class="identity">SHARP QT88</div>
+  <div id="entry-hint">Click to explore<span>WASD · Mouse look · Esc menu</span></div>
+  <div id="escape-hint" hidden><kbd>Esc</kbd> Menu</div>
+  <div id="camera-reticle" aria-hidden="true" hidden></div>
+  <section id="scene-menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" hidden>
+    <div id="menu-backdrop" aria-hidden="true"></div>
+    <div id="menu-panel" tabindex="-1">
+      <header class="menu-heading"><div><span>SHARP QT88</span><h1 id="menu-title">Scene menu</h1></div><kbd>Esc</kbd></header>
+      <div class="menu-content">
+      <h2 class="section-label">Presets</h2>
+      <div id="presets-panel" aria-label="Visual presets">
+        <button class="preset" id="preset-0" aria-pressed="true" style="--swatch-a:#45739f;--swatch-b:#c67441"><span class="preset-swatch" aria-hidden="true"></span><span>Main</span></button>
+        <button class="preset" id="preset-1" aria-pressed="false" style="--swatch-a:#2f66ba;--swatch-b:#f0a147"><span class="preset-swatch" aria-hidden="true"></span><span>1 · Blue / Orange</span></button>
+        <button class="preset" id="preset-2" aria-pressed="false" style="--swatch-a:#8671be;--swatch-b:#cb6f92"><span class="preset-swatch" aria-hidden="true"></span><span>2 · After Midnight</span></button>
+        <button class="preset" id="preset-3" aria-pressed="false" style="--swatch-a:#275cc1;--swatch-b:#ff5f99"><span class="preset-swatch" aria-hidden="true"></span><span>3 · Neon Drips</span></button>
+        <button class="preset" id="preset-4" aria-pressed="false" style="--swatch-a:#93b7a4;--swatch-b:#d4a756"><span class="preset-swatch" aria-hidden="true"></span><span>4 · Moon Collage</span></button>
+        <button class="preset" id="preset-5" aria-pressed="false" style="--swatch-a:#95526f;--swatch-b:#edbd85"><span class="preset-swatch" aria-hidden="true"></span><span>5 · Venus Dream</span></button>
+        <button class="preset" id="preset-6" aria-pressed="false" style="--swatch-a:#353943;--swatch-b:#dddfe6"><span class="preset-swatch" aria-hidden="true"></span><span>6 · Black &amp; White</span></button>
+        <button class="preset" id="preset-7" aria-pressed="false" style="--swatch-a:#1e939a;--swatch-b:#e58b3c"><span class="preset-swatch" aria-hidden="true"></span><span>7 · Sci-Fi · Teal &amp; Orange</span></button>
+      </div>
+      <button id="info" aria-controls="project-info" aria-expanded="false" aria-pressed="false">Information<span aria-hidden="true">+</span></button>
+      <div id="project-info" aria-label="Project information" hidden><dl>
+        <dt>Requests</dt><dd id="info-iterations"></dd>
+        <dt>Versions</dt><dd id="info-versions"></dd>
+        <dt>Model</dt><dd id="info-model"></dd>
+        <dt>Estimated cost</dt><dd id="info-cost"></dd>
+        <dt>Project size</dt><dd id="info-size"></dd>
+        <dt>Build size</dt><dd id="info-deployment"></dd>
+        <dt>Code lines</dt><dd id="info-lines"></dd>
+        <dt>Scene lines</dt><dd id="info-scene"></dd>
+      </dl></div>
+      <div id="camera-status" role="status" aria-live="polite" hidden><span id="camera-status-text"></span><a id="camera-open-tab" href="./" target="_blank" rel="noopener" hidden>Open scene in a browser tab</a></div>
+      </div>
+      <footer class="menu-footer"><p><span>WASD — Move</span> · <span>Mouse — Look</span> · <span>Shift — Faster</span><br>Aim at a recorder button and click to interact.</p><button id="resume">Resume</button></footer>
     </div>
-    <nav class="toolbar" aria-label="Scene controls">
-      <button id="fly" aria-pressed="false" aria-describedby="fly-hint" title="WASD + mouse · Esc — Exit">Camera</button>
-      <button id="presets-menu" aria-controls="presets-panel" aria-expanded="false">Presets</button>
-      <button id="info" aria-controls="project-info" aria-expanded="false" aria-pressed="false">Information</button>
-    </nav>
   </section>
+  <div id="capture-status" role="status" aria-live="polite" hidden>Capturing mouse…</div>
 </div>
 <script>window.SCENE_ASSETS=__ASSETS__;window.PROJECT_INFO=__PROJECT_INFO__;</script>
 __SCENE_RUNTIME__

@@ -4,62 +4,78 @@ import {bindProjectInfo} from './project-info.js';
 export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,render}){
   const {camera,controls,fly,initialPosition,originalTarget}=cameraRig;
   const presets=[0,1,2,3,4,5,6,7];
-  const ids=['fly','fly-hint','camera-status','camera-status-text','camera-open-tab','controls-dock','interface','view-label','presets-menu','presets-panel','info',...presets.map(preset=>`preset-${preset}`)];
+  const ids=['scene-menu','menu-backdrop','menu-panel','resume','entry-hint','escape-hint','camera-reticle','capture-status','camera-status','camera-status-text','camera-open-tab','interface','info',...presets.map(preset=>`preset-${preset}`)];
   const ui=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
   const information=bindProjectInfo(),toggleInformation=ui.info.onclick;
-  let menu=null;
-  function setMenu(value){
-    menu=value;
-    ui['presets-panel'].hidden=menu!=='presets';ui['presets-menu'].setAttribute('aria-expanded',String(menu==='presets'));
+  let menuOpen=false,wasFlying=false,wasPending=false,unlockTime=-Infinity;
+  function syncInterface(){
+    ui.interface.classList.toggle('fly-mode',fly.active);document.body?.classList.toggle('fly-mode',fly.active);
+    ui['scene-menu'].hidden=!menuOpen;ui['menu-panel'].inert=fly.active||fly.pending;
+    ui['entry-hint'].hidden=menuOpen||fly.active||fly.pending;
+    ui['escape-hint'].hidden=!fly.active;ui['camera-reticle'].hidden=!fly.active;
+    ui['camera-status-text'].textContent=fly.pending?'Capturing mouse…':fly.error;
+    ui['camera-status'].hidden=!fly.error;ui['capture-status'].hidden=!fly.pending;
+    ui['camera-open-tab'].hidden=!fly.error||fly.errorReason==='unsupported';
+    controls.enabled=!menuOpen&&!fly.active&&!fly.pending;
   }
-  setMenu(null);
-  ui.info.onclick=()=>{if(fly.active||fly.pending)return;setMenu(null);toggleInformation();};
-  ui['presets-menu'].onclick=()=>{if(!fly.active&&!fly.pending)setMenu(menu==='presets'?null:'presets');};
-  document.addEventListener('pointerdown',e=>{if(!ui['controls-dock'].contains?.(e.target))setMenu(null);});
+  function setMenu(open){
+    menuOpen=open;
+    if(!open)information.close();
+    cameraRig.cancel();syncInterface();
+    if(open)ui[`preset-${cinematic?.preset??0}`].focus?.({preventScroll:true});
+  }
+  function capture(){setMenu(false);fly.start();}
+  ui.resume.onclick=capture;ui['menu-backdrop'].onclick=capture;
+  renderer.domElement.addEventListener('click',event=>{if(event.button===0&&!fly.active&&!fly.pending&&!menuOpen)capture();});
+  ui.info.onclick=()=>{if(!menuOpen||fly.active||fly.pending)return;toggleInformation();};
   for(const preset of presets)ui[`preset-${preset}`].onclick=()=>{
-    if(fly.active||fly.pending)return;
+    if(!menuOpen||fly.active||fly.pending)return;
     cinematic?.setPreset(preset);
     for(const selected of presets)ui[`preset-${selected}`].setAttribute('aria-pressed',String(selected===preset));
-    setMenu(null);render();
+    render();
   };
-  function setViewLabel(text){if(ui['view-label'].textContent!==text)ui['view-label'].textContent=text;}
-  function goTo(position,target,instant=false){setMenu(null);cameraRig.goTo(position,target,instant);controls.enabled=true;}
-  function reset(instant=false){fly.stop();camera.up.set(0,1,0).applyQuaternion(refCamera.quaternion);goTo(initialPosition,originalTarget,instant);setViewLabel('Free camera');}
-  function focus(){fly.stop();camera.up.set(0,1,0);goTo(new THREE.Vector3(-.15,.23,.78),model.focus);setViewLabel('Tape recorder');}
+  function reset(instant=false){
+    fly.stop();setMenu(false);camera.up.set(0,1,0).applyQuaternion(refCamera.quaternion);
+    cameraRig.goTo(initialPosition,originalTarget,instant);
+  }
+  function focus(){fly.stop();setMenu(false);camera.up.set(0,1,0);cameraRig.goTo(new THREE.Vector3(-.15,.23,.78),model.focus);}
   function syncTransport(){sound.sync?.(model.state.audioPlaying,model.state.volume,model.state.balance);if(sound.currentTrack)model.setNowPlaying(sound.currentTrack);}
   function actuate(action,deck=model.state.deck){
     const wasOpen=model.state.lids[deck];model.transport(action,deck);
     void sound.mechanical(action,{deck,opening:!wasOpen&&model.state.lids[deck],closing:wasOpen&&!model.state.lids[deck]});
   }
-  const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;
-  renderer.domElement.addEventListener('pointerdown',e=>{setMenu(null);down=fly.active||fly.pending?null:{x:e.clientX,y:e.clientY};});
-  renderer.domElement.addEventListener('pointercancel',()=>{down=null;});
-  renderer.domElement.addEventListener('pointerup',async e=>{
-    const start=down;down=null;if(!start||fly.active||fly.pending||Math.hypot(e.clientX-start.x,e.clientY-start.y)>5)return;
-    const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);raycaster.setFromCamera(pointer,camera);
+  // Locked input uses a centre ray so the recorder stays operable with a hidden cursor.
+  const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(0,0);
+  fly.addEventListener('interact',async()=>{
+    if(!fly.active||menuOpen)return;
+    raycaster.setFromCamera(pointer,camera);
     const hit=raycaster.intersectObjects(model.interactive,false)[0];if(!hit)return;
     const action=hit.object.userData.action;actuate(action,hit.object.userData.deck??model.state.deck);
     if(action==='play'&&!sound.started)await sound.start();syncTransport();
   });
-  const flyButton=ui.fly,flyHint=ui['fly-hint'],cameraStatus=ui['camera-status'],dock=ui['controls-dock'];
-  flyButton.onclick=()=>{setMenu(null);information.close();fly.start();};
-  let wasFlying=false;
   fly.addEventListener('change',()=>{
-    ui.interface.classList.toggle('fly-mode',fly.active);document.body?.classList.toggle('fly-mode',fly.active);dock.inert=fly.active;
-    flyHint.hidden=!fly.active;flyButton.setAttribute('aria-pressed',String(fly.active));
-    flyHint.textContent='WASD — Move · Mouse — Look · Shift — Faster · Esc — Exit';
-    ui['camera-status-text'].textContent=fly.pending?'Capturing mouse…':fly.error;cameraStatus.hidden=!fly.pending&&!fly.error;
-    ui['camera-open-tab'].hidden=!fly.error||fly.errorReason==='unsupported';controls.enabled=!fly.active&&!fly.pending;
-    if(fly.active){down=null;setMenu(null);setViewLabel('WASD + mouse');}else if(wasFlying)setViewLabel('Free camera');
-    wasFlying=fly.active;
+    if(fly.active){menuOpen=false;information.close();}
+    else if(!fly.pending&&(wasFlying||wasPending||fly.error)){
+      unlockTime=performance.now();setMenu(true);
+    }
+    wasFlying=fly.active;wasPending=fly.pending;syncInterface();
   });
-  controls.addEventListener('start',()=>{cameraRig.cancel();setMenu(null);});
-  controls.addEventListener('change',()=>{if(!cameraRig.transitioning)setViewLabel('Free camera');});
-  window.addEventListener('keydown',e=>{
+  window.addEventListener('keydown',event=>{
     if(fly.active||fly.pending)return;
-    if(e.code==='Escape'){setMenu(null);information.close();return;}
-    if(e.target.matches('input,button,textarea,select')||e.target.isContentEditable)return;
-    if(e.code==='KeyF'){focus();e.preventDefault();}
+    if(event.code==='Escape'){
+      event.preventDefault();
+      // Native Esc can unlock before delivering its key event; keep that first menu open.
+      if(event.repeat||menuOpen&&performance.now()-unlockTime<220)return;
+      setMenu(!menuOpen);return;
+    }
+    if(menuOpen&&event.code==='Tab'){
+      const targets=Array.from(ui['menu-panel'].querySelectorAll?.('button,a[href]')??[]).filter(node=>!node.hidden&&!node.disabled&&node.getClientRects().length);
+      if(!targets.length)return;
+      const first=targets[0],last=targets.at(-1);
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+    }
   });
-  return {reset,focus,syncTransport,getState:()=>({comparing:false,photoEnabled:true,wireframe:false,infoVisible:information.visible,menu,visualPreset:cinematic?.preset??0,cameraMode:fly.active?'fly':'orbit',mouseInput:fly.inputMode})};
+  syncInterface();
+  return {reset,focus,syncTransport,getState:()=>({comparing:false,photoEnabled:true,wireframe:false,infoVisible:menuOpen&&information.visible,menu:menuOpen?'scene':null,visualPreset:cinematic?.preset??0,cameraMode:fly.active?'fly':menuOpen?'menu':'ready',mouseInput:fly.inputMode})};
 }

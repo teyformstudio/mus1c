@@ -30,20 +30,20 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
     if(!pending||active)return;
     if(document.pointerLockElement===element){lockChanged();return;}
     errorReason=reason?.name==='SecurityError'?'sandbox':reason?.name==='NotAllowedError'?'denied':reason==='timeout'?'timeout':'unavailable';
-    error=errorReason==='sandbox'?'Pointer lock is blocked in this embedded view. Open the scene in its own browser tab and click Camera.'
-      :errorReason==='timeout'?'Mouse capture timed out. Click Camera to try again.'
-      :'Mouse capture was denied. Open the scene in its own browser tab and click Camera. Dragging and zooming remain available.';
+    error=errorReason==='sandbox'?'Mouse capture is blocked in this embedded view. Open the scene in its own browser tab and click to explore.'
+      :errorReason==='timeout'?'Mouse capture timed out. Choose Resume to try again.'
+      :'Mouse capture was denied. Open the scene in its own browser tab and click to explore.';
     finish();
   }
   function start(){
     if(active||pending)return;
     error='';errorReason=null;
-    if(typeof element.requestPointerLock!=='function'){errorReason='unsupported';error='This browser does not support pointer lock. Drag the scene to orbit and use the wheel to zoom.';notify();return;}
+    if(typeof element.requestPointerLock!=='function'){errorReason='unsupported';error='Mouse capture is unavailable in this browser.';notify();return;}
     const id=++requestId;
     try{window.focus?.();}catch{/* A host may forbid focusing the embedded window. */}
     element.focus?.({preventScroll:true});
     pending=true;requestDeadline=performance.now()+5000;notify();
-    // Called synchronously by the Camera click to retain browser user activation.
+    // Called synchronously by a scene or Resume click to retain browser user activation.
     try{
       const request=element.requestPointerLock();
       if(typeof request?.then==='function')request.then(()=>{if(id===requestId)lockChanged();},reason=>{if(id===requestId)fail(reason);});
@@ -74,7 +74,11 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
     }
   }
   const keyDown=event=>keyChanged(event,true),keyUp=event=>keyChanged(event,false),hidden=()=>{if(document.hidden)stop();};
-  const blockPointer=event=>{if(active||pending){event.preventDefault();event.stopImmediatePropagation();}};
+  const blockPointer=event=>{
+    if(!active&&!pending)return;
+    event.preventDefault();event.stopImmediatePropagation();
+    if(active&&document.pointerLockElement===element&&event.type==='pointerdown'&&event.button===0)events.dispatchEvent({type:'interact'});
+  };
   document.addEventListener('pointerlockchange',lockChanged);
   document.addEventListener('pointerlockerror',fail);
   document.addEventListener('mousemove',mouseMoved);
