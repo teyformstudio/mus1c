@@ -15,6 +15,11 @@ import {installLacquerReflections} from '../src/light-effects.js';
 import {createLavaGlow} from '../src/lava-glow.js';
 import {lavaMaterials} from '../src/lava-materials.js';
 import {installDOM} from './support.mjs';
+import {buildRoom} from '../src/room.js';
+import {geometryTools} from '../src/geometry.js';
+import {createReferenceCamera} from '../src/camera.js';
+import config from '../src/calibration.json' with {type:'json'};
+import {Scene} from 'three';
 
 test('all postprocessing programs compile and link with Three.js generated declarations',t=>{
   if(process.platform!=='linux'){t.skip('native EGL verifier requires Linux');return;}
@@ -23,9 +28,10 @@ test('all postprocessing programs compile and link with Three.js generated decla
     ['bloom_input',{...LuminosityHighPassShader,fragmentShader:withFiniteHDRInput(LuminosityHighPassShader.fragmentShader)}],
     ['output',{...OutputShader,defines:{ACES_FILMIC_TONE_MAPPING:1,SRGB_TRANSFER:1},fragmentShader:withFiniteHDRInput(OutputShader.fragmentShader)},{isRawShaderMaterial:true}]];
   installDOM();const materials=makeMaterials(),lacquer=installLacquerReflections(materials.wood);
+  const api=geometryTools({scene:new Scene(),refCamera:createReferenceCamera(config),config,mat:materials});api.roomYaw=config.roomYaw;buildRoom(api);
   const surfaceParameters={shaderType:'MeshPhysicalMaterial',numDirLights:1,numPointLights:2,numSpotLights:1,numRectAreaLights:1,numHemiLights:1,
     numSpotLightShadows:1,shadowMapEnabled:true,shadowMapType:PCFShadowMap,doubleSided:true,clearcoat:true};
-  for(const [name,material]of [['wood',materials.wood],['mirror_wood',lacquer.reflectionPassMaterial],['deck_glass',materials.deckGlass],['case_plastic',materials.clear]]){
+  for(const [name,material]of [['wood',materials.wood],['mirror_wood',lacquer.reflectionPassMaterial],['deck_glass',materials.deckGlass],['case_plastic',materials.clear],['dark_right_wall',materials.wall]]){
     const shader={defines:material.defines,uniforms:{...ShaderLib.physical.uniforms},vertexShader:ShaderLib.physical.vertexShader,fragmentShader:ShaderLib.physical.fragmentShader};
     material.onBeforeCompile(shader);shaders.push([name,shader,surfaceParameters]);
   }

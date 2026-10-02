@@ -14,6 +14,14 @@ export function buildRoom(api){
   const sideMat=mat.wall.clone();sideMat.color.setHex(0x64556a);
   const sideCenter=corner.clone().addScaledVector(normal,wallDepth/2).addScaledVector(right,-thickness/2);sideCenter.y=.55;
   const side=box(sideCenter,[thickness,wallHeight,wallDepth],sideMat,'Perpendicular left wall behind the lava lamp',backdrop,0);side.rotation.y=theta;
+  // The cool photographic fill faces this wall but falls behind the left one.
+  // Keep their dark plaster base alike; practical lights still illuminate both.
+  mat.wall.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',
+      THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );',
+        'getDirectionalLightInfo( directionalLight, directLight );\n directLight.color=vec3(0.);'));
+  };
+  mat.wall.customProgramCacheKey=()=> 'dark-room-wall-practical-lighting-v1';
   // A real 160 x 80 x 75 cm desk stays parallel to the room walls.
   // Its position is independent of the camera and the tabletop objects.
   const [tw,td,tableHeight]=api.config.tableSize,tt=.046,gap=.008;
