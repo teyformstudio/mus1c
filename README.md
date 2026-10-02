@@ -16,11 +16,11 @@ The deck glass probe uses narrow, segmented optical cards with lower HDR energy.
 
 ```sh
 npm ci
-npm test
 npm run build
+npm test
 ```
 
-The build writes a small hosted page to `dist/index.html`, its runtime to `dist/scene.js`, and the unchanged JPEGs to `dist/assets/`. A separate self-contained output is also generated. Both use the same scene assets and code. Every hosted file must stay below 4 MiB; tests verify complete HTML, parseable JavaScript and all referenced images to prevent a truncated page from remaining at the loading screen.
+The build writes a small hosted page to `dist/index.html`, its runtime to `dist/scene.js`, and the unchanged JPEGs to `dist/assets/`. A separate self-contained output is also generated. Both use the same scene assets and code. The hosted page is validated, flushed to a sibling file and atomically replaced; incomplete regeneration preserves the previous page. The build reads the finished HTML back and rejects empty hosted files. Every hosted file must stay below 4 MiB; tests verify complete HTML, parseable JavaScript and all referenced images. Verify the packaged entrypoint against the pushed commit before deploying.
 
 Build-time project metrics remain recorded in `project-history.json` and the packaged metadata; the information panel is removed from the interface.
 

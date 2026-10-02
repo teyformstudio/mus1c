@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {collectProjectMetrics,directoryMetrics} from './tools/project-metrics.mjs';
+import {writeHostedHtml,validateHostedHtml} from './tools/hosted-html.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const projectMetrics=collectProjectMetrics(root);
 await build({entryPoints:[path.join(root,'src/main.js')],bundle:true,format:'iife',target:'es2022',outfile:path.join(root,'bundle.js'),minify:true});
@@ -24,7 +25,7 @@ let metrics={...projectMetrics,projectBytes:0,deploymentBytes:0,projectFiles:0},
 // The HTML contains its own size; a short fixed-point pass makes the byte totals exact.
 for(let pass=0;pass<8;pass++){
   html=render(assetMap(name=>`./assets/${name}.jpg`),'<script src="./scene.js" defer></script>',metrics);
-  fs.writeFileSync(path.join(dist,'index.html'),html);
+  writeHostedHtml(path.join(dist,'index.html'),html);
   const deployment=directoryMetrics(dist),projectBytes=projectMetrics.sourceBytes+deployment.bytes,projectFiles=projectMetrics.sourceFiles+deployment.files;
   if(metrics.projectBytes===projectBytes&&metrics.deploymentBytes===deployment.bytes&&metrics.projectFiles===projectFiles){settled=true;break;}
   metrics={...metrics,projectBytes,deploymentBytes:deployment.bytes,projectFiles};
@@ -34,7 +35,11 @@ fs.mkdirSync(path.join(root,'../output'),{recursive:true});
 fs.writeFileSync(path.join(root,'../output/sharp-qt88-scene.html'),render(inlineAssets,`<script>${bundle}</script>`,metrics));
 for(const name of ['index.html','scene.js',...imageNames.map(name=>`assets/${name}.jpg`)]){
   const bytes=fs.statSync(path.join(dist,name)).size;
+  if(bytes===0)throw new Error(`Hosted file is empty: ${name}`);
   if(bytes>=4*1024*1024)throw new Error(`Hosted file exceeds the build limit: ${name}`);
 }
-console.log(`Hosted scene built: ${(Buffer.byteLength(html)/1024).toFixed(1)} KB HTML, separate code and ${imageNames.length} unchanged images`);
+const savedHtml=fs.readFileSync(path.join(dist,'index.html'),'utf8');
+validateHostedHtml(savedHtml);
+if(savedHtml!==html)throw new Error('Hosted HTML changed after generation');
+console.log(`Hosted scene built: ${(Buffer.byteLength(savedHtml)/1024).toFixed(1)} KB verified HTML, separate code and ${imageNames.length} unchanged images`);
 console.log(`Project: ${metrics.projectBytes} bytes, ${metrics.codeLines} code lines (${metrics.sceneLines} scene), ${metrics.requestIterations} requests, ${metrics.savedVersions} versions`);

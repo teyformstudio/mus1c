@@ -1,5 +1,5 @@
 {
-  "requestIterations": 75,
+  "requestIterations": 76,
   "requestCountBasis": "Все сообщения пользователя по проекту с первого запроса, включая уточнения, вопросы и текущий запрос; служебный контекст не учитывается.",
   "model": "GPT-6.1 Sol",
   "reasoningEffort": "XHigh",
