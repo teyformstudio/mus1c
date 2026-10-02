@@ -7,7 +7,7 @@ export const risographShader={
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
     uniform sampler2D tDiffuse;uniform vec2 resolution;uniform float pixelRatio,paperTime;varying vec2 vUv;
-    float luminance(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+    float risoLuma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
     float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     vec3 sampleInk(vec2 uv){return texture2D(tDiffuse,clamp(uv,vec2(.001),vec2(.999))).rgb;}
     vec3 softInk(vec2 uv,vec2 texel){
@@ -25,8 +25,8 @@ export const risographShader={
       vec2 jitter=(vec2(hash(vec2(frame,17.)),hash(vec2(91.,frame)))-.5)*.32;
       vec2 cyanShift=vec2(-.65,.30)+jitter,roseShift=vec2(1.15,-.55)-jitter;
       vec3 cyanSource=softInk(vUv+cyanShift*texel,texel*1.2),roseSource=softInk(vUv+roseShift*texel,texel*1.2);
-      float cyanShade=pow(1.-clamp(pow(luminance(cyanSource),.65),0.,1.),1.15);
-      float roseShade=pow(1.-clamp(pow(luminance(roseSource),.65),0.,1.),1.15);
+      float cyanShade=pow(1.-clamp(pow(risoLuma(cyanSource),.65),0.,1.),1.15);
+      float roseShade=pow(1.-clamp(pow(risoLuma(roseSource),.65),0.,1.),1.15);
       float cyanCoverage=clamp(cyanShade*.72+max(cyanSource.b-cyanSource.r,0.)*.72,.0,.93);
       float roseCoverage=clamp(roseShade*.50+max(roseSource.r-roseSource.b,0.)*1.08-max(roseSource.b-roseSource.r,0.)*.44,.0,.94);
       // Restrained screens sit over broad ink washes, keeping the forms readable.
@@ -35,8 +35,8 @@ export const risographShader={
       float fibre=hash(floor(paperPoint*.72)),grain=hash(floor(paperPoint*1.5));
       vec3 paper=vec3(.96,.935,.865)*(1.-.033*fibre-.013*grain);
       vec3 colour=paper*mix(vec3(1.),vec3(.065,.53,.61),cyan*.78)*mix(vec3(1.),vec3(.97,.19,.42),rose*.72);
-      float left=luminance(sampleInk(vUv-vec2(texel.x*1.1,0.))),right=luminance(sampleInk(vUv+vec2(texel.x*1.1,0.)));
-      float down=luminance(sampleInk(vUv-vec2(0.,texel.y*1.1))),up=luminance(sampleInk(vUv+vec2(0.,texel.y*1.1)));
+      float left=risoLuma(sampleInk(vUv-vec2(texel.x*1.1,0.))),right=risoLuma(sampleInk(vUv+vec2(texel.x*1.1,0.)));
+      float down=risoLuma(sampleInk(vUv-vec2(0.,texel.y*1.1))),up=risoLuma(sampleInk(vUv+vec2(0.,texel.y*1.1)));
       float edge=length(vec2(right-left,up-down)),ink=smoothstep(.035,.19,edge);
       float broken=.78+.22*smoothstep(-.5,.5,sin(paperPoint.x*.15+paperPoint.y*.047));
       colour=mix(colour,vec3(.045,.19,.235),ink*broken*.82);

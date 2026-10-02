@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {postShaderSource} from '../tools/post-shader-source.mjs';
+import {risographShader} from '../src/risograph.js';
+import {cartoonShader} from '../src/cartoon.js';
+import {cinematicFinishShader,cinematicBokehFragment} from '../src/cinematic.js';
+
+test('all postprocessing programs compile and link with Three.js generated declarations',t=>{
+  if(process.platform!=='linux'){t.skip('native EGL verifier requires Linux');return;}
+  const shaders=[['risograph',risographShader],['cartoon',cartoonShader],['film',cinematicFinishShader],
+    ['focus',{vertexShader:cinematicFinishShader.vertexShader,fragmentShader:cinematicBokehFragment}]];
+  const result=spawnSync('python3',[fileURLToPath(new URL('./support-gles.py',import.meta.url))],{
+    input:JSON.stringify(shaders.map(([name,shader])=>postShaderSource(shader,name))),encoding:'utf8',timeout:15000});
+  if(result.status===77||result.error?.code==='ENOENT'){t.skip('native EGL compiler unavailable');return;}
+  assert.equal(result.status,0,result.stderr||String(result.error));
+  for(const [name]of shaders)assert(result.stdout.includes(`PASS: ${name}`));
+});

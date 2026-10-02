@@ -39,7 +39,9 @@ Build-time project metrics remain recorded in `project-history.json` and the pac
 
 Rigid details are batched within their owning prop or animated group. Interactive buttons and animated transforms retain their identities. Static local transforms are frozen after construction. Shadows refresh when doors or controls change, while decorative reel motion does not redraw the room's shadow map. Camera motion temporarily reduces pixel density; it recovers when the camera settles. The room walls remain present, and the camera/target stay at least 20 mm inside their planes.
 
-Tests cover wall visibility, camera dragging/reset/boundaries, cassette volume and reel parenting, door/shadow updates, lava containment, steam independence, UI wiring and resolution recovery. CPU timings and visible-mesh counts from the local verification are workload indicators; they are not browser FPS measurements.
+Tests cover wall visibility, camera dragging/reset/boundaries, cassette volume and reel parenting, door/shadow updates, lava containment, steam independence, UI wiring and resolution recovery. The postprocessing regression test compiles and links the actual Three.js-expanded GLSL with a native GLES3 context, including engine-provided declarations. It skips only when that native compiler is unavailable.
+
+CPU timings and visible-mesh counts from the local verification are workload indicators; they are not browser FPS measurements.
 
 The viewer owns one world-transform update before reflection and main rendering; the renderer does not repeat the full scene walk. The fixed lava pool is cached as its original Float32 field, and body kernels reuse squared axis distances. Position and normal uploads contain every current wax vertex without transmitting unused capacity. Geometry resolution, shader code, render resolution, shadows and reflection cadence are unchanged. The reflection pass is skipped only when no affected wood can appear in the current frustum, and resumes immediately when it returns. Finished musical voices disconnect their private audio nodes. Camera input reuses scratch vectors; UI nodes are cached and unchanged labels are not rewritten.
 

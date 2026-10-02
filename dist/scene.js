@@ -4354,7 +4354,7 @@ totalEmissiveRadiance*=vLedPower;`)},p.customProgramCacheKey=()=>"instanced-ambe
       gl_FragColor=vec4(clamp(colour,0.,1.),1.);
     }`};function j9(i,e={}){let t=i?.assembly,n=i?.hero,s=[],r=[],o=[],a=!1,c=!1;function l(d,m,x=!1){d&&s.push({root:d,scale:d.scale.clone(),position:d.position.clone(),factor:new U(...m),lift:x})}l(n,[1.045,.96,1.22]),l(t?.getObjectByName("Animated lava lamp"),[1.14,1.02,1.14]);let h=t?.getObjectByName("Black metal desk lamp");if(l(h,[1.08,1,1.08]),l(t?.getObjectByName("Hot coffee in a glazed ceramic cup"),[1.08,.96,1.08]),t?.traverse(d=>{if(!(!d.isGroup||!/cassette case$/i.test(d.name))){for(let m=d.parent;m;m=m.parent)if(m.name==="Three row cassette storage rack")return;l(d,[1.035,1.3,1.035],!0)}}),h)for(let d of["Extended warm desk lamp emitter","Soft desk lamp shadow"]){let m=t.parent?.getObjectByName(d);m&&o.push({light:m,position:m.position.clone(),offset:m.position.clone().sub(h.position)})}function u(){if(c||!n)return;c=!0,n.updateWorldMatrix(!0,!0);let d=new W0().copy(n.matrixWorld).invert(),m=new U,x=e.radioWidth??.58,g=e.radioHeight??.17,p=e.radioDepth??.11,v=.018;n.traverse(M=>{if(!M.isMesh||M.isInstancedMesh||!(M.userData.sourceNames??[M.name]).some(_=>/cabinet|fascia|side cover|service cover/i.test(_)))return;let y=M.geometry,S=y.clone(),E=S.attributes.position,T=new W0().multiplyMatrices(d,M.matrixWorld),A=T.clone().invert(),b=!1;for(let _=0;_<E.count;_++){if(m.fromBufferAttribute(E,_).applyMatrix4(T),m.z<-p-.006||m.z>.007||m.y<.007||m.y>g+.002)continue;let R=xe.clamp(m.x,-x/2+v,x/2-v),D=xe.clamp(m.y,.008+v,g-v),F=m.x-R,w=m.y-D,I=Math.hypot(F,w);Math.abs(F)<1e-7||Math.abs(w)<1e-7||I<=v||(m.x=R+F*v/I,m.y=D+w*v/I,m.applyMatrix4(A),E.setXYZ(_,m.x,m.y,m.z),b=!0)}b?(S.computeVertexNormals(),S.computeBoundingBox(),S.computeBoundingSphere(),r.push({mesh:M,original:y,geometry:S})):S.dispose()})}function f(d){if(d=!!d,a===d)return!1;d&&u(),a=d;for(let m of s)m.root.scale.copy(m.scale),m.root.position.copy(m.position),a&&(m.root.scale.multiply(m.factor),m.lift&&(m.root.position.y*=m.factor.y)),m.root.updateMatrix();for(let m of r)m.mesh.geometry=a?m.geometry:m.original;for(let m of o)m.light.position.copy(a?h.position.clone().add(m.offset.clone().multiply(new U(1.08,1,1.08))):m.position),m.light.updateMatrix();return t?.updateMatrixWorld(!0),t?.parent?.updateMatrixWorld(!0),!0}return{setEnabled:f,audit:()=>({cartoonShapes:a,cartoonShapeGroups:s.length,cartoonRoundedMeshes:r.length}),dispose(){f(!1);for(let d of r)d.geometry.dispose()}}}var Q9={uniforms:{tDiffuse:{value:null},resolution:{value:new r0(1,1)},pixelRatio:{value:1},paperTime:{value:0}},vertexShader:"varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",fragmentShader:`
     uniform sampler2D tDiffuse;uniform vec2 resolution;uniform float pixelRatio,paperTime;varying vec2 vUv;
-    float luminance(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+    float risoLuma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
     float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     vec3 sampleInk(vec2 uv){return texture2D(tDiffuse,clamp(uv,vec2(.001),vec2(.999))).rgb;}
     vec3 softInk(vec2 uv,vec2 texel){
@@ -4372,8 +4372,8 @@ totalEmissiveRadiance*=vLedPower;`)},p.customProgramCacheKey=()=>"instanced-ambe
       vec2 jitter=(vec2(hash(vec2(frame,17.)),hash(vec2(91.,frame)))-.5)*.32;
       vec2 cyanShift=vec2(-.65,.30)+jitter,roseShift=vec2(1.15,-.55)-jitter;
       vec3 cyanSource=softInk(vUv+cyanShift*texel,texel*1.2),roseSource=softInk(vUv+roseShift*texel,texel*1.2);
-      float cyanShade=pow(1.-clamp(pow(luminance(cyanSource),.65),0.,1.),1.15);
-      float roseShade=pow(1.-clamp(pow(luminance(roseSource),.65),0.,1.),1.15);
+      float cyanShade=pow(1.-clamp(pow(risoLuma(cyanSource),.65),0.,1.),1.15);
+      float roseShade=pow(1.-clamp(pow(risoLuma(roseSource),.65),0.,1.),1.15);
       float cyanCoverage=clamp(cyanShade*.72+max(cyanSource.b-cyanSource.r,0.)*.72,.0,.93);
       float roseCoverage=clamp(roseShade*.50+max(roseSource.r-roseSource.b,0.)*1.08-max(roseSource.b-roseSource.r,0.)*.44,.0,.94);
       // Restrained screens sit over broad ink washes, keeping the forms readable.
@@ -4382,8 +4382,8 @@ totalEmissiveRadiance*=vLedPower;`)},p.customProgramCacheKey=()=>"instanced-ambe
       float fibre=hash(floor(paperPoint*.72)),grain=hash(floor(paperPoint*1.5));
       vec3 paper=vec3(.96,.935,.865)*(1.-.033*fibre-.013*grain);
       vec3 colour=paper*mix(vec3(1.),vec3(.065,.53,.61),cyan*.78)*mix(vec3(1.),vec3(.97,.19,.42),rose*.72);
-      float left=luminance(sampleInk(vUv-vec2(texel.x*1.1,0.))),right=luminance(sampleInk(vUv+vec2(texel.x*1.1,0.)));
-      float down=luminance(sampleInk(vUv-vec2(0.,texel.y*1.1))),up=luminance(sampleInk(vUv+vec2(0.,texel.y*1.1)));
+      float left=risoLuma(sampleInk(vUv-vec2(texel.x*1.1,0.))),right=risoLuma(sampleInk(vUv+vec2(texel.x*1.1,0.)));
+      float down=risoLuma(sampleInk(vUv-vec2(0.,texel.y*1.1))),up=risoLuma(sampleInk(vUv+vec2(0.,texel.y*1.1)));
       float edge=length(vec2(right-left,up-down)),ink=smoothstep(.035,.19,edge);
       float broken=.78+.22*smoothstep(-.5,.5,sin(paperPoint.x*.15+paperPoint.y*.047));
       colour=mix(colour,vec3(.045,.19,.235),ink*broken*.82);
