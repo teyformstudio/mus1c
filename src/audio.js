@@ -80,6 +80,9 @@ export class SoundDeck{
     this.windingSources=[source,motor];this.windingNodes=[filter,gain,motorGain];
   }
   update(now){this.localTrack?.update(now);}
+  async startLoop(){if(!this.localTrack?.loaded)return false;this.setWinding(null);return this.localTrack.startLoop();}
+  stopLoop(){this.localTrack?.stopLoop();this.setWinding(null);}
+  decodeTrack(){return this.localTrack?.decode();}
   get trackInfo(){return this.localTrack?.info??null;}
   getCaptureStream(){
     if(!this.ensureContext())return null;

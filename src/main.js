@@ -33,7 +33,7 @@ async function start(){
   const cinematic=createCinematicRenderer({renderer,scene,model,camera:cameraRig.camera,config,onStyleChange:()=>reflections.reset()});
   let ui;
   const loop=createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,reflections,cinematic,status});
-  ui=bindSceneUI({renderer,cameraRig,refCamera,config,model,sound,assets,cinematic,setLavaPaused:loop.setLavaPaused,render:loop.render});
+  ui=bindSceneUI({renderer,cameraRig,refCamera,config,model,sound,assets,cinematic,viewerLoop:loop,setLavaPaused:loop.setLavaPaused,render:loop.render});
   installDiagnostics({model,renderer,cameraRig,refCamera,config,sound,resolution,cinematic,getViewState:ui.getState,setSimulationTime:loop.setSimulationTime,syncTransport:ui.syncTransport,getCapturePlan:ui.getCapturePlan,reset:ui.reset,focus:ui.focus,render:loop.render});
   ui.reset(true);loop.render();
   // The first complete render initializes the cached room shadows. Capture

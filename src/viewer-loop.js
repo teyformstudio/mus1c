@@ -2,8 +2,8 @@ import {recordRenderError} from './rendering.js';
 
 export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,reflections,cinematic,status}){
   const {camera}=cameraRig,startTime=performance.now();
-  let fixedTime=null,lavaPaused=false,lavaPauseTime=0,lavaOffset=0,locked=false,frame=null;
-  const simulationTime=(now=performance.now())=>fixedTime??(now-startTime)/1000;
+  let fixedTime=null,timeOffset=0,capturing=false,lavaPaused=false,lavaPauseTime=0,lavaOffset=0,locked=false,frame=null;
+  const simulationTime=(now=performance.now())=>fixedTime??((now-startTime)/1000+timeOffset);
   function render(now=performance.now()){
     if(locked)return;
     model.setCamera(camera.position);scene.updateMatrixWorld();camera.updateMatrixWorld();
@@ -12,7 +12,7 @@ export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolutio
   }
   function tick(now){
     frame=requestAnimationFrame(tick);
-    if(locked||document.hidden)return;
+    if(locked||capturing||document.hidden)return;
     resolution.update(now,cameraRig.update(now));
     const time=simulationTime(now);
     sound.update?.(now);model.state.audioLevel=sound.level();
@@ -35,5 +35,13 @@ export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolutio
     if(document.hidden){cancelAnimationFrame(frame);frame=null;}
     else if(frame===null)frame=requestAnimationFrame(tick);
   });
-  return {render,setLavaPaused,setSimulationTime,start:()=>{if(frame===null)frame=requestAnimationFrame(tick);}};
+  function beginCapture(width,height){
+    if(capturing)throw new Error('An export is already running.');
+    const base=simulationTime();let last=0;capturing=true;resolution.beginCapture(width,height);reflections?.reset();
+    return {
+      render(seconds,level){if(locked||renderer.getContext?.().isContextLost())throw new Error('The 3D context was lost. Start the export again.');last=seconds;model.state.audioLevel=level;if(model.update(base+seconds,lavaPaused?lavaPauseTime:base+seconds-lavaOffset))renderer.shadowMap.needsUpdate=true;render(seconds*1000);},
+      close(){if(!capturing)return;capturing=false;if(fixedTime===null)timeOffset=base+last-(performance.now()-startTime)/1000;resolution.endCapture();reflections?.reset();render();}
+    };
+  }
+  return {render,setLavaPaused,setSimulationTime,beginCapture,start:()=>{if(frame===null)frame=requestAnimationFrame(tick);}};
 }

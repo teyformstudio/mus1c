@@ -25,3 +25,10 @@ test('a failed optional reflection still renders the main frame and records a bo
   assert.equal(drawn,40);assert.equal(resets,40);assert.equal(renderer.debug.sceneErrors.length,1);assert.equal(renderer.debug.sceneErrors[0].count,40);
   assert.equal(renderer.debug.sceneErrors[0].phase,'Planar reflection');
 });
+
+test('export owns the render timeline and postprocessed canvas without competing live camera or resolution updates',()=>{
+  installDOM();let tick,cameraUpdates=0,resizes=0,captured=0,closed=0,draws=0;globalThis.requestAnimationFrame=callback=>{tick=callback;return 1;};
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),renderer={domElement:new Element(),shadowMap:{}},levels=[],times=[];
+  const loop=createViewerLoop({renderer,scene,model:{state:{},setCamera(){},update(time){times.push(time);levels.push(this.state.audioLevel);return true;}},cameraRig:{camera,fly:{stop(){}},update(){cameraUpdates++;}},sound:{level:()=>.2},resolution:{update(){resizes++;},beginCapture(){captured++;},endCapture(){closed++;}},cinematic:{render(){draws++;}},status:new Element()});
+  loop.start();const capture=loop.beginCapture(1920,1080);tick(performance.now());assert.equal(cameraUpdates,0);assert.equal(resizes,0);capture.render(0,.3);capture.render(1/30,.7);assert.equal(draws,2);assert.deepEqual(levels,[.3,.7]);assert(Math.abs(times[1]-times[0]-1/30)<1e-10);capture.close();assert.equal(closed,1);assert.equal(captured,1);tick(performance.now()+16);assert.equal(cameraUpdates,1);delete globalThis.requestAnimationFrame;
+});

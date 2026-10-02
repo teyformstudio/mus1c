@@ -14,6 +14,9 @@ function fixture(){
   return {track,context,node,nodes,urls,revoked};
 }
 const file=name=>({name,size:100});
+test('starting a camera loop restarts loaded audio at unity level and original rate, while stopping releases audio looping',async()=>{
+  const {track}=fixture();await track.load(file('Song.wav'));track.media.currentTime=43;assert(await track.startLoop());assert.equal(track.media.currentTime,0);assert(track.media.loop);assert(!track.media.paused);assert.equal(track.mode,'play');assert.equal(track.media.volume,1);assert.equal(track.media.playbackRate,1);track.stopLoop();assert(!track.media.loop);assert(track.media.paused);track.dispose();
+});
 test('local files play at unity volume and original rate through a direct output, with isolated capture and analysis branches',async()=>{
   const f=fixture(),{track,context}=f;await track.load(file('Artist - Song.mp3'));
   assert.deepEqual(track.metadata,{artist:'Artist',title:'Song'});assert.equal(track.media.volume,1);assert.equal(track.media.playbackRate,1);assert.equal(track.media.muted,false);

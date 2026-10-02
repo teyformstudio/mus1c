@@ -20,6 +20,7 @@ const inlineAssets=assetMap(name=>`data:image/jpeg;base64,${fs.readFileSync(path
 // Keep hosted files separate: embedding every image made the HTML vulnerable to truncation.
 const dist=path.join(root,'dist');fs.mkdirSync(path.join(dist,'assets'),{recursive:true});
 for(const name of imageNames)fs.copyFileSync(path.join(root,'public',`${name}.jpg`),path.join(dist,'assets',`${name}.jpg`));
+fs.copyFileSync(path.join(root,'public/media-notices.txt'),path.join(dist,'assets/media-notices.txt'));
 fs.copyFileSync(path.join(root,'bundle.js'),path.join(dist,'scene.js'));
 let metrics={...projectMetrics,projectBytes:0,deploymentBytes:0,projectFiles:0},html,settled=false;
 // The HTML contains its own size; a short fixed-point pass makes the byte totals exact.

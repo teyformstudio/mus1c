@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>mus1c</title>
-<meta name="description" content="mus1c — a cinematic room with local audio, camera frames and painted presets.">
+<meta name="description" content="mus1c — a cinematic room with local audio, automatic camera motion, painted presets and MP4 export.">
 <style>
 :root{--ui-text:#f1f1f3;--ui-muted:#a5a5af;--ui-line:#ffffff18;--ui-focus:#bfc8f5}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090709;color:var(--ui-text);font-family:Inter,"Helvetica Neue",Arial,sans-serif}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,a:focus-visible{outline:2px solid var(--ui-focus);outline-offset:4px}[hidden]{display:none!important}
@@ -15,6 +15,7 @@
 #presets-panel{display:flex;flex-direction:column;gap:2px}.preset{position:relative;display:flex;align-items:center;gap:15px;width:100%;min-height:46px;padding:9px 8px 9px 0;text-align:left;font-size:16px;line-height:1.4;border:0;border-radius:4px;background:none;color:var(--ui-muted);transition:color .15s,background .15s}.preset:hover{color:var(--ui-text);background:#ffffff04}.preset[aria-pressed=true]{color:#fff}.preset:after{content:"";margin-left:auto;flex:0 0 12px;height:12px}.preset[aria-pressed=true]:after{content:"✓";font-size:12px;color:#c7ccdf}.preset-swatch{flex:0 0 26px;width:26px;height:7px;border-radius:2px;background:linear-gradient(90deg,var(--swatch-a) 0 50%,var(--swatch-b) 50% 100%);opacity:.8}.preset[aria-pressed=true] .preset-swatch{opacity:1}
 #project-info{font-size:14px;line-height:1.7;padding:0 0 8px}#project-info dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:12px 20px}#project-info dt{color:var(--ui-muted)}#project-info dd{margin:0;text-align:right;overflow-wrap:anywhere}.menu-footer{flex-shrink:0;margin-top:26px;padding-top:18px;border-top:1px solid var(--ui-line)}#resume{display:block;width:100%;text-align:left;min-height:44px;padding:8px 0;border:0;background:none;font-size:16px;font-weight:500;letter-spacing:.01em}#resume:hover{color:#c4d1ff}
 #tour-summary{margin-top:22px}#tour-play{width:100%;font-size:16px;margin-top:16px}
+.menu-link:disabled{color:#ffffff35;cursor:default;transform:none}.duration-list{display:flex;flex-direction:column;margin-bottom:20px}.duration{width:100%;display:flex;justify-content:space-between;align-items:center;font-size:18px;min-height:48px;padding:10px 0;border:0;background:none;text-align:left;color:var(--ui-muted)}.duration[aria-pressed=true]{color:#fff}.duration[aria-pressed=true]:after{content:'✓';font-size:14px}.duration:disabled{opacity:.45;cursor:default}#export-progress{width:100%;height:3px;accent-color:#bfc8f5;margin:8px 0 22px}#export-download{display:block;color:#c4d1ff;text-decoration:none;font-size:16px;padding:12px 0}#export-start{font-size:16px;width:100%}#export-status{margin-top:18px}.text-action:disabled,#resume:disabled{color:#ffffff35;cursor:default}
 #interaction-cursor{position:absolute;left:0;top:0;width:18px;height:24px;pointer-events:none;filter:drop-shadow(0 1px 2px #0008)}
 .audio-name{margin:0 0 8px;font-size:18px;line-height:1.5;overflow-wrap:anywhere}.detail,.inline-status{font-size:14px;line-height:1.6;color:var(--ui-muted);margin:0 0 20px}.inline-status:empty{display:none}.text-action{min-height:44px;padding:8px 0;border:0;background:none;font-size:14px;text-align:left}.text-action:hover{color:#c4d1ff}.text-action:disabled{color:#ffffff35;cursor:default}.audio-action{font-size:16px;width:100%;border-top:1px solid var(--ui-line);padding-top:18px;margin-top:12px}.frame-slot{padding:14px 0;border-bottom:1px solid var(--ui-line)}.frame-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}.frame-heading h2{font-size:16px;font-weight:400;margin:0}.frame-heading span{color:var(--ui-muted);font-size:12px}.frame-actions{display:flex;gap:24px;margin-top:5px}#frame-status{margin-top:18px;margin-bottom:0}.audio-error{color:#f0baab}
 #camera-status{position:absolute;left:50%;top:max(20px,env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 40px);padding:12px 16px;background:#11131aeb;border:1px solid var(--ui-line);border-radius:8px;font-size:14px;line-height:1.5;pointer-events:auto}#camera-open-tab{color:#c3ccfa;margin-left:12px;text-decoration:none;white-space:nowrap}#camera-open-tab:hover{text-decoration:underline}body.fly-mode,body.fly-mode *{cursor:none!important}
@@ -37,6 +38,7 @@
           <button class="menu-link" id="presets-menu" aria-controls="presets-page" aria-expanded="false">Presets</button>
           <button class="menu-link" id="audio-menu" aria-controls="audio-page">Load audio</button>
           <button class="menu-link" id="frames-menu" aria-controls="frames-page">Frames</button>
+          <button class="menu-link" id="export-menu" aria-controls="export-page" disabled title="Save four frames and load audio">Export video</button>
           <button class="menu-link" id="info" aria-controls="info-page" aria-expanded="false" aria-pressed="false">Information</button>
         </nav>
         <div id="presets-page" hidden>
@@ -83,6 +85,20 @@
           <p class="inline-status audio-error" id="tour-error" role="status" hidden></p>
           <button class="text-action" id="tour-play" disabled>Play loop</button>
         </div>
+        <div id="export-page" hidden>
+          <p class="detail" id="export-details">MP4 · 1080p · 30 fps</p>
+          <div class="duration-list" aria-label="Video duration">
+            <button class="duration" id="export-30" aria-pressed="true">30 seconds</button>
+            <button class="duration" id="export-60" aria-pressed="false">60 seconds</button>
+            <button class="duration" id="export-90" aria-pressed="false">90 seconds</button>
+            <button class="duration" id="export-full" aria-pressed="false">Full track</button>
+          </div>
+          <button class="text-action audio-action" id="export-start">Export MP4</button>
+          <p class="inline-status" id="export-status" role="status" aria-live="polite"></p>
+          <progress id="export-progress" max="1" value="0" aria-label="Export progress" hidden></progress>
+          <button class="text-action" id="export-cancel" hidden>Cancel export</button>
+          <a id="export-download" hidden>Download MP4</a>
+        </div>
         <div id="info-page" hidden>
           <div id="project-info" aria-label="Project information" hidden><dl>
             <dt>Requests</dt><dd id="info-iterations"></dd>
@@ -101,6 +117,6 @@
   </section>
   <div id="camera-status" role="status" aria-live="polite" hidden><span id="camera-status-text"></span><a id="camera-open-tab" href="./" target="_blank" rel="noopener" hidden>Open scene</a></div>
 </div>
-<script>window.SCENE_ASSETS={"reference":"./assets/reference.jpg","posters":"./assets/fsol-poster.jpg","clubPosters":["./assets/after-hours-poster.jpg","./assets/jungle-poster.jpg"],"gumInserts":{"turbo-porsche":"./assets/turbo-porsche.jpg","turbo-ferrari":"./assets/turbo-ferrari.jpg","turbo-carrera":"./assets/turbo-carrera.jpg","donald-duck":"./assets/donald-duck.jpg"}};window.PROJECT_INFO={"requestIterations":95,"requestCountBasis":"All user messages about the project since the first request, including clarifications, questions and the current request; environment context is excluded.","model":"GPT-6.1 Sol","reasoningEffort":"XHigh","subscriptionEstimate":{"monthlyUsd":20,"weeksPerMonth":4,"weeklyLimitFraction":0.5},"estimatedCostUsd":2.5,"savedVersions":62,"codeLines":4953,"sceneLines":3192,"sourceBytes":7489679,"sourceFiles":104,"generatedAt":"2026-10-02T20:15:23.532Z","projectBytes":13280977,"deploymentBytes":5791298,"projectFiles":114};</script>
+<script>window.SCENE_ASSETS={"reference":"./assets/reference.jpg","posters":"./assets/fsol-poster.jpg","clubPosters":["./assets/after-hours-poster.jpg","./assets/jungle-poster.jpg"],"gumInserts":{"turbo-porsche":"./assets/turbo-porsche.jpg","turbo-ferrari":"./assets/turbo-ferrari.jpg","turbo-carrera":"./assets/turbo-carrera.jpg","donald-duck":"./assets/donald-duck.jpg"}};window.PROJECT_INFO={"requestIterations":98,"requestCountBasis":"All user messages about the project since the first request, including clarifications, questions and the current request; environment context is excluded.","model":"GPT-6.1 Sol","reasoningEffort":"XHigh","subscriptionEstimate":{"monthlyUsd":20,"weeksPerMonth":4,"weeklyLimitFraction":0.5},"estimatedCostUsd":2.5,"savedVersions":63,"codeLines":5245,"sceneLines":3373,"sourceBytes":7545629,"sourceFiles":109,"generatedAt":"2026-10-02T20:48:20.294Z","projectBytes":14591032,"deploymentBytes":7045403,"projectFiles":120};</script>
 <script src="./scene.js" defer></script>
 </body></html>

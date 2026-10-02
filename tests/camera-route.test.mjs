@@ -4,6 +4,13 @@ const vec=value=>new THREE.Vector3().fromArray(value),quat=value=>new THREE.Quat
 function frame(position,target=[0,.1,0],fov=35){const camera=new THREE.PerspectiveCamera(fov);camera.position.fromArray(position);camera.lookAt(vec(target));return {position,quaternion:camera.quaternion.toArray(),up:[0,1,0],fov};}
 function rates(route,fps=120){let previous=route.sample(0),minimum=Infinity,maximum=0,maxTurn=0;for(let time=1/fps;time<route.duration;time+=1/fps){const current=route.sample(time),speed=vec(current.position).distanceTo(vec(previous.position))*fps;minimum=Math.min(minimum,speed);maximum=Math.max(maximum,speed);maxTurn=Math.max(maxTurn,quat(current.quaternion).angleTo(quat(previous.quaternion))*fps);previous=current;}return {minimum,maximum,maxTurn};}
 const room={roomCorner:[-.4,0,-.5],roomYaw:0};
+test('sharp reversals and close keys have continuous acceleration and an automatically bounded turn rate',()=>{
+  const frames=[frame([.05,.3,1]),frame([.08,.3,1],[1,.3,0]),frame([.9,.7,.1]),frame([.04,.31,1])],route=buildCameraRoute(frames,{room});
+  const h=.005,velocity=(a,b)=>vec(b.position).sub(vec(a.position)).divideScalar(h);
+  for(const segment of route.segments){const time=segment.start,a=route.sample(time-2*h),b=route.sample(time-h),c=route.sample(time),d=route.sample(time+h),e=route.sample(time+2*h);
+    const before=velocity(b,c).sub(velocity(a,b)).divideScalar(h),after=velocity(d,e).sub(velocity(c,d)).divideScalar(h);assert(before.distanceTo(after)<.005,'acceleration must not jump at a difficult saved frame or the loop seam');}
+  const audit=route.audit();assert(audit.maxAngularAcceleration<=.100001);assert(audit.maxTranslationAcceleration<=.025001);assert(audit.maxAngularSpeed<=.220001);
+});
 
 test('automatic movement infers an orbit around the object in the saved views, with no user movement choice',()=>{
   const subject=[.8,.35,-.15],a=frame([.8,.55,.85],subject),b=frame([1.4,.55,.65],subject);
@@ -79,4 +86,10 @@ test('Frames motion plays without pointer lock and Esc returns to its menu witho
   rig.update(0);rig.update(1000);const before=rig.camera.position.clone();element.dispatch('click',{button:0});assert(rig.tour.playing);assert(!rig.fly.pending);
   window.dispatch('keydown',{code:'Escape'});assert(!rig.tour.playing);assert.equal(ui.getState().menuPage,'tour');rig.update(1016);assert(rig.camera.position.equals(before));assert(!rig.controls.enabled);
   document.getElementById('tour-play').onclick();rig.update(2000);rig.update(2000+rig.tour.route.duration*1000+1);assert(rig.tour.playing);assert.equal(ui.getState().menuPage,null);assert(ui.getCapturePlan().motion.loop);assert(ui.getCapturePlan().motion.constantTranslationSpeed);window.dispatch('keydown',{code:'Escape'});assert(!rig.tour.playing);rig.dispose();
+});
+
+test('ordinary camera playback starts the local track from the beginning and Esc stops both camera and recorder',async()=>{
+  installDOM();const element=new Element(),camera=new THREE.PerspectiveCamera();camera.position.set(.3,.4,1);camera.lookAt(0,.1,0);const rig=createCameraController(camera,element,room),actions=[];
+  const model={focus:new THREE.Vector3(0,.1,0),state:{deck:1,lids:[false,false]},interactive:[],transport:(action,deck)=>actions.push([action,deck]),setNowPlaying(){}},sound={trackInfo:{duration:83},activeDeck:0,startLoop:async()=>{actions.push('restart-audio');return true;},stopLoop:()=>actions.push('pause-audio')};
+  bindSceneUI({renderer:{domElement:element},cameraRig:rig,refCamera:camera,model,sound,render(){}});window.dispatch('keydown',{code:'Escape'});document.getElementById('frames-menu').onclick();document.getElementById('frame-0-save').onclick();rig.inspect([.8,.5,.4],[0,.1,0]);document.getElementById('frame-1-save').onclick();document.getElementById('frames-motion').onclick();await document.getElementById('tour-play').onclick();assert(rig.tour.playing);assert.deepEqual(actions,['restart-audio',['play',0]]);window.dispatch('keydown',{code:'Escape'});assert(!rig.tour.playing);assert.deepEqual(actions.slice(-2),['pause-audio',['stop',0]]);rig.dispose();
 });

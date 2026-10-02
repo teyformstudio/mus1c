@@ -1,19 +1,29 @@
 import {createCameraFrames} from './camera-frames.js';
 import * as THREE from 'three';
 import {bindProjectInfo} from './project-info.js';
+import {createVideoExporter} from './video-export.js';
 
-export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,render}){
+export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,render,viewerLoop,exportFactory=createVideoExporter}){
   const {camera,controls,fly,initialPosition,originalTarget}=cameraRig;
   const presets=[0,1,2,3,4,5,6,7];
-  const ids=['scene-menu','menu-backdrop','menu-panel','menu-title','menu-back','menu-home','presets-menu','presets-page','info-page','audio-menu','audio-page','audio-choose','audio-file','audio-name','audio-details','audio-error','frames-menu','frames-page','frame-status','frames-motion','tour-page','tour-summary','tour-play','tour-error','interaction-cursor','resume','camera-reticle','camera-status','camera-status-text','camera-open-tab','interface','info',...presets.map(preset=>`preset-${preset}`),...[0,1,2,3].flatMap(slot=>['save','recall','clear','state'].map(action=>`frame-${slot}-${action}`))];
+  const ids=['scene-menu','menu-backdrop','menu-panel','menu-title','menu-back','menu-home','presets-menu','presets-page','info-page','audio-menu','audio-page','audio-choose','audio-file','audio-name','audio-details','audio-error','frames-menu','frames-page','frame-status','frames-motion','tour-page','tour-summary','tour-play','tour-error','export-menu','export-page','export-details','export-start','export-status','export-progress','export-cancel','export-download',...[30,60,90,'full'].map(value=>`export-${value}`),'interaction-cursor','resume','camera-reticle','camera-status','camera-status-text','camera-open-tab','interface','info',...presets.map(preset=>`preset-${preset}`),...[0,1,2,3].flatMap(slot=>['save','recall','clear','state'].map(action=>`frame-${slot}-${action}`))];
   const ui=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
   const information=bindProjectInfo(),frames=createCameraFrames(cameraRig);
-  let preparedRoute=null,returnPage='tour',menuOpen=false,page='home',unlockTime=-Infinity;
+  let preparedRoute=null,returnPage='tour',menuOpen=false,page='home',unlockTime=-Infinity,durationChoice=30,loopAudio=false,startingLoop=false;
+  const exporter=viewerLoop?exportFactory({renderer,cameraRig,loop:viewerLoop,sound,model,onState:state=>{
+    if(state.phase!=='idle')ui['export-status'].textContent=({preparing:'Preparing video…',encoding:`Exporting · ${Math.round(state.progress*100)}%`,finalizing:'Finishing MP4…',complete:state.saved?'Video saved.':'Video ready.',canceled:'Export canceled.',error:state.error})[state.phase];
+    ui['export-progress'].hidden=!state.active||state.phase==='preparing';ui['export-progress'].value=state.progress??1;
+    ui['export-cancel'].hidden=!state.active;ui['export-start'].hidden=state.active;ui['menu-back'].disabled=state.active;ui.resume.disabled=state.active;
+    for(const value of [30,60,90,'full'])ui[`export-${value}`].disabled=state.active;
+    if(state.phase==='complete'&&state.url){ui['export-download'].href=state.url;ui['export-download'].download=state.filename;ui['export-download'].hidden=false;ui['export-download'].click?.();}
+  }}):null;
+  const canExport=()=>!!sound.trackInfo&&frames.export().length===4;
   function syncInterface(){
     ui.interface.classList.toggle('fly-mode',fly.active);document.body?.classList.toggle('fly-mode',fly.active);
     ui['scene-menu'].hidden=!menuOpen;ui['menu-panel'].inert=fly.active||fly.pending;
-    ui['menu-home'].hidden=page!=='home';ui['presets-page'].hidden=page!=='presets';ui['info-page'].hidden=page!=='info';ui['audio-page'].hidden=page!=='audio';ui['frames-page'].hidden=page!=='frames';ui['tour-page'].hidden=page!=='tour';
-    ui['menu-title'].textContent=page==='home'?'mus1c':({presets:'Presets',info:'Information',audio:'Load audio',frames:'Frames',tour:'Camera motion'})[page];
+    ui['menu-home'].hidden=page!=='home';ui['presets-page'].hidden=page!=='presets';ui['info-page'].hidden=page!=='info';ui['audio-page'].hidden=page!=='audio';ui['frames-page'].hidden=page!=='frames';ui['tour-page'].hidden=page!=='tour';ui['export-page'].hidden=page!=='export';
+    ui['export-menu'].disabled=!canExport();ui['export-menu'].title=canExport()?'':'Save four frames and load audio';
+    ui['menu-title'].textContent=page==='home'?'mus1c':({presets:'Presets',info:'Information',audio:'Load audio',frames:'Frames',tour:'Camera motion',export:'Export video'})[page];
     ui['menu-back'].hidden=page==='home';ui['presets-menu'].setAttribute('aria-expanded',String(menuOpen&&page==='presets'));
     ui['camera-reticle'].hidden=!fly.active||fly.interacting;ui['interaction-cursor'].hidden=!fly.active||!fly.interacting;
     ui['camera-status-text'].textContent=fly.errorReason==='sandbox'?'Mouse capture is blocked in this view.':fly.errorReason==='unsupported'?'Mouse capture is unavailable in this browser.':fly.errorReason==='timeout'?'Mouse capture timed out. Click to retry.':'Mouse capture was denied. Click to retry.';
@@ -29,6 +39,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     else if(next==='audio')ui['audio-choose'].focus?.({preventScroll:true});
     else if(next==='frames')ui['frame-0-save'].focus?.({preventScroll:true});
     else if(next==='tour')ui['tour-play'].focus?.({preventScroll:true});
+    else if(next==='export')ui['export-start'].focus?.({preventScroll:true});
     else if(next==='info')ui['menu-back'].focus?.({preventScroll:true});
     else ui['presets-menu'].focus?.({preventScroll:true});
   }
@@ -37,6 +48,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     if(open)ui.resume.focus?.({preventScroll:true});
   }
   function capture(){
+    if(exporter?.active)return;
     // Native capture stays in the original click stack; no menu or awaited work.
     setMenu(false);fly.start();
   }
@@ -48,7 +60,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
   ui['audio-menu'].onclick=()=>{if(menuOpen)setPage('audio');};
   ui['frames-menu'].onclick=()=>{if(menuOpen){syncFrames();setPage('frames');}};
   ui.info.onclick=()=>{if(menuOpen&&!fly.active&&!fly.pending)setPage('info');};
-  ui['menu-back'].onclick=()=>{if(menuOpen)setPage(page==='tour'?'frames':'home');};
+  ui['menu-back'].onclick=()=>{if(menuOpen&&!exporter?.active)setPage(page==='tour'?'frames':'home');};
   for(const preset of presets)ui[`preset-${preset}`].onclick=()=>{
     if(!menuOpen||page!=='presets'||fly.active||fly.pending)return;
     cinematic?.setPreset(preset);
@@ -85,6 +97,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
       const saved=!!frames.get(slot);ui[`frame-${slot}-state`].textContent=saved?'Saved':'Empty';
       ui[`frame-${slot}-recall`].disabled=!saved;ui[`frame-${slot}-clear`].disabled=!saved;
     }
+    ui['export-menu'].disabled=!canExport();
   }
   for(let slot=0;slot<4;slot++){
     ui[`frame-${slot}-save`].onclick=()=>{if(!menuOpen||page!=='frames')return;const {persistent}=frames.save(slot);preparedRoute=null;syncFrames();ui['frame-status'].textContent=persistent?`Frame ${slot+1} saved.`:`Frame ${slot+1} saved for this session.`;};
@@ -101,13 +114,32 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     }catch(error){preparedRoute=null;ui['tour-summary'].textContent='';ui['tour-error'].textContent=error.message;ui['tour-error'].hidden=false;ui['tour-play'].disabled=true;}
   }
   ui['frames-motion'].onclick=()=>{if(!menuOpen||page!=='frames')return;prepareRoute();setPage('tour');};
-  ui['tour-play'].onclick=()=>{if(!menuOpen||page!=='tour'||!preparedRoute)return;const route=preparedRoute;returnPage='tour';setMenu(false);cameraRig.playRoute(route);render();};
+  function stopLoopAudio(){if(!loopAudio)return;loopAudio=false;sound.stopLoop?.();model.transport?.('stop',sound.activeDeck??model.state.deck??1);}
+  ui['tour-play'].onclick=async()=>{
+    if(!menuOpen||page!=='tour'||!preparedRoute||startingLoop)return;
+    const route=preparedRoute;returnPage='tour';startingLoop=true;ui['tour-play'].disabled=true;
+    try{
+      if(sound.trackInfo&&sound.startLoop){const started=await sound.startLoop();if(!started)return;if(!menuOpen||page!=='tour'){sound.stopLoop();return;}loopAudio=true;model.transport('play',sound.activeDeck??model.state.deck??1);model.setNowPlaying?.(sound.currentTrack);}
+      setMenu(false);cameraRig.playRoute(route);render();
+    }catch(error){ui['tour-error'].hidden=false;ui['tour-error'].textContent=error.message;}
+    finally{startingLoop=false;ui['tour-play'].disabled=!preparedRoute;}
+  };
+  ui['export-menu'].onclick=()=>{if(!menuOpen||!canExport()||exporter?.active)return;ui['export-details'].textContent=`MP4 · 1080p · 30 fps · ${ui[`preset-${cinematic?.preset??0}`].textContent?.trim()??'Selected preset'}`;setPage('export');};
+  for(const value of [30,60,90,'full'])ui[`export-${value}`].onclick=()=>{if(!menuOpen||page!=='export'||exporter?.active)return;durationChoice=value;for(const candidate of [30,60,90,'full'])ui[`export-${candidate}`].setAttribute('aria-pressed',String(value===candidate));};
+  ui['export-start'].onclick=async()=>{
+    if(!menuOpen||page!=='export'||!canExport()||exporter?.active)return;
+    ui['export-download'].hidden=true;
+    try{prepareRoute();if(!preparedRoute)throw new Error(ui['tour-error'].textContent);await exporter.start({route:preparedRoute,choice:durationChoice,preset:cinematic?.preset??0,frameCount:frames.export().length});render();}
+    catch(error){ui['export-status'].textContent=error.message;}
+  };
+  ui['export-cancel'].onclick=()=>exporter?.cancel();
   cameraRig.addEventListener?.('tourchange',syncInterface);
   cameraRig.addEventListener?.('tourfinished',()=>{setMenu(true);syncFrames();setPage(returnPage);});
   function syncAudio(){
     const track=sound.trackInfo;ui['audio-name'].textContent=track?.name??'No audio selected';
     ui['audio-details'].textContent=track?`${Math.floor(track.duration/60)}:${String(Math.floor(track.duration%60)).padStart(2,'0')} · Local file`:'WAV or MP3 · Stays on your device';
     ui['audio-error'].textContent=track?.error??'';ui['audio-error'].hidden=!track?.error;
+    ui['export-menu'].disabled=!canExport();
   }
   sound.onTrackChange=syncAudio;sound.onTrackEnd=deck=>{model.transport('stop',deck);syncTransport('stop',deck);};
   ui['audio-choose'].onclick=()=>{if(menuOpen&&page==='audio')ui['audio-file'].click();};
@@ -135,7 +167,8 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
       event.preventDefault();
       // Native Esc can unlock before delivering its key event; keep that first menu open.
       if(event.repeat||menuOpen&&performance.now()-unlockTime<220)return;
-      if(cameraRig.tour?.playing){cameraRig.cancel();setMenu(true);setPage(returnPage);return;}
+      if(exporter?.active){exporter.cancel();return;}
+      if(cameraRig.tour?.playing){cameraRig.cancel();stopLoopAudio();setMenu(true);setPage(returnPage);return;}
       if(menuOpen&&page!=='home')setPage(page==='tour'?'frames':'home');else setMenu(!menuOpen);return;
     }
     if(menuOpen&&event.code==='Tab'){

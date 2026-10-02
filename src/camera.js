@@ -90,12 +90,12 @@ export function createCameraController(refCamera,element,room=null){
   }
   function snapshot(){return {position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),up:camera.up.toArray(),fov:camera.fov};}
   function restore(frame){
-    tour.stop();fly.stop();transition=null;clearInertia();camera.position.fromArray(frame.position);camera.quaternion.fromArray(frame.quaternion);camera.up.fromArray(frame.up);camera.fov=frame.fov;
+    tour.stop();fly.stop();transition=null;clearInertia();applyFrame(frame);
     controls.target.copy(camera.position).addScaledVector(new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),.5);
-    camera.updateProjectionMatrix();camera.updateMatrixWorld();
   }
+  function applyFrame(frame){camera.position.fromArray(frame.position);camera.quaternion.fromArray(frame.quaternion);camera.up.fromArray(frame.up);if(camera.fov!==frame.fov){camera.fov=frame.fov;camera.updateProjectionMatrix();}camera.updateMatrixWorld();}
   function playRoute(route){fly.stop();transition=null;clearInertia();controls.enabled=false;tour.play(route);alignControls();}
   const suspendTour=()=>tour.suspend();window.addEventListener('blur',suspendTour);document.addEventListener('visibilitychange',suspendTour);
   controls.addEventListener('start',()=>{tour.stop();transition=null;});
-  return {camera,controls,fly,initialPosition,originalTarget,tour,createRoute:(frames,options={})=>buildCameraRoute(frames,{...options,room}),playRoute,addEventListener:(...args)=>events.addEventListener(...args),goTo,reset,inspect,snapshot,restore,update,dispose:()=>{tour.stop();fly.dispose();controls.dispose();window.removeEventListener('blur',suspendTour);document.removeEventListener('visibilitychange',suspendTour);},cancel:()=>{tour.stop();alignControls();transition=null;},get transitioning(){return !!transition;}};
+  return {camera,controls,fly,initialPosition,originalTarget,tour,createRoute:(frames,options={})=>buildCameraRoute(frames,{...options,room}),playRoute,applyFrame,addEventListener:(...args)=>events.addEventListener(...args),goTo,reset,inspect,snapshot,restore,update,dispose:()=>{tour.stop();fly.dispose();controls.dispose();window.removeEventListener('blur',suspendTour);document.removeEventListener('visibilitychange',suspendTour);},cancel:()=>{tour.stop();alignControls();transition=null;},get transitioning(){return !!transition;}};
 }

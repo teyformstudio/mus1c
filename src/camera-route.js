@@ -6,10 +6,18 @@ const v=value=>new THREE.Vector3().fromArray(value),q=value=>new THREE.Quaternio
 function qlog(value){const length=Math.hypot(value.x,value.y,value.z);return new THREE.Vector3(value.x,value.y,value.z).multiplyScalar(length<1e-9?1:Math.atan2(length,value.w)/length);}
 function qexp(value){const angle=value.length(),factor=angle<1e-9?1:Math.sin(angle)/angle;return new THREE.Quaternion(value.x*factor,value.y*factor,value.z*factor,Math.cos(angle));}
 function relative(a,b){const value=a.clone().invert().multiply(b);if(value.w<0)value.set(-value.x,-value.y,-value.z,-value.w);return qlog(value);}
-const rotateA=new THREE.Quaternion(),rotateB=new THREE.Quaternion(),rotateC=new THREE.Quaternion();
+const rotations=Array.from({length:6},()=>new THREE.Quaternion());
 function sphericalBezier(a,b,ca,cb,t,out){
-  rotateA.slerpQuaternions(a,ca,t);rotateB.slerpQuaternions(ca,cb,t);rotateC.slerpQuaternions(cb,b,t);
-  rotateA.slerp(rotateB,t);rotateB.slerp(rotateC,t);return out.copy(rotateA).slerp(rotateB,t).normalize();
+  rotations[0].copy(a);rotations[1].copy(ca[0]);rotations[2].copy(ca[1]);rotations[3].copy(cb[1]);rotations[4].copy(cb[0]);rotations[5].copy(b);
+  for(let count=5;count>0;count--)for(let index=0;index<count;index++)rotations[index].slerp(rotations[index+1],t);
+  return out.copy(rotations[0]).normalize();
+}
+class SoftCameraCurve extends THREE.Curve{
+  constructor(points){super();this.points=points;this.arcLengthDivisions=4096;}
+  getPoint(t,out=new THREE.Vector3()){
+    const s=1-t,p=this.points,weights=[s**5,5*t*s**4,10*t*t*s**3,10*t**3*s*s,5*t**4*s,t**5];out.set(0,0,0);
+    for(let index=0;index<6;index++)out.addScaledVector(p[index],weights[index]);return out;
+  }
 }
 function roomPlanes(room){
   if(!room)return [];
@@ -43,9 +51,10 @@ function pathCurves(nodes,planes,loop){
     const next=nodes[index+1],distance=point.distanceTo(next);
     const previous=index?point.distanceTo(nodes[index-1]):loop?point.distanceTo(nodes.at(-2)):distance,following=index+2<nodes.length?next.distanceTo(nodes[index+2]):loop?next.distanceTo(nodes[1]):distance;
     const outgoing=tangents[index],incoming=tangents[index+1].clone().negate();
-    const a=point.clone().addScaledVector(outgoing,safeHandle(point,outgoing,Math.min(previous,distance)*.30,planes));
-    const b=next.clone().addScaledVector(incoming,safeHandle(next,incoming,Math.min(following,distance)*.30,planes));
-    const curve=new THREE.CubicBezierCurve3(point.clone(),a,b,next.clone());curve.arcLengthDivisions=4096;return curve;
+    // Two collinear controls give zero curvature at either key. Arc-length
+    // traversal therefore joins with continuous velocity AND acceleration.
+    const a=safeHandle(point,outgoing,Math.min(previous,distance)*.50,planes),b=safeHandle(next,incoming,Math.min(following,distance)*.50,planes);
+    return new SoftCameraCurve([point.clone(),point.clone().addScaledVector(outgoing,a/2),point.clone().addScaledVector(outgoing,a),next.clone().addScaledVector(incoming,b),next.clone().addScaledVector(incoming,b/2),next.clone()]);
   });
 }
 function makeControls(quaternions,durations,loop){
@@ -56,8 +65,8 @@ function makeControls(quaternions,durations,loop){
     let velocity=new THREE.Vector3();
     if(prev&&next){velocity.copy(prev).multiplyScalar(-after/before).addScaledVector(next,before/after).divideScalar(before+after);
       const limit=.8*Math.min(prev.length()/before,next.length()/after);if(velocity.length()>limit)velocity.setLength(limit);}
-    outgoing[index]=current.clone().multiply(qexp(next?velocity.clone().multiplyScalar(after/3):new THREE.Vector3()));
-    incoming[index]=current.clone().multiply(qexp(prev?velocity.clone().multiplyScalar(-before/3):new THREE.Vector3()));
+    outgoing[index]=[1,2].map(factor=>current.clone().multiply(qexp(next?velocity.clone().multiplyScalar(after*factor/5):new THREE.Vector3())));
+    incoming[index]=[1,2].map(factor=>current.clone().multiply(qexp(prev?velocity.clone().multiplyScalar(-before*factor/5):new THREE.Vector3())));
   }
   return {incoming,outgoing};
 }
@@ -108,18 +117,20 @@ export function buildCameraRoute(input,{mode='auto',speed=.08,room=null,target=[
     segments.push({parts,lengths,length,start:0,duration,kind:kinds[index]});durations.push(duration);
   }
   if(segments.every((segment,index)=>segment.length<1e-6&&quaternions[index].angleTo(quaternions[index+1])<1e-6&&Math.abs(frames[index].fov-frames[index+1].fov)<1e-6))throw new Error('The saved frames are identical. Move the camera before saving another frame.');
-  let controls=makeControls(quaternions,durations,loop),maxRate=0,previous=new THREE.Quaternion(),next=new THREE.Quaternion();
+  let controls=makeControls(quaternions,durations,loop),maxRate=0,maxAcceleration=0,previous=new THREE.Quaternion(),next=new THREE.Quaternion();
   for(let index=0;index<segments.length;index++){
-    previous.copy(quaternions[index]);
-    for(let step=1;step<=128;step++){sphericalBezier(quaternions[index],quaternions[index+1],controls.outgoing[index],controls.incoming[index+1],step/128,next);maxRate=Math.max(maxRate,previous.angleTo(next)*128/durations[index]);previous.copy(next);}
+    previous.copy(quaternions[index]);let before=null;
+    for(let step=1;step<=256;step++){sphericalBezier(quaternions[index],quaternions[index+1],controls.outgoing[index],controls.incoming[index+1],step/256,next);const velocity=relative(previous,next).multiplyScalar(512/durations[index]).applyQuaternion(previous);maxRate=Math.max(maxRate,velocity.length());if(before)maxAcceleration=Math.max(maxAcceleration,velocity.distanceTo(before)*256/durations[index]);before=velocity;previous.copy(next);}
   }
   // If keys require a large turn in a short distance, slow the ENTIRE take.
   // Translation therefore retains one speed, rather than braking at that key.
-  const stretch=Math.max(1,maxRate/.255);durations.forEach((duration,index)=>{durations[index]=duration*stretch;});controls=makeControls(quaternions,durations,loop);
+  let curvature=0;
+  for(const curve of curves){const length=curve.getLength();let tangent=curve.getTangentAt(0);for(let step=1;step<=256;step++){const nextTangent=curve.getTangentAt(step/256);curvature=Math.max(curvature,tangent.angleTo(nextTangent)*256/Math.max(length,1e-9));tangent=nextTangent;}}
+  const stretch=Math.max(1,maxRate/.22,Math.sqrt(maxAcceleration/.10),Math.sqrt(curvature*speed*speed/.025));durations.forEach((duration,index)=>{durations[index]=duration*stretch;});controls=makeControls(quaternions,durations,loop);
   let duration=0;segments.forEach((segment,index)=>{segment.start=duration;segment.duration=durations[index];duration+=segment.duration;});
   const sampleQuaternion=new THREE.Quaternion(),samplePosition=new THREE.Vector3();
   function sample(seconds){
-    seconds=loop?THREE.MathUtils.euclideanModulo(seconds,duration):clamp(seconds,0,duration);let index=segments.findIndex(segment=>seconds<segment.start+segment.duration);if(index<0)index=segments.length-1;
+    seconds=loop?THREE.MathUtils.euclideanModulo(seconds,duration):clamp(seconds,0,duration);if(loop&&(seconds<1e-10||duration-seconds<1e-10))seconds=0;let index=segments.findIndex(segment=>seconds<segment.start+segment.duration);if(index<0)index=segments.length-1;
     const segment=segments[index],t=clamp((seconds-segment.start)/segment.duration,0,1);
     if(segment.length<1e-6)samplePosition.copy(positions[index]);
     else{
@@ -132,7 +143,7 @@ export function buildCameraRoute(input,{mode='auto',speed=.08,room=null,target=[
     return {position:samplePosition.toArray(),quaternion:sampleQuaternion.toArray(),up:cameraUp.normalize().toArray(),fov,segment:index,progress:seconds/duration};
   }
   return {duration,speed:speed/stretch,requestedSpeed:speed,mode,loop,frames:keyframes,segments:segments.map(({start,duration,length,kind})=>({start,duration,length,kind})),sample,
-    audit:()=>({duration,speed:speed/stretch,requestedSpeed:speed,mode,loop,segments:segments.map(({kind,length,duration})=>({kind,length,duration})),constantTranslationSpeed:true,maxAngularSpeed:maxRate/stretch})};
+    audit:()=>({duration,speed:speed/stretch,requestedSpeed:speed,mode,loop,segments:segments.map(({kind,length,duration})=>({kind,length,duration})),constantTranslationSpeed:true,maxAngularSpeed:maxRate/stretch,maxAngularAcceleration:maxAcceleration/stretch**2,maxTranslationAcceleration:curvature*(speed/stretch)**2})};
 }
 
 export function createCameraTour(camera,{onFinish=()=>{},onChange=()=>{}}={}){
