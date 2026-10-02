@@ -62,3 +62,41 @@ test('offscreen wood skips the reflection pass and updates immediately when it r
   assert.equal(renderer.calls||0,0);assert.equal(model.lacquer.uniforms.lacquerReady.value,0);
   c.copy(camera);c.updateMatrixWorld();pass.update(c,1);assert.equal(renderer.calls,1);assert.equal(model.lacquer.uniforms.lacquerReady.value,1);pass.dispose();
 });
+
+test('a failed mirror render cannot leak a rectangle, cube face or invalid map into the next frame',()=>{
+  const target={name:'caller cube'},viewport=new T.Vector4(13,17,900,675),scissor=new T.Vector4(30,40,70,80);
+  let current=target,face=4,mip=2,scissorTest=false,throws=false;
+  const renderer={xr:{enabled:true},shadowMap:{autoUpdate:true,needsUpdate:true},autoClear:true,state:{buffers:{depth:{setMask(){}}}},
+    getRenderTarget:()=>current,getActiveCubeFace:()=>face,getActiveMipmapLevel:()=>mip,
+    setRenderTarget(t,f=0,m=0){current=t;face=f;mip=m;},
+    getViewport:v=>v.copy(viewport),setViewport:v=>viewport.copy(v),getScissor:v=>v.copy(scissor),setScissor:v=>scissor.copy(v),
+    getScissorTest:()=>scissorTest,setScissorTest:v=>{scissorTest=v;},
+    render(){this.shadowMap.needsUpdate=false;if(throws){viewport.set(0,0,64,64);scissor.set(0,0,64,64);scissorTest=true;throw new Error('capture failed');}}
+  };
+  const pass=createLacquerReflectionPass({scene,model,renderer});camera.updateMatrixWorld();pass.update(camera,0,true);
+  assert.equal(model.lacquer.uniforms.lacquerReady.value,1);
+  renderer.shadowMap.needsUpdate=true;throws=true;
+  assert.throws(()=>pass.update(camera,100,true),/capture failed/);
+  assert.equal(model.lacquer.uniforms.lacquerReady.value,0);assert.equal(current,target);assert.equal(face,4);assert.equal(mip,2);
+  assert.deepEqual(viewport.toArray(),[13,17,900,675]);assert.deepEqual(scissor.toArray(),[30,40,70,80]);assert.equal(scissorTest,false);
+  assert.equal(renderer.xr.enabled,true);assert.equal(renderer.shadowMap.autoUpdate,true);assert.equal(renderer.shadowMap.needsUpdate,true);
+  assert(model.all.filter(m=>m.material===model.lacquer.reflectionPassMaterial).length===0);
+  throws=false;pass.update(camera,101,true);assert.equal(model.lacquer.uniforms.lacquerReady.value,1);pass.dispose();
+});
+
+test('mirror projections remain finite across close, grazing and overhead camera angles',()=>{
+  let calls=0;
+  const renderer={xr:{enabled:false},shadowMap:{autoUpdate:false,needsUpdate:false},state:{buffers:{depth:{setMask(){}}}},autoClear:true,
+    getRenderTarget:()=>null,setRenderTarget(){},render(s,c){calls++;assert(c.projectionMatrix.elements.every(Number.isFinite));assert(c.matrixWorld.elements.every(Number.isFinite));}};
+  const pass=createLacquerReflectionPass({scene,model,renderer}),c=camera.clone();let time=0;
+  for(const height of [.001,.004,.02,.10,.6,1.5])for(const x of [config.roomCorner[0]+.025,.20,1.20])for(const z of [config.roomCorner[2]+.025,.3,1.2]){
+    c.position.set(x,height,z);
+    for(const target of [[.2,0,.05],[.2,.2,-.1],[x+1,height,z],[x,height+1,z]]){
+      c.lookAt(...target);c.updateMatrixWorld();pass.update(c,time++,true);
+      assert(model.lacquer.uniforms.lacquerProjector.value.elements.every(Number.isFinite));
+      if(height<=.002)assert.equal(model.lacquer.uniforms.lacquerReady.value,0);
+    }
+  }
+  assert(calls>40);const before=calls;c.projectionMatrix.elements[0]=NaN;pass.update(c,time,true);
+  assert.equal(calls,before);assert.equal(model.lacquer.uniforms.lacquerReady.value,0);pass.dispose();
+});

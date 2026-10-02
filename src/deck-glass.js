@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {createRenderState} from './render-state.js';
 
 // A thin transparent cover keeps the dielectric reflection independent of its
 // faint haze. Ordinary opacity would attenuate the Fresnel reflection twice.
@@ -86,7 +87,7 @@ export function captureCassetteReflections(renderer,scene,model,refCamera){
   const cards=createCassetteReflectionCards(camera.position,model.hero,refCamera);
   scene.add(cards);cards.updateMatrixWorld(true);
   const visible=model.hero.visible;
-  const shadowUpdate=renderer.shadowMap.autoUpdate,shadowDirty=renderer.shadowMap.needsUpdate;
+  const renderState=createRenderState(renderer);renderState.save();
   // Keep the boombox in the shadow map, but out of the reflection capture.
   // The main pass creates the complete shadow map after the probe is finished.
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;
@@ -100,7 +101,7 @@ export function captureCassetteReflections(renderer,scene,model,refCamera){
     cards.removeFromParent();
     const map=cards.children[0].material.map;
     for(const card of cards.children){card.geometry.dispose();card.material.dispose();}map.dispose();
-    model.hero.visible=visible;renderer.shadowMap.autoUpdate=shadowUpdate;renderer.shadowMap.needsUpdate=shadowDirty;
+    model.hero.visible=visible;renderState.restore();
     target.dispose();pmrem.dispose();
   }
 }

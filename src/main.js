@@ -32,7 +32,7 @@ async function start(){
   const resolution=createResolutionController(renderer,viewport,cameraRig.camera,config.width/config.height);
   const cinematic=createCinematicRenderer({renderer,scene,model,camera:cameraRig.camera,config,onStyleChange:()=>reflections.reset()});
   let ui;
-  const loop=createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,reflections,cinematic,status,getViewState:()=>ui.getState()});
+  const loop=createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,reflections,cinematic,status});
   ui=bindSceneUI({renderer,cameraRig,refCamera,config,model,sound,assets,cinematic,setLavaPaused:loop.setLavaPaused,render:loop.render});
   installDiagnostics({model,renderer,cameraRig,refCamera,config,sound,resolution,cinematic,getViewState:ui.getState,setSimulationTime:loop.setSimulationTime,syncTransport:ui.syncTransport,reset:ui.reset,focus:ui.focus,render:loop.render});
   ui.reset(true);loop.render();

@@ -8,12 +8,14 @@ export function canvasTexture(width,height,draw){
   texture.anisotropy=4;return texture;
 }
 
-export function labelMaterial(text,{color='#c9c0b6',background=null,font='500 66px Arial',lit=false,aspect=8}={}){
-  const texture=canvasTexture(1024,Math.max(24,Math.min(256,Math.round(1024/aspect))),(ctx,w,h)=>{
+export function labelMaterial(text,{color='#c9c0b6',background=null,font='500 66px Arial',lit=false,aspect=8,textureCache=null}={}){
+  const height=Math.max(24,Math.min(256,Math.round(1024/aspect))),key=JSON.stringify([text,color,background,font,height]);
+  let texture=textureCache?.get(key);
+  if(!texture){texture=canvasTexture(1024,height,(ctx,w,h)=>{
     if(background){ctx.fillStyle=background;ctx.fillRect(0,0,w,h);}
     ctx.font=font.replace(/\d+px/,Math.round(h*.73)+'px');ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText(text,w/2,h/2,w*.94);
-  });
+  });textureCache?.set(key,texture);}
   const Type=lit?THREE.MeshBasicMaterial:THREE.MeshStandardMaterial;
   return new Type({map:texture,transparent:!background,alphaTest:.015,depthWrite:!!background,...(lit?{}:{roughness:1,metalness:0}),side:THREE.DoubleSide,toneMapped:!lit});
 }
@@ -35,15 +37,17 @@ export function makeMaterials(){
       float knot=exp(-dot((p-vec2(-.35,.43))*vec2(3.,14.),(p-vec2(-.35,.43))*vec2(3.,14.)));
       diffuseColor.rgb*=mix(vec3(.63,.46,.43),vec3(1.12,.95,.88),broad)*(.84+.21*fibres-.19*rings-.17*knot);
     `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-      roughnessFactor=clamp(roughnessFactor+.070*woodLine(woodUV())+.050*grainValue(woodUV()*vec2(16.,280.)),.26,.40);
+      roughnessFactor=clamp(roughnessFactor+.070*rings+.050*grainValue(p*vec2(16.,280.)),.26,.40);
     `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
-      float relief=woodLine(woodUV())*.00016+grainValue(woodUV()*vec2(35.,1700.))*.000055;
+      float relief=rings*.00016+fibres*.000055;
       vec3 wx=dFdx(-vViewPosition),wy=dFdy(-vViewPosition),r1=cross(wy,normal),r2=cross(normal,wx);
       float determinant=dot(wx,r1);
-      normal=normalize(abs(determinant)*normal-sign(determinant)*(dFdx(relief)*r1+dFdy(relief)*r2));
+      vec3 woodNormal=abs(determinant)*normal-sign(determinant)*(dFdx(relief)*r1+dFdy(relief)*r2);
+      float woodNormalLength=dot(woodNormal,woodNormal);
+      if(woodNormalLength>1e-24)normal=woodNormal*inversesqrt(woodNormalLength);
     `);
   };
-  wood.customProgramCacheKey=()=> 'procedural-lacquer-cherry-v6';
+  wood.customProgramCacheKey=()=> 'procedural-lacquer-cherry-v7';
   const wall=new THREE.MeshStandardMaterial({color:0x82776d,roughness:.94,side:THREE.DoubleSide});
   const plaster=canvasTexture(256,256,(ctx,w,h)=>{
     const data=ctx.createImageData(w,h),hash=(x,y,period=256)=>{x=(x%period+period)%period;y=(y%period+period)%period;const q=Math.sin(x*127.1+y*311.7)*43758.5453;return q-Math.floor(q);};

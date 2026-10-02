@@ -8,9 +8,9 @@ export function geometryTools({scene,refCamera,config,mat}){
   const all=[],solids=[],interactive=[],V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
   const geometries=new Map();
   function geometry(key,create){if(!geometries.has(key))geometries.set(key,create());return geometries.get(key);}
-  const materials=new Map();
+  const materials=new Map(),labelTextures=new Map();
   function cachedMaterial(key,create){if(!materials.has(key))materials.set(key,create());return materials.get(key);}
-  function releaseConstructionCaches(){geometries.clear();materials.clear();}
+  function releaseConstructionCaches(){geometries.clear();materials.clear();labelTextures.clear();}
   function at(u,v,axis='z',value=0){const dir=V(u/config.width*2-1,1-v/config.height*2,.5).unproject(refCamera).sub(refCamera.position).normalize();return refCamera.position.clone().addScaledVector(dir,(value-refCamera.position[axis])/dir[axis]);}
   function group(name,parent=assembly,p=V()){const g=new THREE.Group();g.name=name;g.position.copy(p);parent.add(g);return g;}
   function mesh(geo,p,material,name,parent=hero,shadow=true){const m=new THREE.Mesh(geo,material);m.name=name;m.position.copy(p);parent.add(m);m.castShadow=shadow&&!material.transparent;m.receiveShadow=true;all.push(m);return m;}
@@ -19,7 +19,7 @@ export function geometryTools({scene,refCamera,config,mat}){
   function torus(p,r,t,material,name,parent=hero,axis='z',arc=Math.PI*2){const m=mesh(new THREE.TorusGeometry(r,t,10,72,arc),p,material,name,parent);if(axis==='y')m.rotation.x=Math.PI/2;return m;}
   function cylinder(p,r,h,material,name,parent=hero,axis='y',rt=r){const m=mesh(geometry('cylinder:'+rt+':'+r+':'+h,()=>new THREE.CylinderGeometry(rt,r,h,64)),p,material,name,parent);if(axis==='z')m.rotation.x=Math.PI/2;return m;}
   function lathe(points,p,material,name,parent=assembly){return mesh(new THREE.LatheGeometry(points.map(q=>new THREE.Vector2(...q)),80),p,material,name,parent);}
-  function label(text,p,w,h,options={},parent=hero,axis='z'){const m=mesh(new THREE.PlaneGeometry(w,h),p,labelMaterial(text,{...options,aspect:w/h}),text,parent,false);if(axis==='y')m.rotation.x=-Math.PI/2;return m;}
+  function label(text,p,w,h,options={},parent=hero,axis='z'){const m=mesh(new THREE.PlaneGeometry(w,h),p,labelMaterial(text,{...options,aspect:w/h,textureCache:labelTextures}),text,parent,false);if(axis==='y')m.rotation.x=-Math.PI/2;return m;}
   function screw(p,parent=hero){cylinder(p,.002,.001,mat.chrome,'Cross head screw',parent,'z');for(const axis of ['x','y']){const a=p.clone(),b=p.clone();a[axis]-=.0012;b[axis]+=.0012;a.z+=p.z<0?-.0007:.0007;b.z+=p.z<0?-.0007:.0007;tube(a,b,.00018,mat.rubber,'Screw slot',parent);}}
   const contactMap=canvasTexture(128,128,(ctx,w,h)=>{const g=ctx.createRadialGradient(64,64,9,64,64,64);g.addColorStop(0,'rgba(0,0,0,.8)');g.addColorStop(.5,'rgba(0,0,0,.3)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);});
   function contact(p,rx,rz,opacity=.29){const m=mesh(new THREE.PlaneGeometry(rx*2,rz*2),V(p.x,.0005,p.z),new THREE.MeshBasicMaterial({map:contactMap,transparent:true,opacity,depthWrite:false,toneMapped:false}),'Soft contact shadow',assembly,false);m.rotation.x=-Math.PI/2;m.receiveShadow=false;}

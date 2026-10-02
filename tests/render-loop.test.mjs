@@ -15,3 +15,13 @@ test('one world update supplies current transforms to reflection and main render
   assert(Math.abs(seen[0][0]-(.7+.1*Math.cos(.4)+.3*Math.sin(.4)))<1e-12);
   assert.equal(renderer.shadowMap.needsUpdate,true);delete globalThis.requestAnimationFrame;
 });
+
+test('a failed optional reflection still renders the main frame and records a bounded fault',()=>{
+  installDOM();let drawn=0,resets=0;
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),renderer={domElement:new Element(),shadowMap:{},render(){drawn++;}};
+  const loop=createViewerLoop({renderer,scene,model:{setCamera(){},updateWorldMatrices(){}},cameraRig:{camera,fly:{stop(){}}},
+    reflections:{update(){throw new Error('reflection failed');},reset(){resets++;}},status:new Element()});
+  for(let i=0;i<40;i++)loop.render(i);
+  assert.equal(drawn,40);assert.equal(resets,40);assert.equal(renderer.debug.sceneErrors.length,1);assert.equal(renderer.debug.sceneErrors[0].count,40);
+  assert.equal(renderer.debug.sceneErrors[0].phase,'Planar reflection');
+});

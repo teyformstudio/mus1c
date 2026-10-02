@@ -8,6 +8,7 @@ import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {cartoonShader} from './cartoon.js';
 import {createCartoonShapes} from './cartoon-shapes.js';
 import {dreamPaintShader} from './dream-paint.js';
+import {createRenderState} from './render-state.js';
 
 // Fixed camera-space focus plane, in metres. Every object obeys the same DOF.
 export const cinematicFocus=Object.freeze({distance:.8,halfRange:.08});
@@ -36,11 +37,16 @@ export const cinematicFinishShader={
     }`
 };
 
+const focusKernel=Array.from({length:24},(_,i)=>{
+  const index=i+.5,angle=index*2.399963,radius=Math.sqrt(index/24);
+  return `vec3(${(Math.cos(angle)*radius).toFixed(9)},${(Math.sin(angle)*radius).toFixed(9)},${Math.exp(-index/16).toFixed(9)})`;
+}).join(',');
 export const cinematicBokehFragment=`
   #include <common>
   #include <packing>
   varying vec2 vUv;uniform sampler2D tColor,tDepth;
   uniform float focus,focusHalfRange,aperture,maxblur,nearClip,farClip,aspect;
+  const vec3 focusKernel[24]=vec3[24](${focusKernel});
   float depthAt(vec2 uv){return -perspectiveDepthToViewZ(unpackRGBToDepth(texture2D(tDepth,uv).rgb),nearClip,farClip);}
   void main(){
     vec4 centre=texture2D(tColor,vUv);float depth=depthAt(vUv);
@@ -50,13 +56,13 @@ export const cinematicBokehFragment=`
     if(radius<.00025){gl_FragColor=centre;return;}
     vec3 color=centre.rgb*2.;float weight=2.;
     for(int i=0;i<24;i++){
-      float sampleIndex=float(i)+.5,angle=sampleIndex*2.399963;
-      vec2 offset=vec2(cos(angle),sin(angle)*aspect)*sqrt(sampleIndex/24.)*radius;
+      vec3 sampleKernel=focusKernel[i];
+      vec2 offset=sampleKernel.xy*vec2(1.,aspect)*radius;
       vec2 uv=clamp(vUv+offset,vec2(.001),vec2(.999));float other=depthAt(uv);
       // Preserve depth boundaries around any object that is actually in focus.
       float sharp=1.-smoothstep(focusHalfRange,focusHalfRange+.025,abs(other-focus));
       float valid=1.-sharp*smoothstep(.018,.065,abs(other-depth));
-      float sampleWeight=valid*exp(-sampleIndex/16.);
+      float sampleWeight=valid*sampleKernel.z;
       color+=texture2D(tColor,uv).rgb*sampleWeight;weight+=sampleWeight;
     }
     gl_FragColor=vec4(color/weight,centre.a);
@@ -85,21 +91,21 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
       const materials=Array.isArray(object.material)?object.material:[object.material];
       if(object.isPoints||object.isSprite||materials.every(material=>material.transparent&&!material.depthWrite))translucent.push(object);
     });
-    const hidden=[],oldColour=new THREE.Color();
+    const hidden=[],depthRenderState=createRenderState(renderer);
     bokeh.render=(renderer,writeBuffer,readBuffer)=>{
       const override=scene.overrideMaterial;hidden.length=0;
       for(const object of translucent)if(object.visible){object.visible=false;hidden.push(object);}
-      const oldAlpha=renderer.getClearAlpha(),oldAutoClear=renderer.autoClear,currentTarget=renderer.getRenderTarget();renderer.getClearColor(oldColour);
+      depthRenderState.save();
       try{
         // Only opaque surfaces enter the depth pass; all share one focus plane.
         scene.overrideMaterial=depthMaterial;renderer.autoClear=false;renderer.setClearColor(0xffffff,0);
         renderer.setRenderTarget(bokeh._renderTargetDepth);renderer.clear();renderer.render(scene,camera);
-        scene.overrideMaterial=override;renderer.setClearColor(oldColour,oldAlpha);
+        scene.overrideMaterial=override;depthRenderState.restore();renderer.autoClear=false;
         bokeh.uniforms.tColor.value=readBuffer.texture;bokeh.uniforms.nearClip.value=camera.near;bokeh.uniforms.farClip.value=camera.far;
         renderer.setRenderTarget(bokeh.renderToScreen?null:writeBuffer);renderer.clear();bokeh._fsQuad.render(renderer);
       }finally{
         scene.overrideMaterial=override;for(const object of hidden)object.visible=true;
-        renderer.setClearColor(oldColour,oldAlpha);renderer.autoClear=oldAutoClear;renderer.setRenderTarget(currentTarget);
+        depthRenderState.restore();
       }
     };
     composer.addPass(new RenderPass(scene,camera));composer.addPass(bokeh);composer.addPass(bloom);composer.addPass(new OutputPass());composer.addPass(cartoon);composer.addPass(dreamPaint);composer.addPass(finish);
@@ -114,8 +120,7 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
     if(!pipeline)pipeline=makePipeline();
     renderer.getDrawingBufferSize(size);
     if(width!==size.x||height!==size.y){width=size.x;height=size.y;pipeline.composer.setSize(width,height);}
-    pipeline.finish.uniforms.time.value=now/1000;
-    pipeline.finish.uniforms.grainPixel.value=1.25*renderer.getPixelRatio();
+    if(pipeline.finish.enabled){pipeline.finish.uniforms.time.value=now/1000;pipeline.finish.uniforms.grainPixel.value=1.25*renderer.getPixelRatio();}
     if(preset===1){pipeline.cartoon.uniforms.resolution.value.set(width,height);pipeline.cartoon.uniforms.pixelRatio.value=renderer.getPixelRatio();}
     if(preset>=2){pipeline.dreamPaint.uniforms.resolution.value.set(width,height);pipeline.dreamPaint.uniforms.pixelRatio.value=renderer.getPixelRatio();pipeline.dreamPaint.uniforms.brushTime.value=now/1000;pipeline.dreamPaint.uniforms.paintStyle.value=preset-2;}
     pipeline.composer.render(0);

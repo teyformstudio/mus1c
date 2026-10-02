@@ -1,15 +1,18 @@
-export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,reflections,cinematic,getViewState,status}){
+import {recordRenderError} from './rendering.js';
+
+export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,reflections,cinematic,status}){
   const {camera}=cameraRig,startTime=performance.now();
   let fixedTime=null,lavaPaused=false,lavaPauseTime=0,lavaOffset=0,locked=false,frame=null;
   const simulationTime=(now=performance.now())=>fixedTime??(now-startTime)/1000;
   function render(now=performance.now()){
     if(locked)return;
     model.setCamera(camera.position);scene.updateMatrixWorld();camera.updateMatrixWorld();
-    reflections?.update(camera,now);if(cinematic)cinematic.render(now);else renderer.render(scene,camera);
+    try{reflections?.update(camera,now);}catch(error){recordRenderError(renderer,'Planar reflection',error);reflections?.reset();}
+    if(cinematic)cinematic.render(now);else renderer.render(scene,camera);
   }
   function tick(now){
     frame=requestAnimationFrame(tick);
-    if(locked||document.hidden||getViewState().comparing)return;
+    if(locked||document.hidden)return;
     resolution.update(now,cameraRig.update(now));
     const time=simulationTime(now);
     model.state.audioLevel=sound.level();
