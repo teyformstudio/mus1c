@@ -24,7 +24,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
   };
   function setViewLabel(text){if(ui['view-label'].textContent!==text)ui['view-label'].textContent=text;}
   function goTo(position,target,instant=false){setMenu(null);cameraRig.goTo(position,target,instant);controls.enabled=true;}
-  function reset(instant=false){fly.stop();camera.up.set(0,1,0).applyQuaternion(refCamera.quaternion);goTo(initialPosition,originalTarget,instant);setViewLabel('Reference view');}
+  function reset(instant=false){fly.stop();camera.up.set(0,1,0).applyQuaternion(refCamera.quaternion);goTo(initialPosition,originalTarget,instant);setViewLabel('Free camera');}
   function focus(){fly.stop();camera.up.set(0,1,0);goTo(new THREE.Vector3(-.15,.23,.78),model.focus);setViewLabel('Tape recorder');}
   function syncTransport(){sound.sync?.(model.state.audioPlaying,model.state.volume,model.state.balance);if(sound.currentTrack)model.setNowPlaying(sound.currentTrack);}
   function actuate(action,deck=model.state.deck){
@@ -59,7 +59,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     if(fly.active||fly.pending)return;
     if(e.code==='Escape'){setMenu(null);information.close();return;}
     if(e.target.matches('input,button,textarea,select')||e.target.isContentEditable)return;
-    if(e.code==='KeyR'){reset();e.preventDefault();}if(e.code==='KeyF'){focus();e.preventDefault();}
+    if(e.code==='KeyF'){focus();e.preventDefault();}
   });
   return {reset,focus,syncTransport,getState:()=>({comparing:false,photoEnabled:true,wireframe:false,infoVisible:information.visible,menu,visualPreset:cinematic?.preset??0,cameraMode:fly.active?'fly':'orbit',mouseInput:fly.inputMode})};
 }

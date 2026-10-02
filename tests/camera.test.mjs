@@ -139,15 +139,24 @@ test('missed native lock events recover from actual browser state and restore th
   rig.dispose();
 });
 
-test('the scene fits above the open dock and reacts to its height without changing the lens',()=>{
+test('the scene fills wide and portrait windows above the dock without stretching or moving the camera',()=>{
   installDOM();window.innerWidth=1200;window.innerHeight=700;
   const dock=document.getElementById('controls-dock');dock.offsetHeight=150;
   let observed,resize;globalThis.ResizeObserver=class{constructor(callback){resize=callback;}observe(element){observed=element;}};
   const viewport=new Element(),camera=new THREE.PerspectiveCamera(29.2594),renderer={setPixelRatio(){},setSize(w,h){this.size=[w,h];}};
-  createResolutionController(renderer,viewport,camera,4/3);
-  assert.equal(observed,dock);assert.deepEqual(renderer.size,[733,550]);assert.equal(viewport.style.bottom,'150px');
-  dock.offsetHeight=230;resize();assert.deepEqual(renderer.size,[627,470]);assert.equal(document.documentElement.style['--dock-height'],'230px');
-  assert.equal(camera.fov,29.2594);assert.equal(camera.aspect,4/3);delete globalThis.ResizeObserver;
+  camera.position.set(.96,.24,1.05);camera.lookAt(0,.1,0);camera.updateMatrixWorld();const pose=camera.position.clone(),rotation=camera.quaternion.clone();
+  const resolution=createResolutionController(renderer,viewport,camera);
+  assert.equal(observed,dock);assert.deepEqual(renderer.size,[1200,550]);assert.equal(viewport.style.bottom,'150px');
+  dock.offsetHeight=230;resize();assert.deepEqual(renderer.size,[1200,470]);assert.equal(document.documentElement.style['--dock-height'],'230px');
+  for(const [width,height]of [[1920,1080],[3440,1440],[390,844],[844,390]]){
+    window.innerWidth=width;window.innerHeight=height;dock.offsetHeight=54;resize();
+    assert.deepEqual(renderer.size,[width,height-54]);assert.equal(camera.aspect,width/(height-54));
+    const ray=new THREE.Vector3(1,0,.5).unproject(camera).sub(camera.position).applyQuaternion(camera.quaternion.clone().invert());
+    assert(Math.abs(ray.x/-ray.z-Math.tan(camera.fov*Math.PI/360)*camera.aspect)<1e-10,'horizontal field of view follows viewport width');
+    assert(camera.position.equals(pose));assert(camera.quaternion.equals(rotation));assert.equal(camera.fov,29.2594);
+    assert(resolution.pixels<=3050000);assert.equal(viewport.style.width,width+'px');assert.equal(viewport.style.height,(height-54)+'px');
+  }
+  delete globalThis.ResizeObserver;
 });
 
 test('the viewer loop never re-enables orbit during pointer-lock flight',()=>{

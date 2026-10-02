@@ -21,7 +21,7 @@ export function createRenderer(){
   renderer.setClearColor(0x090709);return renderer;
 }
 
-export function createResolutionController(renderer,viewport,camera,aspect){
+export function createResolutionController(renderer,viewport,camera){
   const dock=document.getElementById('controls-dock');
   let width=0,height=0,ratio=0,lastMovement=-Infinity;
   function apply(now,moving){
@@ -32,12 +32,12 @@ export function createResolutionController(renderer,viewport,camera,aspect){
   }
   function resize(){
     const dockHeight=dock?.offsetHeight||0,availableHeight=Math.max(1,window.innerHeight-dockHeight);
-    width=Math.min(window.innerWidth,availableHeight*aspect);height=width/aspect;
+    width=Math.max(1,window.innerWidth);height=availableHeight;
     viewport.style.bottom=dockHeight+'px';
     document.documentElement?.style.setProperty('--dock-height',dockHeight+'px');
     viewport.style.width=width+'px';viewport.style.height=height+'px';
     apply(performance.now(),false);renderer.setSize(Math.round(width),Math.round(height));
-    camera.aspect=aspect;camera.updateProjectionMatrix();
+    camera.aspect=width/height;camera.updateProjectionMatrix();
   }
   window.addEventListener('resize',resize);resize();
   if(typeof ResizeObserver!=='undefined'&&dock)new ResizeObserver(resize).observe(dock);
