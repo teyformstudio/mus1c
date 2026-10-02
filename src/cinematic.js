@@ -34,13 +34,13 @@ export const cinematicFinishShader={
       float whites=1.-smoothstep(.68,.96,l);
       float cool=smoothstep(.018,.18,c.b-c.r)*whites;
       float warm=smoothstep(.025,.20,c.r-c.b)*whites;
-      c=mix(c,l*vec3(.56,1.10,1.28),cool*.48);
-      c=mix(c,l*vec3(1.45,.90,.58),warm*.38);
+      c=mix(c,l*vec3(.38,1.15,1.38),cool*.75);
+      c=mix(c,l*vec3(1.50,.88,.54),warm*.46);
       float shadows=(1.-smoothstep(.14,.58,l))*smoothstep(0.,.11,l);
       float lights=smoothstep(.32,.72,l)*(1.-smoothstep(.78,.98,l));
-      c+=vec3(-.027,.009,.022)*shadows+vec3(.036,.008,-.027)*lights;
+      c+=vec3(-.042,.022,.026)*shadows+vec3(.036,.008,-.027)*lights;
       // Film contrast leaves black black and rolls the brightest whites to neutral.
-      c+=c*(1.-c)*(c-.5)*.24;
+      c+=c*(1.-c)*(c-.5)*.32;
       return c;
     }
     void main(){
