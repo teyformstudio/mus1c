@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,render}){
   const {camera,controls,fly,initialPosition,originalTarget}=cameraRig;
-  const ids=['fly','fly-hint','camera-status','controls-dock','interface','view-label','presets-menu','presets-panel','preset-0','preset-1'];
+  const ids=['fly','fly-hint','camera-status','controls-dock','interface','view-label','presets-menu','presets-panel','preset-0','preset-1','preset-2'];
   const ui=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
   let menu=null;
   function setMenu(value){
@@ -12,10 +12,10 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
   setMenu(null);
   ui['presets-menu'].onclick=()=>{if(!fly.active&&!fly.pending)setMenu(menu==='presets'?null:'presets');};
   document.addEventListener('pointerdown',e=>{if(!ui['controls-dock'].contains?.(e.target))setMenu(null);});
-  for(const preset of [0,1])ui[`preset-${preset}`].onclick=()=>{
+  for(const preset of [0,1,2])ui[`preset-${preset}`].onclick=()=>{
     if(fly.active||fly.pending)return;
     cinematic?.setPreset(preset);
-    for(const selected of [0,1])ui[`preset-${selected}`].setAttribute('aria-pressed',String(selected===preset));
+    for(const selected of [0,1,2])ui[`preset-${selected}`].setAttribute('aria-pressed',String(selected===preset));
     setMenu(null);render();
   };
   function setViewLabel(text){if(ui['view-label'].textContent!==text)ui['view-label'].textContent=text;}
