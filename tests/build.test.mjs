@@ -19,8 +19,10 @@ test('the hosted page is complete and its runtime and images are present without
   const choices=menu.match(/<div id="presets-panel"[^>]*>([\s\S]*?)<\/div>/)[1];
   assert.equal((choices.match(/<button /g)||[]).length,8);
   for(const [id,label]of [[2,'After Midnight'],[3,'Neon Drips'],[4,'Moon Collage'],[5,'Venus Dream'],[6,'Black &amp; White'],[7,'Sci-Fi · Teal &amp; Orange']])assert(choices.includes(`id="preset-${id}"`)&&choices.includes(label));
-  assert(html.includes('Click to explore')&&html.includes('Esc menu'));
-  for(const id of ['camera-menu','camera-panel','presets-menu','reset','focus','compare','sound','fullscreen','photo-texture','wireframe','motion','volume'])assert(!html.includes(`id="${id}"`));
+  assert(!html.includes('id="entry-hint"'));assert(!html.includes('id="capture-status"'));assert(!html.includes('Click to explore'));
+  assert(/id="presets-page" hidden/.test(html));assert(/id="info-page" hidden/.test(html));
+  const home=html.match(/<nav id="menu-home"[^>]*>([\s\S]*?)<\/nav>/)[1];assert.equal((home.match(/<button /g)||[]).length,2);assert(home.includes('Presets')&&home.includes('Information'));
+  for(const id of ['camera-menu','camera-panel','reset','focus','compare','sound','fullscreen','photo-texture','wireframe','motion','volume'])assert(!html.includes(`id="${id}"`));
   const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];assert.equal(scripts.length,2);
   const context={window:{}};vm.runInNewContext(scripts[0][2],context);
   const {reference,posters,clubPosters,gumInserts}=context.window.SCENE_ASSETS;

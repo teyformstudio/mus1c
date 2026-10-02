@@ -12,5 +12,5 @@ export function bindProjectInfo(stats=window.PROJECT_INFO??{}){
   for(const [id,key]of [['info-size','projectBytes'],['info-deployment','deploymentBytes']])document.getElementById(id).title=Number.isFinite(stats[key])?`${number.format(stats[key])} bytes`:missing;
   function setVisible(visible){panel.hidden=!visible;button.setAttribute('aria-expanded',String(visible));button.setAttribute('aria-pressed',String(visible));}
   setVisible(false);button.onclick=()=>setVisible(panel.hidden);
-  return {close:()=>setVisible(false),get visible(){return !panel.hidden;}};
+  return {open:()=>setVisible(true),close:()=>setVisible(false),get visible(){return !panel.hidden;}};
 }

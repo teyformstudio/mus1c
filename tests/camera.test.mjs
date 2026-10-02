@@ -44,7 +44,7 @@ test('mouse smoothly aims the camera and W follows its full viewing direction',(
 test('the first scene click captures the pointer and Esc opens a stationary menu',()=>{
   installDOM();const element=pointerLockElement(),ref=createReferenceCamera(config),rig=createCameraController(ref,element,config);
   const ui=bindSceneUI({renderer:{domElement:element},cameraRig:rig,refCamera:ref,model:{focus:new THREE.Vector3(),interactive:[],state:{}},sound:{},render(){}});
-  assert.equal(ui.getState().cameraMode,'ready');assert(document.getElementById('scene-menu').hidden);assert(!document.getElementById('entry-hint').hidden);
+  assert.equal(ui.getState().cameraMode,'ready');assert(document.getElementById('scene-menu').hidden);
   element.dispatch('click',{button:0});assert.equal(ui.getState().cameraMode,'fly');assert.equal(element.style.cursor,'none');assert(!rig.controls.enabled);
   assert(document.getElementById('scene-menu').hidden);assert(document.getElementById('menu-panel').inert);assert(!document.getElementById('camera-reticle').hidden);
   rig.update(0);document.dispatch('mousemove',{movementX:-250,movementY:200});for(let frame=1;frame<=60;frame++)rig.update(frame*1000/60);
@@ -82,14 +82,16 @@ test('blur and native pointer loss release flight; a rejected lock leaves orbit 
   fly.update(2000);window.dispatch('keydown',{code:'KeyW'});fly.update(2100);assert(camera.position.equals(position));fly.dispose();
 });
 
-test('a sandbox denial leaves the menu and pointer usable without unconfined WASD',()=>{
+test('a denied first click keeps the scene visible and never opens the menu or unconfined WASD',()=>{
   installDOM();const element=new Element(),ref=createReferenceCamera(config),rig=createCameraController(ref,element,config);
   element.requestPointerLock=()=>{throw new DOMException('Blocked in sandbox','SecurityError');};
   const ui=bindSceneUI({renderer:{domElement:element},cameraRig:rig,refCamera:ref,model:{focus:new THREE.Vector3(),interactive:[],state:{}},sound:{},render(){}});
-  element.dispatch('click',{button:0});assert.equal(ui.getState().cameraMode,'menu');assert(!rig.fly.active&&!rig.fly.pending);
+  element.dispatch('click',{button:0});assert.equal(ui.getState().cameraMode,'ready');assert(document.getElementById('scene-menu').hidden);assert(!rig.fly.active&&!rig.fly.pending);
   assert(!document.getElementById('camera-status').hidden);assert(!document.getElementById('camera-open-tab').hidden);
   assert(!document.getElementById('menu-panel').inert);assert(!document.dispatch('pointerdown',{button:0}).defaultPrevented);
   const position=rig.camera.position.clone();window.dispatch('keydown',{code:'KeyW'});rig.update(1016);assert(rig.camera.position.equals(position));
+  document.getElementById('info').onclick();assert(!ui.getState().infoVisible);
+  window.dispatch('keydown',{code:'Escape'});assert.equal(ui.getState().menuPage,'home');
   document.getElementById('info').onclick();assert(ui.getState().infoVisible);rig.dispose();
 });
 
@@ -121,7 +123,7 @@ test('missed native lock events recover and unlock opens the menu even without a
   const ui=bindSceneUI({renderer:{domElement:element},cameraRig:rig,refCamera:rig.camera,model:{interactive:[]},sound:{},render(){}});
   window.dispatch('keydown',{code:'Escape'});document.getElementById('info').onclick();assert(ui.getState().infoVisible);
   document.getElementById('resume').onclick();assert(rig.fly.pending);assert(!ui.getState().infoVisible);
-  assert.equal(document.getElementById('camera-status-text').textContent,'Capturing mouse…');
+  assert(document.getElementById('camera-status').hidden);assert(document.getElementById('scene-menu').hidden);
   document.pointerLockElement=element;rig.update(performance.now()+6000);assert(rig.fly.active);
   const start=rig.camera.position.clone();window.dispatch('keydown',{code:'KeyW'});rig.update(performance.now()+6100);assert(rig.camera.position.distanceTo(start)>.001);
   document.pointerLockElement=null;rig.update(performance.now()+6200);assert(!rig.fly.active);assert.equal(ui.getState().cameraMode,'menu');
@@ -169,4 +171,27 @@ test('the capture click never actuates a recorder key; locked centre clicks do',
   const click=document.dispatch('pointerdown',{button:0});assert(click.defaultPrevented);assert.deepEqual(actions,[['play',1]]);assert.deepEqual(sounds,[['play',1]]);
   window.dispatch('keydown',{code:'Escape'});assert.equal(ui.getState().menu,'scene');document.dispatch('pointerdown',{button:0});assert.equal(actions.length,1);
   fly.dispose();button.geometry.dispose();button.material.dispose();
+});
+
+
+test('menu sections are exclusive, information is cleared on Back, and failed or blurred capture never opens a menu',()=>{
+  installDOM();const element=new Element(),rig=createCameraController(createReferenceCamera(config),element);element.requestPointerLock=()=>{};
+  let preset=0;const cinematic={get preset(){return preset;},setPreset(next){preset=next;}};
+  const ui=bindSceneUI({renderer:{domElement:element},cameraRig:rig,refCamera:rig.camera,model:{interactive:[]},sound:{},cinematic,render(){}});
+  element.dispatch('click',{button:0});assert(rig.fly.pending);assert.equal(ui.getState().menu,null);
+  rig.update(performance.now()+6000);assert(!rig.fly.pending);assert.equal(ui.getState().cameraMode,'ready');assert(document.getElementById('scene-menu').hidden);
+  element.dispatch('click',{button:0});window.dispatch('blur');assert.equal(ui.getState().cameraMode,'ready');assert.equal(ui.getState().menu,null);
+  window.dispatch('keydown',{code:'Escape'});assert.equal(ui.getState().menuPage,'home');
+  assert(!document.getElementById('menu-home').hidden);assert(document.getElementById('presets-page').hidden);assert(document.getElementById('info-page').hidden);
+  document.getElementById('preset-7').onclick();assert.equal(preset,0,'hidden preset buttons cannot change the scene');
+  document.getElementById('presets-menu').onclick();assert.equal(ui.getState().menuPage,'presets');assert(document.getElementById('menu-home').hidden);assert(!document.getElementById('presets-page').hidden);assert(document.getElementById('info-page').hidden);
+  document.getElementById('preset-7').onclick();assert.equal(preset,7);assert.equal(ui.getState().menuPage,'presets');assert(!rig.fly.active&&!rig.fly.pending);
+  document.getElementById('menu-back').onclick();document.getElementById('info').onclick();assert.equal(ui.getState().menuPage,'info');assert(ui.getState().infoVisible);assert(document.getElementById('presets-page').hidden);
+  document.getElementById('menu-back').onclick();assert.equal(ui.getState().menuPage,'home');assert(!ui.getState().infoVisible);assert(document.getElementById('project-info').hidden);
+  document.getElementById('presets-menu').onclick();window.dispatch('keydown',{code:'Escape'});assert.equal(ui.getState().menuPage,'home');
+  window.dispatch('keydown',{code:'Escape'});assert.equal(ui.getState().menu,null);
+  element.requestPointerLock=()=>{document.pointerLockElement=element;document.dispatch('pointerlockchange');};
+  element.dispatch('click',{button:0});assert(rig.fly.active);window.dispatch('blur');assert.equal(ui.getState().menu,null);assert.equal(ui.getState().cameraMode,'ready');
+  element.dispatch('click',{button:0});window.dispatch('keydown',{code:'Escape'});assert.equal(ui.getState().menuPage,'home');
+  rig.dispose();
 });

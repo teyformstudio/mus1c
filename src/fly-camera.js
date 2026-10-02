@@ -7,17 +7,17 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
   const document=element.ownerDocument??globalThis.document,window=document.defaultView??globalThis.window;
   const events=new THREE.EventDispatcher(),keys=new Set(),look=new THREE.Euler(0,0,0,'YXZ'),orientation=new THREE.Quaternion();
   const velocity=new THREE.Vector3(),desired=new THREE.Vector3(),previous=new THREE.Vector3(),rotation=new THREE.Quaternion();
-  let active=false,pending=false,lastTime=null,error='',previousCursor='',inputMode=null,requestDeadline=0,requestId=0,errorReason=null;
-  const notify=()=>events.dispatchEvent({type:'change',active,pending,error,inputMode});
-  function finish(){
+  let active=false,pending=false,lastTime=null,error='',previousCursor='',inputMode=null,requestDeadline=0,requestId=0,errorReason=null,exitReason=null;
+  const notify=()=>events.dispatchEvent({type:'change',active,pending,error,inputMode,exitReason});
+  function finish(reason='stop'){
     const wasActive=active,wasPending=pending;
     requestId++;
-    active=false;pending=false;inputMode=null;lastTime=null;requestDeadline=0;keys.clear();velocity.set(0,0,0);
+    active=false;pending=false;inputMode=null;lastTime=null;requestDeadline=0;exitReason=reason;keys.clear();velocity.set(0,0,0);
     if(wasActive){element.style.cursor=previousCursor;onExit();}
     if(wasActive||wasPending)notify();
   }
-  function stop(){
-    finish();
+  function stop(reason='stop'){
+    finish(reason);
     if(document.pointerLockElement===element)document.exitPointerLock?.();
   }
   function activate(){
@@ -31,16 +31,15 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
     if(document.pointerLockElement===element){lockChanged();return;}
     errorReason=reason?.name==='SecurityError'?'sandbox':reason?.name==='NotAllowedError'?'denied':reason==='timeout'?'timeout':'unavailable';
     error=errorReason==='sandbox'?'Mouse capture is blocked in this embedded view. Open the scene in its own browser tab and click to explore.'
-      :errorReason==='timeout'?'Mouse capture timed out. Choose Resume to try again.'
+      :errorReason==='timeout'?'Mouse capture timed out. Click the scene to retry.'
       :'Mouse capture was denied. Open the scene in its own browser tab and click to explore.';
-    finish();
+    finish('error');
   }
   function start(){
     if(active||pending)return;
-    error='';errorReason=null;
+    error='';errorReason=null;exitReason=null;
     if(typeof element.requestPointerLock!=='function'){errorReason='unsupported';error='Mouse capture is unavailable in this browser.';notify();return;}
     const id=++requestId;
-    try{window.focus?.();}catch{/* A host may forbid focusing the embedded window. */}
     element.focus?.({preventScroll:true});
     pending=true;requestDeadline=performance.now()+5000;notify();
     // Called synchronously by a scene or Resume click to retain browser user activation.
@@ -50,7 +49,7 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
     }catch(reason){if(id===requestId)fail(reason);}
   }
   function lockChanged(){
-    if(document.pointerLockElement!==element){if(active)finish();return;}
+    if(document.pointerLockElement!==element){if(active)finish('unlock');return;}
     if(!active&&!pending){document.exitPointerLock?.();return;}
     if(!active)activate();
     pending=false;inputMode='locked';notify();
@@ -68,12 +67,12 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
     if(!active&&!pending)return;
     event.stopImmediatePropagation();
     if(!event.ctrlKey&&!event.metaKey)event.preventDefault();
-    if(event.code==='Escape'){if(pressed)stop();return;}
+    if(event.code==='Escape'){if(pressed)stop('escape');return;}
     if(active&&movementKeys.has(event.code)){
       if(pressed&&!event.ctrlKey&&!event.metaKey&&!event.altKey)keys.add(event.code);else keys.delete(event.code);
     }
   }
-  const keyDown=event=>keyChanged(event,true),keyUp=event=>keyChanged(event,false),hidden=()=>{if(document.hidden)stop();};
+  const keyDown=event=>keyChanged(event,true),keyUp=event=>keyChanged(event,false),hidden=()=>{if(document.hidden)stop('hidden');},blur=()=>stop('blur');
   const blockPointer=event=>{
     if(!active&&!pending)return;
     event.preventDefault();event.stopImmediatePropagation();
@@ -85,7 +84,7 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
   document.addEventListener('pointerdown',blockPointer,true);
   document.addEventListener('wheel',blockPointer,{capture:true,passive:false});
   window.addEventListener('keydown',keyDown,true);window.addEventListener('keyup',keyUp,true);
-  window.addEventListener('blur',stop);document.addEventListener('visibilitychange',hidden);
+  window.addEventListener('blur',blur);document.addEventListener('visibilitychange',hidden);
   function update(now){
     if(pending){
       // Some hosts delay or miss pointerlockchange while a frame is rendering.
@@ -93,7 +92,7 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
       else {if(now>=requestDeadline)fail('timeout');return false;}
     }
     if(!active)return false;
-    if(document.pointerLockElement!==element){finish();return false;}
+    if(document.pointerLockElement!==element){finish('unlock');return false;}
     const dt=lastTime===null?0:THREE.MathUtils.clamp((now-lastTime)/1000,0,.1);lastTime=now;
     previous.copy(camera.position);rotation.copy(camera.quaternion);
     camera.quaternion.slerp(orientation,1-Math.exp(-32*dt));
@@ -112,7 +111,7 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
     stop();document.removeEventListener('pointerlockchange',lockChanged);document.removeEventListener('pointerlockerror',fail);
     document.removeEventListener('mousemove',mouseMoved);window.removeEventListener('keydown',keyDown,true);window.removeEventListener('keyup',keyUp,true);
     document.removeEventListener('pointerdown',blockPointer,true);document.removeEventListener('wheel',blockPointer,true);
-    window.removeEventListener('blur',stop);document.removeEventListener('visibilitychange',hidden);
+    window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',hidden);
   }
   return {start,stop,update,dispose,addEventListener:(...args)=>events.addEventListener(...args),get active(){return active;},get pending(){return pending;},get error(){return error;},get errorReason(){return errorReason;},get inputMode(){return inputMode;},audit:()=>({active,pending,pointerLocked:document.pointerLockElement===element,documentFocused:document.hasFocus?.()??null,errorReason,error})};
 }

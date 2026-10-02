@@ -5,62 +5,63 @@
 <title>Sharp QT88 — 3D scene</title>
 <meta name="description" content="An interactive Sharp QT88 room with cinematic lighting, painted presets and a free camera.">
 <style>
-:root{--ui-bg:#11141ded;--ui-text:#eff1f8;--ui-muted:#9fa7b9;--ui-border:#ffffff14;--ui-accent:#adb9ff;--ui-selected:#abb9ff1b}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090709;color:var(--ui-text);font-family:Inter,Arial,sans-serif}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,a:focus-visible{outline:2px solid var(--ui-accent);outline-offset:3px}[hidden]{display:none!important}
+:root{--ui-text:#f1f1f3;--ui-muted:#a5a5af;--ui-line:#ffffff18;--ui-focus:#bfc8f5}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090709;color:var(--ui-text);font-family:Inter,"Helvetica Neue",Arial,sans-serif}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,a:focus-visible{outline:2px solid var(--ui-focus);outline-offset:4px}[hidden]{display:none!important}
 #viewport{position:absolute;inset:0;overflow:hidden;background:#090709;touch-action:none}canvas{display:block;touch-action:none}#loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#090709;z-index:5;font-size:16px;color:#d3bec9}.loader-ring{width:30px;height:30px;border:1px solid #493541;border-top-color:#f18b49;border-radius:50%;margin:0 auto 16px;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
-#interface{position:fixed;inset:0;pointer-events:none;z-index:3}.identity{position:absolute;left:max(24px,env(safe-area-inset-left));top:max(23px,env(safe-area-inset-top));font-size:12px;font-weight:500;letter-spacing:.16em;color:#e3ddd5aa;text-shadow:0 2px 10px #000}
-#entry-hint{position:absolute;bottom:max(28px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);text-align:center;padding:11px 18px;border:1px solid #ffffff16;border-radius:40px;background:#11131bcc;box-shadow:0 6px 24px #0003;line-height:1.5;font-size:14px}#entry-hint span{display:block;color:var(--ui-muted);font-size:12px;margin-top:2px}kbd{font:inherit;font-size:12px;padding:3px 6px;border:1px solid #ffffff20;border-radius:5px;color:#c8cede;background:#ffffff05}
-#escape-hint{position:absolute;top:max(23px,env(safe-area-inset-top));right:max(24px,env(safe-area-inset-right));color:#e3ddd5aa;font-size:12px;text-shadow:0 2px 10px #000}#camera-reticle{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#ffffffb0;box-shadow:0 0 0 1px #0005}
-#scene-menu{position:absolute;inset:0;display:grid;place-items:center;padding:24px;pointer-events:auto}#menu-backdrop{position:absolute;inset:0;background:#05070d80}#menu-panel{position:relative;display:flex;flex-direction:column;width:min(480px,100%);max-height:calc(100dvh - 48px);overflow:hidden;padding:26px;border:1px solid #ffffff20;border-radius:20px;background:var(--ui-bg);box-shadow:0 24px 100px #0008;backdrop-filter:blur(18px);animation:menu-in .16s ease-out}.menu-heading,.menu-footer{flex-shrink:0}.menu-content{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}@keyframes menu-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.menu-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}.menu-heading h1{font-size:22px;font-weight:500;letter-spacing:-.03em;margin:0}.menu-heading span{display:block;font-size:12px;color:var(--ui-muted);letter-spacing:.09em;margin-bottom:5px}.section-label{margin:0 0 11px;font-size:12px;font-weight:500;color:var(--ui-muted);letter-spacing:.08em;text-transform:uppercase}
-#presets-panel{display:grid;grid-template-columns:1fr 1fr;gap:8px}.preset{display:flex;align-items:center;gap:11px;min-height:57px;padding:10px 11px;text-align:left;font-size:14px;line-height:1.4;border:1px solid var(--ui-border);border-radius:10px;background:#ffffff03;transition:background .15s,border-color .15s}.preset:hover{background:#ffffff08;border-color:#ffffff28}.preset[aria-pressed=true]{background:var(--ui-selected);border-color:#abb9ff70}.preset-swatch{flex:0 0 20px;width:20px;height:28px;border:1px solid #ffffff24;border-radius:5px;background:linear-gradient(160deg,var(--swatch-a),var(--swatch-b))}.preset[aria-pressed=true] .preset-swatch{box-shadow:0 0 10px #adbbff1c}
-#info{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:20px;padding:15px 0;background:none;border:0;border-top:1px solid var(--ui-border);font-size:14px;text-align:left}#info span{color:var(--ui-muted);font-size:18px;line-height:1}#info[aria-expanded=true] span{transform:rotate(45deg)}#project-info{padding:0 0 16px;font-size:12px;line-height:1.65}#project-info dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0}#project-info dt{color:var(--ui-muted)}#project-info dd{margin:0;text-align:right;overflow-wrap:anywhere}
-.menu-footer{border-top:1px solid var(--ui-border);padding-top:19px}.menu-footer p{margin:0 0 16px;color:var(--ui-muted);font-size:12px;line-height:1.7}.menu-footer p span{white-space:nowrap}#resume{width:100%;min-height:44px;border:1px solid #cbd2ff22;border-radius:10px;background:#c2cbf0;color:#171c2d;font-size:14px;font-weight:500;transition:background .15s}#resume:hover{background:#d2d9f7}
-#camera-status{margin:0 0 16px;padding:12px;font-size:14px;line-height:1.6;color:#f0d2be;background:#dd956d0c;border:1px solid #dd956d24;border-radius:10px}#capture-status{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);padding:10px 16px;border-radius:30px;font-size:14px;background:var(--ui-bg);color:var(--ui-muted)}#camera-open-tab{display:block;color:var(--ui-accent);margin-top:6px}body.fly-mode,body.fly-mode *{cursor:none!important}
-@media(max-width:600px){.identity{left:17px;top:18px}#escape-hint{right:17px;top:18px}#scene-menu{padding:12px}#menu-panel{padding:21px 18px;max-height:calc(100dvh - 24px);border-radius:16px}.menu-heading{margin-bottom:20px}.preset{padding:9px;gap:8px;min-height:59px}.preset-swatch{flex-basis:16px;width:16px;height:25px}}
+#interface{position:fixed;inset:0;pointer-events:none;z-index:3}#camera-reticle{position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px;border-radius:50%;background:#ffffff90;box-shadow:0 0 0 1px #0004}
+#scene-menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding:32px max(7vw,24px);pointer-events:auto}#menu-backdrop{position:absolute;inset:0;background:linear-gradient(90deg,#080a100d 0%,#080a1038 38%,#080a10d9 76%,#080a10ed 100%)}#menu-panel{position:relative;width:min(340px,100%);display:flex;flex-direction:column;max-height:calc(100dvh - 64px);animation:menu-in .2s ease-out}@keyframes menu-in{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:translateX(0)}}
+.menu-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:24px;flex-shrink:0}.menu-heading h1{margin:0;font-size:14px;line-height:1.5;font-weight:500;letter-spacing:.05em;color:var(--ui-muted)}#menu-back{min-height:44px;margin:-12px -10px -12px 0;padding:8px 10px;border:0;background:none;font-size:14px;color:var(--ui-muted)}#menu-back:hover{color:var(--ui-text)}.menu-content{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffff28 transparent;padding:4px 8px 4px 0}
+.menu-link{display:block;width:100%;text-align:left;min-height:62px;padding:12px 0;border:0;background:none;font-size:26px;line-height:1.4;font-weight:400;letter-spacing:-.025em;transition:color .15s,transform .15s}.menu-link:hover{color:#fff;transform:translateX(4px)}#menu-home .menu-link+.menu-link{margin-top:4px}
+#presets-panel{display:flex;flex-direction:column;gap:2px}.preset{position:relative;display:flex;align-items:center;gap:15px;width:100%;min-height:46px;padding:9px 8px 9px 0;text-align:left;font-size:16px;line-height:1.4;border:0;border-radius:4px;background:none;color:var(--ui-muted);transition:color .15s,background .15s}.preset:hover{color:var(--ui-text);background:#ffffff04}.preset[aria-pressed=true]{color:#fff}.preset:after{content:"";margin-left:auto;flex:0 0 12px;height:12px}.preset[aria-pressed=true]:after{content:"✓";font-size:12px;color:#c7ccdf}.preset-swatch{flex:0 0 26px;width:26px;height:7px;border-radius:2px;background:linear-gradient(90deg,var(--swatch-a) 0 50%,var(--swatch-b) 50% 100%);opacity:.8}.preset[aria-pressed=true] .preset-swatch{opacity:1}
+#project-info{font-size:14px;line-height:1.7;padding:0 0 8px}#project-info dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:12px 20px}#project-info dt{color:var(--ui-muted)}#project-info dd{margin:0;text-align:right;overflow-wrap:anywhere}.menu-footer{flex-shrink:0;margin-top:26px;padding-top:18px;border-top:1px solid var(--ui-line)}#resume{display:block;width:100%;text-align:left;min-height:44px;padding:8px 0;border:0;background:none;font-size:16px;font-weight:500;letter-spacing:.01em}#resume:hover{color:#c4d1ff}
+#camera-status{position:absolute;left:50%;top:max(20px,env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 40px);padding:12px 16px;background:#11131aeb;border:1px solid var(--ui-line);border-radius:8px;font-size:14px;line-height:1.5;pointer-events:auto}#camera-open-tab{color:#c3ccfa;margin-left:12px;text-decoration:none;white-space:nowrap}#camera-open-tab:hover{text-decoration:underline}body.fly-mode,body.fly-mode *{cursor:none!important}
+@media(max-width:600px){#scene-menu{padding:24px 28px;justify-content:center}#menu-backdrop{background:#080a10db}#menu-panel{width:min(340px,100%);max-height:calc(100dvh - 48px)}.menu-link{font-size:24px}.menu-heading{margin-bottom:20px}#camera-open-tab{display:block;margin:6px 0 0}#project-info dl{gap:10px 14px}}
+@media(max-height:500px){#scene-menu{padding-top:18px;padding-bottom:18px}#menu-panel{max-height:calc(100dvh - 36px)}.menu-heading{margin-bottom:12px}.menu-footer{margin-top:12px;padding-top:10px}.preset{min-height:42px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head><body>
 <main id="viewport"></main>
 <div id="loading"><div class="loader-ring"></div><p>Loading scene…</p></div>
 <div id="interface" hidden>
-  <div class="identity">SHARP QT88</div>
-  <div id="entry-hint">Click to explore<span>WASD · Mouse look · Esc menu</span></div>
-  <div id="escape-hint" hidden><kbd>Esc</kbd> Menu</div>
   <div id="camera-reticle" aria-hidden="true" hidden></div>
   <section id="scene-menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" hidden>
     <div id="menu-backdrop" aria-hidden="true"></div>
     <div id="menu-panel" tabindex="-1">
-      <header class="menu-heading"><div><span>SHARP QT88</span><h1 id="menu-title">Scene menu</h1></div><kbd>Esc</kbd></header>
+      <header class="menu-heading"><h1 id="menu-title">Menu</h1><button id="menu-back" hidden>Back</button></header>
       <div class="menu-content">
-      <h2 class="section-label">Presets</h2>
-      <div id="presets-panel" aria-label="Visual presets">
-        <button class="preset" id="preset-0" aria-pressed="true" style="--swatch-a:#45739f;--swatch-b:#c67441"><span class="preset-swatch" aria-hidden="true"></span><span>Main</span></button>
-        <button class="preset" id="preset-1" aria-pressed="false" style="--swatch-a:#2f66ba;--swatch-b:#f0a147"><span class="preset-swatch" aria-hidden="true"></span><span>1 · Blue / Orange</span></button>
-        <button class="preset" id="preset-2" aria-pressed="false" style="--swatch-a:#8671be;--swatch-b:#cb6f92"><span class="preset-swatch" aria-hidden="true"></span><span>2 · After Midnight</span></button>
-        <button class="preset" id="preset-3" aria-pressed="false" style="--swatch-a:#275cc1;--swatch-b:#ff5f99"><span class="preset-swatch" aria-hidden="true"></span><span>3 · Neon Drips</span></button>
-        <button class="preset" id="preset-4" aria-pressed="false" style="--swatch-a:#93b7a4;--swatch-b:#d4a756"><span class="preset-swatch" aria-hidden="true"></span><span>4 · Moon Collage</span></button>
-        <button class="preset" id="preset-5" aria-pressed="false" style="--swatch-a:#95526f;--swatch-b:#edbd85"><span class="preset-swatch" aria-hidden="true"></span><span>5 · Venus Dream</span></button>
-        <button class="preset" id="preset-6" aria-pressed="false" style="--swatch-a:#353943;--swatch-b:#dddfe6"><span class="preset-swatch" aria-hidden="true"></span><span>6 · Black &amp; White</span></button>
-        <button class="preset" id="preset-7" aria-pressed="false" style="--swatch-a:#1e939a;--swatch-b:#e58b3c"><span class="preset-swatch" aria-hidden="true"></span><span>7 · Sci-Fi · Teal &amp; Orange</span></button>
+        <nav id="menu-home" aria-label="Scene menu">
+          <button class="menu-link" id="presets-menu" aria-controls="presets-page" aria-expanded="false">Presets</button>
+          <button class="menu-link" id="info" aria-controls="info-page" aria-expanded="false" aria-pressed="false">Information</button>
+        </nav>
+        <div id="presets-page" hidden>
+          <div id="presets-panel" aria-label="Visual presets">
+            <button class="preset" id="preset-0" aria-pressed="true" style="--swatch-a:#45739f;--swatch-b:#c67441"><span class="preset-swatch" aria-hidden="true"></span><span>Main</span></button>
+            <button class="preset" id="preset-1" aria-pressed="false" style="--swatch-a:#2f66ba;--swatch-b:#f0a147"><span class="preset-swatch" aria-hidden="true"></span><span>Blue / Orange</span></button>
+            <button class="preset" id="preset-2" aria-pressed="false" style="--swatch-a:#8671be;--swatch-b:#cb6f92"><span class="preset-swatch" aria-hidden="true"></span><span>After Midnight</span></button>
+            <button class="preset" id="preset-3" aria-pressed="false" style="--swatch-a:#275cc1;--swatch-b:#ff5f99"><span class="preset-swatch" aria-hidden="true"></span><span>Neon Drips</span></button>
+            <button class="preset" id="preset-4" aria-pressed="false" style="--swatch-a:#93b7a4;--swatch-b:#d4a756"><span class="preset-swatch" aria-hidden="true"></span><span>Moon Collage</span></button>
+            <button class="preset" id="preset-5" aria-pressed="false" style="--swatch-a:#95526f;--swatch-b:#edbd85"><span class="preset-swatch" aria-hidden="true"></span><span>Venus Dream</span></button>
+            <button class="preset" id="preset-6" aria-pressed="false" style="--swatch-a:#353943;--swatch-b:#dddfe6"><span class="preset-swatch" aria-hidden="true"></span><span>Black &amp; White</span></button>
+            <button class="preset" id="preset-7" aria-pressed="false" style="--swatch-a:#1e939a;--swatch-b:#e58b3c"><span class="preset-swatch" aria-hidden="true"></span><span>Sci-Fi · Teal &amp; Orange</span></button>
+          </div>
+        </div>
+        <div id="info-page" hidden>
+          <div id="project-info" aria-label="Project information" hidden><dl>
+            <dt>Requests</dt><dd id="info-iterations"></dd>
+            <dt>Versions</dt><dd id="info-versions"></dd>
+            <dt>Model</dt><dd id="info-model"></dd>
+            <dt>Estimated cost</dt><dd id="info-cost"></dd>
+            <dt>Project size</dt><dd id="info-size"></dd>
+            <dt>Build size</dt><dd id="info-deployment"></dd>
+            <dt>Code lines</dt><dd id="info-lines"></dd>
+            <dt>Scene lines</dt><dd id="info-scene"></dd>
+          </dl></div>
+        </div>
       </div>
-      <button id="info" aria-controls="project-info" aria-expanded="false" aria-pressed="false">Information<span aria-hidden="true">+</span></button>
-      <div id="project-info" aria-label="Project information" hidden><dl>
-        <dt>Requests</dt><dd id="info-iterations"></dd>
-        <dt>Versions</dt><dd id="info-versions"></dd>
-        <dt>Model</dt><dd id="info-model"></dd>
-        <dt>Estimated cost</dt><dd id="info-cost"></dd>
-        <dt>Project size</dt><dd id="info-size"></dd>
-        <dt>Build size</dt><dd id="info-deployment"></dd>
-        <dt>Code lines</dt><dd id="info-lines"></dd>
-        <dt>Scene lines</dt><dd id="info-scene"></dd>
-      </dl></div>
-      <div id="camera-status" role="status" aria-live="polite" hidden><span id="camera-status-text"></span><a id="camera-open-tab" href="./" target="_blank" rel="noopener" hidden>Open scene in a browser tab</a></div>
-      </div>
-      <footer class="menu-footer"><p><span>WASD — Move</span> · <span>Mouse — Look</span> · <span>Shift — Faster</span><br>Aim at a recorder button and click to interact.</p><button id="resume">Resume</button></footer>
+      <footer class="menu-footer"><button id="resume">Resume</button></footer>
     </div>
   </section>
-  <div id="capture-status" role="status" aria-live="polite" hidden>Capturing mouse…</div>
+  <div id="camera-status" role="status" aria-live="polite" hidden><span id="camera-status-text"></span><a id="camera-open-tab" href="./" target="_blank" rel="noopener" hidden>Open scene</a></div>
 </div>
 <script>window.SCENE_ASSETS=__ASSETS__;window.PROJECT_INFO=__PROJECT_INFO__;</script>
 __SCENE_RUNTIME__
