@@ -9,36 +9,37 @@ import {cartoonShader} from './cartoon.js';
 import {createCartoonShapes} from './cartoon-shapes.js';
 import {dreamPaintShader} from './dream-paint.js';
 import {createRenderState} from './render-state.js';
+import {filmGrainUniforms,filmGrainGLSL,createFilmGrainTexture,updateFilmGrain} from './film-grain.js';
 
 // Fixed camera-space focus plane, in metres. Every object obeys the same DOF.
 export const cinematicFocus=Object.freeze({distance:.8,halfRange:.08});
 const isPhotographic=preset=>preset===0||preset===6||preset===7;
 const isPaint=preset=>preset>=2&&preset<=5;
 const filmPresets=Object.freeze({
-  0:Object.freeze({name:'main',saturation:.88,gradeMode:0,grain:.021,grainPixel:1.25}),
-  1:Object.freeze({name:'cartoon',saturation:1,gradeMode:0,grain:.021,grainPixel:1.25}),
-  6:Object.freeze({name:'black-and-white',saturation:.88,gradeMode:1,grain:.060,grainPixel:1.5}),
-  7:Object.freeze({name:'teal-and-orange',saturation:.88,gradeMode:2,grain:.021,grainPixel:1.25})
+  0:Object.freeze({name:'main',saturation:.76,gradeMode:0,grain:.021,grainPixel:1.1}),
+  1:Object.freeze({name:'cartoon',saturation:1,gradeMode:0,grain:.021,grainPixel:1.1}),
+  6:Object.freeze({name:'black-and-white',saturation:.76,gradeMode:1,grain:.060,grainPixel:1.25}),
+  7:Object.freeze({name:'teal-and-orange',saturation:.88,gradeMode:2,grain:.021,grainPixel:1.1})
 });
 
 export const cinematicFinishShader={
-  uniforms:{tDiffuse:{value:null},time:{value:0},grain:{value:.021},grainPixel:{value:1.25},vignette:{value:.055},saturation:{value:.88},gradeMode:{value:0}},
+  uniforms:{...filmGrainUniforms,tDiffuse:{value:null},time:{value:0},grain:{value:.021},grainPixel:{value:1.1},vignette:{value:.055},saturation:{value:.76},gradeMode:{value:0}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
-    uniform sampler2D tDiffuse;uniform float time,grain,grainPixel,vignette,saturation,gradeMode;varying vec2 vUv;
-    float noise(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+    uniform sampler2D tDiffuse;uniform float time,vignette,saturation,gradeMode;varying vec2 vUv;
+    ${filmGrainGLSL}
     float filmLuma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
     vec3 tealOrange(vec3 c){
       float l=filmLuma(c);
       // Hue-selective dye separation retains the original practical light sources.
       float whites=1.-smoothstep(.68,.96,l);
-      float cool=smoothstep(.018,.18,c.b-c.r)*whites;
-      float warm=smoothstep(.025,.20,c.r-c.b)*whites;
-      c=mix(c,l*vec3(.38,1.15,1.38),cool*.75);
-      c=mix(c,l*vec3(1.50,.88,.54),warm*.46);
-      float shadows=(1.-smoothstep(.14,.58,l))*smoothstep(0.,.11,l);
+      float cool=smoothstep(.008,.13,c.b-c.r)*whites;
+      float warm=smoothstep(.012,.16,c.r-c.b)*whites;
+      c=mix(c,l*vec3(.20,1.20,1.40),cool*.92);
+      c=mix(c,l*vec3(1.68,.84,.40),warm*.68);
+      float shadows=(1.-smoothstep(.20,.64,l))*smoothstep(0.,.09,l);
       float lights=smoothstep(.32,.72,l)*(1.-smoothstep(.78,.98,l));
-      c+=vec3(-.042,.022,.026)*shadows+vec3(.036,.008,-.027)*lights;
+      c+=vec3(-.064,.038,.042)*shadows+vec3(.065,.013,-.045)*lights;
       // Film contrast leaves black black and rolls the brightest whites to neutral.
       c+=c*(1.-c)*(c-.5)*.32;
       return c;
@@ -57,10 +58,7 @@ export const cinematicFinishShader={
       l=filmLuma(c);
       float edge=smoothstep(.23,.69,length((vUv-.5)*vec2(1.,.88)));
       c*=1.-vignette*edge;
-      float frame=floor(time*24.);
-      vec2 filmPoint=floor(gl_FragCoord.xy/grainPixel);
-      float n=(noise(filmPoint+vec2(frame*19.7,frame*7.3))+noise(filmPoint.yx+vec2(41.,frame*11.1))-1.);
-      c+=n*grain*(.45+.55*(1.-l));
+      c=addFilmGrain(c);
       gl_FragColor=vec4(clamp(c,0.,1.),1.);
     }`
 };
@@ -101,6 +99,7 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
   const shapes=createCartoonShapes(model,config);
   let preset=0,pipeline=null,width=0,height=0;
   function makePipeline(){
+    const grainTexture=createFilmGrainTexture();
     const target=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:Math.min(2,renderer.capabilities.maxSamples)});
     const composer=new EffectComposer(renderer,target);composer.setPixelRatio(1);
     const bokeh=new BokehPass(scene,camera,{focus:cinematicFocus.distance,aperture:.010,maxblur:.004});
@@ -113,6 +112,7 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
     const finish=new ShaderPass(cinematicFinishShader);finish.material.toneMapped=false;finish.enabled=isPhotographic(preset)||preset===1;
     const cartoon=new ShaderPass(cartoonShader);cartoon.material.toneMapped=false;cartoon.enabled=preset===1;
     const dreamPaint=new ShaderPass(dreamPaintShader);dreamPaint.material.toneMapped=false;dreamPaint.enabled=isPaint(preset);
+    finish.uniforms.grainMap.value=dreamPaint.uniforms.grainMap.value=grainTexture;
     const translucent=[];
     scene.traverse(object=>{
       if(!object.material)return;
@@ -137,7 +137,7 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
       }
     };
     composer.addPass(new RenderPass(scene,camera));composer.addPass(bokeh);composer.addPass(bloom);composer.addPass(new OutputPass());composer.addPass(cartoon);composer.addPass(dreamPaint);composer.addPass(finish);
-    return {composer,bokeh,bloom,cartoon,dreamPaint,finish};
+    return {composer,bokeh,bloom,cartoon,dreamPaint,finish,grainTexture};
   }
   function setPreset(value){
     preset=Number.isInteger(value)&&value>=0&&value<=7?value:0;
@@ -148,10 +148,10 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
     if(!pipeline)pipeline=makePipeline();
     renderer.getDrawingBufferSize(size);
     if(width!==size.x||height!==size.y){width=size.x;height=size.y;pipeline.composer.setSize(width,height);}
-    if(pipeline.finish.enabled){const settings=filmPresets[preset],uniforms=pipeline.finish.uniforms;uniforms.time.value=now/1000;uniforms.grainPixel.value=settings.grainPixel*renderer.getPixelRatio();uniforms.grain.value=settings.grain;uniforms.saturation.value=settings.saturation;uniforms.gradeMode.value=settings.gradeMode;}
+    if(pipeline.finish.enabled){const settings=filmPresets[preset],uniforms=pipeline.finish.uniforms;uniforms.time.value=now/1000;uniforms.grainPixel.value=settings.grainPixel*renderer.getPixelRatio();uniforms.grain.value=settings.grain;uniforms.saturation.value=settings.saturation;uniforms.gradeMode.value=settings.gradeMode;updateFilmGrain(uniforms,now/1000);}
     if(preset===1){pipeline.cartoon.uniforms.resolution.value.set(width,height);pipeline.cartoon.uniforms.pixelRatio.value=renderer.getPixelRatio();}
-    if(isPaint(preset)){pipeline.dreamPaint.uniforms.resolution.value.set(width,height);pipeline.dreamPaint.uniforms.pixelRatio.value=renderer.getPixelRatio();pipeline.dreamPaint.uniforms.brushTime.value=now/1000;pipeline.dreamPaint.uniforms.paintStyle.value=preset-2;}
+    if(isPaint(preset)){const uniforms=pipeline.dreamPaint.uniforms;uniforms.resolution.value.set(width,height);uniforms.pixelRatio.value=renderer.getPixelRatio();uniforms.brushTime.value=now/1000;uniforms.paintStyle.value=preset-2;uniforms.grainPixel.value=1.1*renderer.getPixelRatio();updateFilmGrain(uniforms,now/1000);}
     pipeline.composer.render(0);
   }
-  return {setPreset,render,get preset(){return preset;},audit:()=>({visualPreset:preset,cinematic:true,cartoon:preset===1,dreamPaint:isPaint(preset),paintStyle:isPaint(preset)?preset-2:null,depthOfField:isPhotographic(preset),filmGrade:isPhotographic(preset)?filmPresets[preset].name:null,filmSaturation:filmPresets[preset]?.saturation??null,filmGrain:filmPresets[preset]?.grain??null,focusMode:'fixed',focusDistance:cinematicFocus.distance,focusHalfRange:cinematicFocus.halfRange,recorderSharpMask:false,postProcessingPixels:width*height,bloomStrength:pipeline?.bloom.strength??.085,...shapes.audit()}),dispose(){shapes.dispose();if(pipeline){for(const pass of pipeline.composer.passes)pass.dispose?.();pipeline.composer.dispose();}pipeline=null;}};
+  return {setPreset,render,get preset(){return preset;},audit:()=>({visualPreset:preset,cinematic:true,cartoon:preset===1,dreamPaint:isPaint(preset),paintStyle:isPaint(preset)?preset-2:null,depthOfField:isPhotographic(preset),filmGrade:isPhotographic(preset)?filmPresets[preset].name:null,filmSaturation:filmPresets[preset]?.saturation??null,filmGrain:filmPresets[preset]?.grain??.014,grainTextureBytes:pipeline?.grainTexture.image.data.byteLength??0,focusMode:'fixed',focusDistance:cinematicFocus.distance,focusHalfRange:cinematicFocus.halfRange,recorderSharpMask:false,postProcessingPixels:width*height,bloomStrength:pipeline?.bloom.strength??.085,...shapes.audit()}),dispose(){shapes.dispose();if(pipeline){for(const pass of pipeline.composer.passes)pass.dispose?.();pipeline.composer.dispose();pipeline.grainTexture.dispose();}pipeline=null;}};
 }

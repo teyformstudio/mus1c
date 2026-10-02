@@ -1,12 +1,14 @@
 import * as THREE from 'three';
+import {filmGrainUniforms,filmGrainGLSL} from './film-grain.js';
 
 // Four independent paint treatments share one render pass. Style zero retains
 // After midnight; the others change both pigment and silhouette deformation.
 export const dreamPaintShader={
-  uniforms:{tDiffuse:{value:null},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},brushTime:{value:0},paintStyle:{value:0}},
+  uniforms:{...filmGrainUniforms,tDiffuse:{value:null},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},brushTime:{value:0},paintStyle:{value:0},grain:{value:.014},grainPixel:{value:1.1}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
     uniform sampler2D tDiffuse;uniform vec2 resolution;uniform float pixelRatio,brushTime,paintStyle;varying vec2 vUv;
+    ${filmGrainGLSL}
     float dreamLuma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
     float paintHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     float brushNoise(vec2 p){
@@ -121,11 +123,11 @@ export const dreamPaintShader={
         float seam=smoothstep(.18,.54,length(paintSample(vUv+stroke*texel*4.)-centre))*selected;
         colour=mix(colour,colour*vec3(.62,.67,.77),seam*.32);
       }
-      // Stable pigment and broad, gently breathing colour washes replace a dot grid.
-      float pigment=(paintHash(floor(paper*.72))-.5)*.011;
-      colour+=pigment+vec3(.012,-.003,.010)*(paintPatch-.5);
+      // Broad pigment washes keep their shape; soft film density replaces hash speckles.
+      colour+=vec3(.012,-.003,.010)*(paintPatch-.5);
       colour*=1.-.085*smoothstep(.24,.78,length((vUv-.5)*vec2(1.,.85)));
       colour+=vec3(.003,.001,.004)*sin(brushTime*.18+paintPatch*3.);
+      colour=addFilmGrain(colour);
       gl_FragColor=vec4(clamp(colour,0.,1.),1.);
     }`
 };
