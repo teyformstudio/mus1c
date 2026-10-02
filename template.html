@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sharp QT88 — 3D scene</title>
-<meta name="description" content="An interactive Sharp QT88 room with cinematic lighting, painted presets and a free camera.">
+<title>mus1c</title>
+<meta name="description" content="mus1c — a cinematic room with local audio, camera frames and painted presets.">
 <style>
 :root{--ui-text:#f1f1f3;--ui-muted:#a5a5af;--ui-line:#ffffff18;--ui-focus:#bfc8f5}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090709;color:var(--ui-text);font-family:Inter,"Helvetica Neue",Arial,sans-serif}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,a:focus-visible{outline:2px solid var(--ui-focus);outline-offset:4px}[hidden]{display:none!important}
@@ -14,6 +14,8 @@
 .menu-link{display:block;width:100%;text-align:left;min-height:62px;padding:12px 0;border:0;background:none;font-size:26px;line-height:1.4;font-weight:400;letter-spacing:-.025em;transition:color .15s,transform .15s}.menu-link:hover{color:#fff;transform:translateX(4px)}#menu-home .menu-link+.menu-link{margin-top:4px}
 #presets-panel{display:flex;flex-direction:column;gap:2px}.preset{position:relative;display:flex;align-items:center;gap:15px;width:100%;min-height:46px;padding:9px 8px 9px 0;text-align:left;font-size:16px;line-height:1.4;border:0;border-radius:4px;background:none;color:var(--ui-muted);transition:color .15s,background .15s}.preset:hover{color:var(--ui-text);background:#ffffff04}.preset[aria-pressed=true]{color:#fff}.preset:after{content:"";margin-left:auto;flex:0 0 12px;height:12px}.preset[aria-pressed=true]:after{content:"✓";font-size:12px;color:#c7ccdf}.preset-swatch{flex:0 0 26px;width:26px;height:7px;border-radius:2px;background:linear-gradient(90deg,var(--swatch-a) 0 50%,var(--swatch-b) 50% 100%);opacity:.8}.preset[aria-pressed=true] .preset-swatch{opacity:1}
 #project-info{font-size:14px;line-height:1.7;padding:0 0 8px}#project-info dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:12px 20px}#project-info dt{color:var(--ui-muted)}#project-info dd{margin:0;text-align:right;overflow-wrap:anywhere}.menu-footer{flex-shrink:0;margin-top:26px;padding-top:18px;border-top:1px solid var(--ui-line)}#resume{display:block;width:100%;text-align:left;min-height:44px;padding:8px 0;border:0;background:none;font-size:16px;font-weight:500;letter-spacing:.01em}#resume:hover{color:#c4d1ff}
+#interaction-cursor{position:absolute;left:0;top:0;width:18px;height:24px;pointer-events:none;filter:drop-shadow(0 1px 2px #0008)}
+.audio-name{margin:0 0 8px;font-size:18px;line-height:1.5;overflow-wrap:anywhere}.detail,.inline-status{font-size:14px;line-height:1.6;color:var(--ui-muted);margin:0 0 20px}.inline-status:empty{display:none}.text-action{min-height:44px;padding:8px 0;border:0;background:none;font-size:14px;text-align:left}.text-action:hover{color:#c4d1ff}.text-action:disabled{color:#ffffff35;cursor:default}.audio-action{font-size:16px;width:100%;border-top:1px solid var(--ui-line);padding-top:18px;margin-top:12px}.frame-slot{padding:14px 0;border-bottom:1px solid var(--ui-line)}.frame-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}.frame-heading h2{font-size:16px;font-weight:400;margin:0}.frame-heading span{color:var(--ui-muted);font-size:12px}.frame-actions{display:flex;gap:24px;margin-top:5px}#frame-status{margin-top:18px;margin-bottom:0}.audio-error{color:#f0baab}
 #camera-status{position:absolute;left:50%;top:max(20px,env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 40px);padding:12px 16px;background:#11131aeb;border:1px solid var(--ui-line);border-radius:8px;font-size:14px;line-height:1.5;pointer-events:auto}#camera-open-tab{color:#c3ccfa;margin-left:12px;text-decoration:none;white-space:nowrap}#camera-open-tab:hover{text-decoration:underline}body.fly-mode,body.fly-mode *{cursor:none!important}
 @media(max-width:600px){#scene-menu{padding:24px 28px;justify-content:center}#menu-backdrop{background:#080a10db}#menu-panel{width:min(340px,100%);max-height:calc(100dvh - 48px)}.menu-link{font-size:24px}.menu-heading{margin-bottom:20px}#camera-open-tab{display:block;margin:6px 0 0}#project-info dl{gap:10px 14px}}
 @media(max-height:500px){#scene-menu{padding-top:18px;padding-bottom:18px}#menu-panel{max-height:calc(100dvh - 36px)}.menu-heading{margin-bottom:12px}.menu-footer{margin-top:12px;padding-top:10px}.preset{min-height:42px}}
@@ -23,14 +25,17 @@
 <main id="viewport"></main>
 <div id="loading"><div class="loader-ring"></div><p>Loading scene…</p></div>
 <div id="interface" hidden>
+  <div id="interaction-cursor" aria-hidden="true" hidden><svg viewBox="0 0 18 24" fill="none"><path d="M1 1v19l4.8-4.8 3.5 7 3.2-1.6-3.6-7.1H16L1 1Z" fill="#f7f7fa" stroke="#11131c" stroke-width="1.2" stroke-linejoin="round"/></svg></div>
   <div id="camera-reticle" aria-hidden="true" hidden></div>
   <section id="scene-menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" hidden>
     <div id="menu-backdrop" aria-hidden="true"></div>
     <div id="menu-panel" tabindex="-1">
-      <header class="menu-heading"><h1 id="menu-title">Menu</h1><button id="menu-back" hidden>Back</button></header>
+      <header class="menu-heading"><h1 id="menu-title">mus1c</h1><button id="menu-back" hidden>Back</button></header>
       <div class="menu-content">
         <nav id="menu-home" aria-label="Scene menu">
           <button class="menu-link" id="presets-menu" aria-controls="presets-page" aria-expanded="false">Presets</button>
+          <button class="menu-link" id="audio-menu" aria-controls="audio-page">Load audio</button>
+          <button class="menu-link" id="frames-menu" aria-controls="frames-page">Frames</button>
           <button class="menu-link" id="info" aria-controls="info-page" aria-expanded="false" aria-pressed="false">Information</button>
         </nav>
         <div id="presets-page" hidden>
@@ -44,6 +49,32 @@
             <button class="preset" id="preset-6" aria-pressed="false" style="--swatch-a:#353943;--swatch-b:#dddfe6"><span class="preset-swatch" aria-hidden="true"></span><span>Black &amp; White</span></button>
             <button class="preset" id="preset-7" aria-pressed="false" style="--swatch-a:#1e939a;--swatch-b:#e58b3c"><span class="preset-swatch" aria-hidden="true"></span><span>Sci-Fi · Teal &amp; Orange</span></button>
           </div>
+        </div>
+        <div id="audio-page" hidden>
+          <p class="audio-name" id="audio-name">No audio selected</p>
+          <p class="detail" id="audio-details">WAV or MP3 · Stays on your device</p>
+          <input id="audio-file" type="file" accept=".wav,.mp3,audio/wav,audio/x-wav,audio/mpeg" hidden>
+          <button class="text-action audio-action" id="audio-choose">Choose WAV or MP3</button>
+          <p class="inline-status audio-error" id="audio-error" role="status" hidden></p>
+        </div>
+        <div id="frames-page" hidden>
+          <section class="frame-slot" aria-label="Frame 1">
+            <div class="frame-heading"><h2>Frame 01</h2><span id="frame-0-state">Empty</span></div>
+            <div class="frame-actions"><button class="text-action" id="frame-0-save" aria-label="Save Frame 1">Save</button><button class="text-action" id="frame-0-recall" aria-label="Go to Frame 1" disabled>Go to</button><button class="text-action" id="frame-0-clear" aria-label="Clear Frame 1" disabled>Clear</button></div>
+          </section>
+          <section class="frame-slot" aria-label="Frame 2">
+            <div class="frame-heading"><h2>Frame 02</h2><span id="frame-1-state">Empty</span></div>
+            <div class="frame-actions"><button class="text-action" id="frame-1-save" aria-label="Save Frame 2">Save</button><button class="text-action" id="frame-1-recall" aria-label="Go to Frame 2" disabled>Go to</button><button class="text-action" id="frame-1-clear" aria-label="Clear Frame 2" disabled>Clear</button></div>
+          </section>
+          <section class="frame-slot" aria-label="Frame 3">
+            <div class="frame-heading"><h2>Frame 03</h2><span id="frame-2-state">Empty</span></div>
+            <div class="frame-actions"><button class="text-action" id="frame-2-save" aria-label="Save Frame 3">Save</button><button class="text-action" id="frame-2-recall" aria-label="Go to Frame 3" disabled>Go to</button><button class="text-action" id="frame-2-clear" aria-label="Clear Frame 3" disabled>Clear</button></div>
+          </section>
+          <section class="frame-slot" aria-label="Frame 4">
+            <div class="frame-heading"><h2>Frame 04</h2><span id="frame-3-state">Empty</span></div>
+            <div class="frame-actions"><button class="text-action" id="frame-3-save" aria-label="Save Frame 4">Save</button><button class="text-action" id="frame-3-recall" aria-label="Go to Frame 4" disabled>Go to</button><button class="text-action" id="frame-3-clear" aria-label="Clear Frame 4" disabled>Clear</button></div>
+          </section>
+          <p class="inline-status" id="frame-status" role="status" aria-live="polite"></p>
         </div>
         <div id="info-page" hidden>
           <div id="project-info" aria-label="Project information" hidden><dl>

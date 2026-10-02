@@ -26,7 +26,7 @@ test('flight has consistent speed across frame rates and normalized diagonal mov
   const low=movement(30),high=movement(144),diagonal=movement(60,['KeyW','KeyD']);
   assert(low.distanceTo(high)<1e-10);assert(Math.abs(low.length()-diagonal.length())<1e-10);
   assert(low.z<-.59&&low.z>-.61);assert(diagonal.x>.4&&diagonal.z<-.4);
-  assert(movement(60,['KeyW','ShiftLeft']).length()>low.length()*2.4);
+  assert.equal(movement(60,['KeyW','ShiftLeft']).length(),0,'Shift freezes movement instead of accelerating it');
 });
 
 test('mouse smoothly aims the camera and W follows its full viewing direction',()=>{
@@ -194,4 +194,17 @@ test('menu sections are exclusive, information is cleared on Back, and failed or
   element.dispatch('click',{button:0});assert(rig.fly.active);window.dispatch('blur');assert.equal(ui.getState().menu,null);assert.equal(ui.getState().cameraMode,'ready');
   element.dispatch('click',{button:0});window.dispatch('keydown',{code:'Escape'});assert.equal(ui.getState().menuPage,'home');
   rig.dispose();
+});
+
+
+test('holding Shift exposes a bounded cursor, freezes flight and directs real recorder clicks without releasing pointer lock',()=>{
+  installDOM();const camera=new THREE.PerspectiveCamera(30,1,.005,12),element=pointerLockElement();element.clientWidth=800;element.clientHeight=800;
+  const fly=createFlyCamera(camera,element),button=new THREE.Mesh(new THREE.BoxGeometry(.06,.06,.02),new THREE.MeshBasicMaterial());button.position.set(.11,0,-.5);button.userData={action:'pause',deck:0};button.updateMatrixWorld();camera.updateMatrixWorld();
+  const actions=[],state={deck:0,lids:[false,false]},rig={camera,fly,controls:{enabled:true},cancel(){},initialPosition:camera.position.clone(),originalTarget:new THREE.Vector3(0,0,-1)};
+  const ui=bindSceneUI({renderer:{domElement:element},cameraRig:rig,refCamera:camera,model:{interactive:[button],state,transport(action,deck){actions.push([action,deck]);}},sound:{mechanical(){},sync(){}},render(){}});
+  element.dispatch('click',{button:0});fly.update(0);window.dispatch('keydown',{code:'ShiftLeft'});assert(fly.interacting);assert.equal(document.pointerLockElement,element);assert(!document.getElementById('interaction-cursor').hidden);assert(document.getElementById('camera-reticle').hidden);
+  const pose=camera.position.clone(),rotation=camera.quaternion.clone();document.dispatch('mousemove',{movementX:330,movementY:0});window.dispatch('keydown',{code:'KeyW'});fly.update(100);assert(camera.position.equals(pose));assert(camera.quaternion.equals(rotation));
+  document.dispatch('pointerdown',{button:0});assert.deepEqual(actions,[['pause',0]]);
+  window.dispatch('keydown',{code:'ShiftRight'});window.dispatch('keyup',{code:'ShiftLeft'});assert(fly.interacting);window.dispatch('keyup',{code:'ShiftRight'});assert(!fly.interacting);assert(document.getElementById('interaction-cursor').hidden);assert.equal(ui.getState().cameraMode,'fly');assert.equal(document.pointerLockElement,element);
+  fly.update(200);window.dispatch('keydown',{code:'KeyW'});fly.update(300);assert(camera.position.distanceTo(pose)>.02);window.dispatch('keydown',{code:'ShiftLeft'});window.dispatch('keydown',{code:'Escape'});assert(!fly.interacting);assert(document.getElementById('interaction-cursor').hidden);assert.equal(ui.getState().menuPage,'home');fly.dispose();
 });

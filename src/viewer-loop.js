@@ -15,7 +15,7 @@ export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolutio
     if(locked||document.hidden)return;
     resolution.update(now,cameraRig.update(now));
     const time=simulationTime(now);
-    model.state.audioLevel=sound.level();
+    sound.update?.(now);model.state.audioLevel=sound.level();
     if(model.update(time,lavaPaused?lavaPauseTime:time-lavaOffset))renderer.shadowMap.needsUpdate=true;
     render(now);
   }

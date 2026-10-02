@@ -1,20 +1,21 @@
+import {createCameraFrames} from './camera-frames.js';
 import * as THREE from 'three';
 import {bindProjectInfo} from './project-info.js';
 
 export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,render}){
   const {camera,controls,fly,initialPosition,originalTarget}=cameraRig;
   const presets=[0,1,2,3,4,5,6,7];
-  const ids=['scene-menu','menu-backdrop','menu-panel','menu-title','menu-back','menu-home','presets-menu','presets-page','info-page','resume','camera-reticle','camera-status','camera-status-text','camera-open-tab','interface','info',...presets.map(preset=>`preset-${preset}`)];
+  const ids=['scene-menu','menu-backdrop','menu-panel','menu-title','menu-back','menu-home','presets-menu','presets-page','info-page','audio-menu','audio-page','audio-choose','audio-file','audio-name','audio-details','audio-error','frames-menu','frames-page','frame-status','interaction-cursor','resume','camera-reticle','camera-status','camera-status-text','camera-open-tab','interface','info',...presets.map(preset=>`preset-${preset}`),...[0,1,2,3].flatMap(slot=>['save','recall','clear','state'].map(action=>`frame-${slot}-${action}`))];
   const ui=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
-  const information=bindProjectInfo();
+  const information=bindProjectInfo(),frames=createCameraFrames(cameraRig);
   let menuOpen=false,page='home',unlockTime=-Infinity;
   function syncInterface(){
     ui.interface.classList.toggle('fly-mode',fly.active);document.body?.classList.toggle('fly-mode',fly.active);
     ui['scene-menu'].hidden=!menuOpen;ui['menu-panel'].inert=fly.active||fly.pending;
-    ui['menu-home'].hidden=page!=='home';ui['presets-page'].hidden=page!=='presets';ui['info-page'].hidden=page!=='info';
-    ui['menu-title'].textContent=page==='home'?'Menu':page==='presets'?'Presets':'Information';
+    ui['menu-home'].hidden=page!=='home';ui['presets-page'].hidden=page!=='presets';ui['info-page'].hidden=page!=='info';ui['audio-page'].hidden=page!=='audio';ui['frames-page'].hidden=page!=='frames';
+    ui['menu-title'].textContent=page==='home'?'mus1c':({presets:'Presets',info:'Information',audio:'Load audio',frames:'Frames'})[page];
     ui['menu-back'].hidden=page==='home';ui['presets-menu'].setAttribute('aria-expanded',String(menuOpen&&page==='presets'));
-    ui['camera-reticle'].hidden=!fly.active;
+    ui['camera-reticle'].hidden=!fly.active||fly.interacting;ui['interaction-cursor'].hidden=!fly.active||!fly.interacting;
     ui['camera-status-text'].textContent=fly.errorReason==='sandbox'?'Mouse capture is blocked in this view.':fly.errorReason==='unsupported'?'Mouse capture is unavailable in this browser.':fly.errorReason==='timeout'?'Mouse capture timed out. Click to retry.':'Mouse capture was denied. Click to retry.';
     ui['camera-status'].hidden=!fly.error||fly.active||fly.pending||menuOpen;
     ui['camera-open-tab'].hidden=!fly.error||fly.errorReason==='unsupported';
@@ -25,6 +26,8 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     page=next;information.close();if(next==='info')information.open();syncInterface();
     if(!menuOpen)return;
     if(next==='presets')ui[`preset-${cinematic?.preset??0}`].focus?.({preventScroll:true});
+    else if(next==='audio')ui['audio-choose'].focus?.({preventScroll:true});
+    else if(next==='frames')ui['frame-0-save'].focus?.({preventScroll:true});
     else if(next==='info')ui['menu-back'].focus?.({preventScroll:true});
     else ui['presets-menu'].focus?.({preventScroll:true});
   }
@@ -41,6 +44,8 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     if(event.button===0&&!fly.active&&!fly.pending&&!menuOpen){event.stopPropagation();capture();}
   },true);
   ui['presets-menu'].onclick=()=>{if(menuOpen&&!fly.active&&!fly.pending)setPage('presets');};
+  ui['audio-menu'].onclick=()=>{if(menuOpen)setPage('audio');};
+  ui['frames-menu'].onclick=()=>{if(menuOpen){syncFrames();setPage('frames');}};
   ui.info.onclick=()=>{if(menuOpen&&!fly.active&&!fly.pending)setPage('info');};
   ui['menu-back'].onclick=()=>{if(menuOpen)setPage('home');};
   for(const preset of presets)ui[`preset-${preset}`].onclick=()=>{
@@ -54,20 +59,54 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     cameraRig.goTo(initialPosition,originalTarget,instant);
   }
   function focus(){fly.stop();setMenu(false);camera.up.set(0,1,0);cameraRig.goTo(new THREE.Vector3(-.15,.23,.78),model.focus);}
-  function syncTransport(){sound.sync?.(model.state.audioPlaying,model.state.volume,model.state.balance);if(sound.currentTrack)model.setNowPlaying(sound.currentTrack);}
+  function syncTransport(action,deck=model.state.deck){
+    if(sound.syncTransport)sound.syncTransport(model.state,action,deck);else sound.sync?.(model.state.audioPlaying,model.state.volume,model.state.balance);
+    if(sound.currentTrack)model.setNowPlaying(sound.currentTrack);
+  }
   function actuate(action,deck=model.state.deck){
     const wasOpen=model.state.lids[deck];model.transport(action,deck);
+    syncTransport(action,deck);
     void sound.mechanical(action,{deck,opening:!wasOpen&&model.state.lids[deck],closing:wasOpen&&!model.state.lids[deck]});
   }
   // Locked input uses a centre ray so the recorder stays operable with a hidden cursor.
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(0,0);
-  fly.addEventListener('interact',async()=>{
+  fly.addEventListener('cursor',event=>{const rect=renderer.domElement.getBoundingClientRect();ui['interaction-cursor'].style.transform=`translate(${rect.left+event.x}px,${rect.top+event.y}px)`;});
+  fly.addEventListener('interact',async event=>{
     if(!fly.active||menuOpen)return;
+    if(event.cursor){pointer.set(event.cursor.x/renderer.domElement.clientWidth*2-1,1-event.cursor.y/renderer.domElement.clientHeight*2);}else pointer.set(0,0);
     raycaster.setFromCamera(pointer,camera);
     const hit=raycaster.intersectObjects(model.interactive,false)[0];if(!hit)return;
     const action=hit.object.userData.action;actuate(action,hit.object.userData.deck??model.state.deck);
-    if(action==='play'&&!sound.started)await sound.start();syncTransport();
+    if(action==='play'&&!sound.started)await sound.start();
   });
+  function syncFrames(){
+    for(let slot=0;slot<4;slot++){
+      const saved=!!frames.get(slot);ui[`frame-${slot}-state`].textContent=saved?'Saved':'Empty';
+      ui[`frame-${slot}-recall`].disabled=!saved;ui[`frame-${slot}-clear`].disabled=!saved;
+    }
+  }
+  for(let slot=0;slot<4;slot++){
+    ui[`frame-${slot}-save`].onclick=()=>{if(!menuOpen||page!=='frames')return;const {persistent}=frames.save(slot);syncFrames();ui['frame-status'].textContent=persistent?`Frame ${slot+1} saved.`:`Frame ${slot+1} saved for this session.`;};
+    ui[`frame-${slot}-recall`].onclick=()=>{if(!menuOpen||page!=='frames')return;if(frames.recall(slot)){controls.enabled=false;render();ui['frame-status'].textContent=`Frame ${slot+1} restored.`;}};
+    ui[`frame-${slot}-clear`].onclick=()=>{if(!menuOpen||page!=='frames')return;frames.clear(slot);syncFrames();ui['frame-status'].textContent=`Frame ${slot+1} cleared.`;};
+  }
+  function syncAudio(){
+    const track=sound.trackInfo;ui['audio-name'].textContent=track?.name??'No audio selected';
+    ui['audio-details'].textContent=track?`${Math.floor(track.duration/60)}:${String(Math.floor(track.duration%60)).padStart(2,'0')} · Local file`:'WAV or MP3 · Stays on your device';
+    ui['audio-error'].textContent=track?.error??'';ui['audio-error'].hidden=!track?.error;
+  }
+  sound.onTrackChange=syncAudio;sound.onTrackEnd=deck=>{model.transport('stop',deck);syncTransport('stop',deck);};
+  ui['audio-choose'].onclick=()=>{if(menuOpen&&page==='audio')ui['audio-file'].click();};
+  let audioRequest=0;
+  ui['audio-file'].onchange=async()=>{
+    const file=ui['audio-file'].files?.[0];ui['audio-file'].value='';if(!file)return;
+    const request=++audioRequest;ui['audio-details'].textContent='Reading audio…';ui['audio-error'].hidden=true;
+    try{
+      const loaded=await sound.load(file);if(request!==audioRequest||!loaded)return;
+      model.transport('stop',0);model.transport('stop',1);syncTransport('stop',1);syncAudio();
+    }catch(error){if(request!==audioRequest)return;syncAudio();ui['audio-error'].textContent=error.message;ui['audio-error'].hidden=false;}
+  };
+  syncFrames();syncAudio();
   fly.addEventListener('change',event=>{
     if(fly.active){menuOpen=false;page='home';information.close();}
     else if(!fly.pending&&(event.exitReason==='escape'||event.exitReason==='unlock')){
@@ -93,5 +132,5 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     }
   });
   syncInterface();
-  return {reset,focus,syncTransport,getState:()=>({comparing:false,photoEnabled:true,wireframe:false,infoVisible:menuOpen&&information.visible,menu:menuOpen?'scene':null,menuPage:menuOpen?page:null,visualPreset:cinematic?.preset??0,cameraMode:fly.active?'fly':menuOpen?'menu':'ready',mouseInput:fly.inputMode})};
+  return {reset,focus,syncTransport,getCapturePlan:()=>({version:1,style:{preset:cinematic?.preset??0,...cinematic?.audit()},camera:cameraRig.snapshot(),frames:frames.export(),audio:sound.trackInfo,renderSource:'postprocessed-canvas'}),getState:()=>({comparing:false,photoEnabled:true,wireframe:false,infoVisible:menuOpen&&information.visible,menu:menuOpen?'scene':null,menuPage:menuOpen?page:null,visualPreset:cinematic?.preset??0,cameraMode:fly.active?(fly.interacting?'interact':'fly'):menuOpen?'menu':'ready',mouseInput:fly.inputMode})};
 }

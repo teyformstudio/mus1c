@@ -9,6 +9,7 @@ export function buildRadio(api){
   hero.rotation.y=config.heroYaw;hero.updateMatrixWorld(true);
   const state={playing:true,mode:'play',paused:false,audioPlaying:true,audioDeck:1,deck:1,lids:[false,false],time:0,volume:.55,balance:0,tape:.36,frequency:96};
   const deckTransports=[{mode:'stop',paused:false,tape:.36},{mode:'play',paused:false,tape:.36}],keyPresses=new Map();
+  state.transports=deckTransports;
   const transportRows=[['play','rewind','forward','stop-eject','pause'],['record','play','rewind','forward','stop-eject','pause']];
   const deckLightIntensity=54;
   function statusIndicator(p,r,color,name,active,parent=hero,axis='z'){

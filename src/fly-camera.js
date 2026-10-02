@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 
-const movementKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight']);
+const movementKeys=new Set(['KeyW','KeyA','KeyS','KeyD']);
+const shiftKeys=new Set(['ShiftLeft','ShiftRight']);
 
 // Flight starts only after the browser locks the pointer to the scene.
 export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>{},onExit=()=>{}}={}){
   const document=element.ownerDocument??globalThis.document,window=document.defaultView??globalThis.window;
-  const events=new THREE.EventDispatcher(),keys=new Set(),look=new THREE.Euler(0,0,0,'YXZ'),orientation=new THREE.Quaternion();
+  const events=new THREE.EventDispatcher(),heldShift=new Set(),cursor={x:0,y:0},keys=new Set(),look=new THREE.Euler(0,0,0,'YXZ'),orientation=new THREE.Quaternion();
   const velocity=new THREE.Vector3(),desired=new THREE.Vector3(),previous=new THREE.Vector3(),rotation=new THREE.Quaternion();
-  let active=false,pending=false,lastTime=null,error='',previousCursor='',inputMode=null,requestDeadline=0,requestId=0,errorReason=null,exitReason=null;
-  const notify=()=>events.dispatchEvent({type:'change',active,pending,error,inputMode,exitReason});
+  let active=false,pending=false,interacting=false,lastTime=null,error='',previousCursor='',inputMode=null,requestDeadline=0,requestId=0,errorReason=null,exitReason=null;
+  const notify=()=>events.dispatchEvent({type:'change',active,pending,error,inputMode,exitReason,interacting});
   function finish(reason='stop'){
     const wasActive=active,wasPending=pending;
     requestId++;
-    active=false;pending=false;inputMode=null;lastTime=null;requestDeadline=0;exitReason=reason;keys.clear();velocity.set(0,0,0);
+    active=false;pending=false;inputMode=null;lastTime=null;requestDeadline=0;exitReason=reason;interacting=false;heldShift.clear();keys.clear();velocity.set(0,0,0);
     if(wasActive){element.style.cursor=previousCursor;onExit();}
     if(wasActive||wasPending)notify();
   }
@@ -61,6 +62,10 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
   }
   function mouseMoved(event){
     if(!active||document.pointerLockElement!==element)return;
+    if(interacting){
+      cursor.x=THREE.MathUtils.clamp(cursor.x+(event.movementX||0),0,element.clientWidth);cursor.y=THREE.MathUtils.clamp(cursor.y+(event.movementY||0),0,element.clientHeight);
+      events.dispatchEvent({type:'cursor',...cursor});return;
+    }
     aim((event.movementX||0)*.002,(event.movementY||0)*.002);
   }
   function keyChanged(event,pressed){
@@ -68,7 +73,16 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
     event.stopImmediatePropagation();
     if(!event.ctrlKey&&!event.metaKey)event.preventDefault();
     if(event.code==='Escape'){if(pressed)stop('escape');return;}
-    if(active&&movementKeys.has(event.code)){
+    if(active&&shiftKeys.has(event.code)){
+      if(pressed)heldShift.add(event.code);else heldShift.delete(event.code);
+      const next=heldShift.size>0;if(next!==interacting){
+        interacting=next;keys.clear();velocity.set(0,0,0);lastTime=null;
+        if(next){orientation.copy(camera.quaternion);look.setFromQuaternion(camera.quaternion,'YXZ');cursor.x=element.clientWidth/2;cursor.y=element.clientHeight/2;events.dispatchEvent({type:'cursor',...cursor});}
+        notify();
+      }
+      return;
+    }
+    if(active&&!interacting&&movementKeys.has(event.code)){
       if(pressed&&!event.ctrlKey&&!event.metaKey&&!event.altKey)keys.add(event.code);else keys.delete(event.code);
     }
   }
@@ -76,7 +90,7 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
   const blockPointer=event=>{
     if(!active&&!pending)return;
     event.preventDefault();event.stopImmediatePropagation();
-    if(active&&document.pointerLockElement===element&&event.type==='pointerdown'&&event.button===0)events.dispatchEvent({type:'interact'});
+    if(active&&document.pointerLockElement===element&&event.type==='pointerdown'&&event.button===0)events.dispatchEvent({type:'interact',cursor:interacting?{...cursor}:null});
   };
   document.addEventListener('pointerlockchange',lockChanged);
   document.addEventListener('pointerlockerror',fail);
@@ -93,11 +107,12 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
     }
     if(!active)return false;
     if(document.pointerLockElement!==element){finish('unlock');return false;}
+    if(interacting){lastTime=null;return false;}
     const dt=lastTime===null?0:THREE.MathUtils.clamp((now-lastTime)/1000,0,.1);lastTime=now;
     previous.copy(camera.position);rotation.copy(camera.quaternion);
     camera.quaternion.slerp(orientation,1-Math.exp(-32*dt));
     desired.set(Number(keys.has('KeyD'))-Number(keys.has('KeyA')),0,Number(keys.has('KeyS'))-Number(keys.has('KeyW')));
-    const moving=desired.lengthSq()>0,speed=keys.has('ShiftLeft')||keys.has('ShiftRight')?1.6:.65;
+    const moving=desired.lengthSq()>0,speed=.65;
     desired.normalize().applyQuaternion(camera.quaternion).multiplyScalar(speed);
     const response=moving?12:20,decay=Math.exp(-response*dt);
     // Integrate the damped velocity analytically to keep speed consistent across frame rates.
@@ -113,5 +128,5 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
     document.removeEventListener('pointerdown',blockPointer,true);document.removeEventListener('wheel',blockPointer,true);
     window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',hidden);
   }
-  return {start,stop,update,dispose,addEventListener:(...args)=>events.addEventListener(...args),get active(){return active;},get pending(){return pending;},get error(){return error;},get errorReason(){return errorReason;},get inputMode(){return inputMode;},audit:()=>({active,pending,pointerLocked:document.pointerLockElement===element,documentFocused:document.hasFocus?.()??null,errorReason,error})};
+  return {start,stop,update,dispose,addEventListener:(...args)=>events.addEventListener(...args),get active(){return active;},get pending(){return pending;},get interacting(){return interacting;},get error(){return error;},get errorReason(){return errorReason;},get inputMode(){return inputMode;},audit:()=>({active,pending,interacting,pointerLocked:document.pointerLockElement===element,documentFocused:document.hasFocus?.()??null,errorReason,error})};
 }

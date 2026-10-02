@@ -19,7 +19,7 @@ async function start(){
   const renderer=createRenderer();
   RectAreaLightUniformsLib.init();
   viewport.appendChild(renderer.domElement);
-  renderer.domElement.setAttribute('aria-label','Interactive Sharp QT88 room. Click to capture the mouse and explore with WASD. Press Esc to open the menu.');
+  renderer.domElement.setAttribute('aria-label','mus1c. Click to explore with WASD. Hold Shift to use recorder controls. Press Esc for the menu.');
   renderer.domElement.tabIndex=-1;
   renderer.domElement.setAttribute('role','img');
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x090709);
@@ -34,7 +34,7 @@ async function start(){
   let ui;
   const loop=createViewerLoop({renderer,scene,model,cameraRig,sound,resolution,reflections,cinematic,status});
   ui=bindSceneUI({renderer,cameraRig,refCamera,config,model,sound,assets,cinematic,setLavaPaused:loop.setLavaPaused,render:loop.render});
-  installDiagnostics({model,renderer,cameraRig,refCamera,config,sound,resolution,cinematic,getViewState:ui.getState,setSimulationTime:loop.setSimulationTime,syncTransport:ui.syncTransport,reset:ui.reset,focus:ui.focus,render:loop.render});
+  installDiagnostics({model,renderer,cameraRig,refCamera,config,sound,resolution,cinematic,getViewState:ui.getState,setSimulationTime:loop.setSimulationTime,syncTransport:ui.syncTransport,getCapturePlan:ui.getCapturePlan,reset:ui.reset,focus:ui.focus,render:loop.render});
   ui.reset(true);loop.render();
   // The first complete render initializes the cached room shadows. Capture
   // those shadows with the room before switching the optical materials over.

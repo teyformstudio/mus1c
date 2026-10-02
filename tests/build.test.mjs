@@ -13,7 +13,7 @@ test('the hosted page is complete and its runtime and images are present without
   assert(Buffer.byteLength(html)<32*1024);
   assert(!html.includes('id="options"'));assert(!html.includes('id="close-settings"'));
   assert(!html.includes('id="controls-dock"'));assert(!html.includes('class="toolbar"'));assert(!html.includes('id="fly"'));
-  const menu=html.slice(html.indexOf('<section id="scene-menu"'),html.indexOf('</section>'));
+  const menu=html.slice(html.indexOf('<section id="scene-menu"'),html.lastIndexOf('</section>'));
   assert(menu.includes('role="dialog"')&&menu.includes('aria-modal="true"'));assert(/id="scene-menu"[^>]* hidden/.test(menu));
   assert(menu.includes('id="resume"'));assert(menu.includes('id="info"'));assert(menu.includes('id="project-info"'));
   const choices=menu.match(/<div id="presets-panel"[^>]*>([\s\S]*?)<\/div>/)[1];
@@ -21,7 +21,9 @@ test('the hosted page is complete and its runtime and images are present without
   for(const [id,label]of [[2,'After Midnight'],[3,'Neon Drips'],[4,'Moon Collage'],[5,'Venus Dream'],[6,'Black &amp; White'],[7,'Sci-Fi · Teal &amp; Orange']])assert(choices.includes(`id="preset-${id}"`)&&choices.includes(label));
   assert(!html.includes('id="entry-hint"'));assert(!html.includes('id="capture-status"'));assert(!html.includes('Click to explore'));
   assert(/id="presets-page" hidden/.test(html));assert(/id="info-page" hidden/.test(html));
-  const home=html.match(/<nav id="menu-home"[^>]*>([\s\S]*?)<\/nav>/)[1];assert.equal((home.match(/<button /g)||[]).length,2);assert(home.includes('Presets')&&home.includes('Information'));
+  const home=html.match(/<nav id="menu-home"[^>]*>([\s\S]*?)<\/nav>/)[1];assert.equal((home.match(/<button /g)||[]).length,4);assert(home.includes('Presets')&&home.includes('Information')&&home.includes('Load audio')&&home.includes('Frames'));
+  assert(html.includes('<title>mus1c</title>'));assert(html.includes('type="file" accept=".wav,.mp3'));
+  for(let slot=0;slot<4;slot++)for(const action of ['save','recall','clear'])assert(html.includes(`id="frame-${slot}-${action}"`));
   for(const id of ['camera-menu','camera-panel','reset','focus','compare','sound','fullscreen','photo-texture','wireframe','motion','volume'])assert(!html.includes(`id="${id}"`));
   const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];assert.equal(scripts.length,2);
   const context={window:{}};vm.runInNewContext(scripts[0][2],context);

@@ -83,6 +83,12 @@ export function createCameraController(refCamera,element,room=null){
     }
     const changed=controls.update();return constrain()||changed||transitioning;
   }
+  function snapshot(){return {position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),up:camera.up.toArray(),fov:camera.fov};}
+  function restore(frame){
+    fly.stop();transition=null;clearInertia();camera.position.fromArray(frame.position);camera.quaternion.fromArray(frame.quaternion);camera.up.fromArray(frame.up);camera.fov=frame.fov;
+    controls.target.copy(camera.position).addScaledVector(new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),.5);
+    camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  }
   controls.addEventListener('start',()=>{transition=null;});
-  return {camera,controls,fly,initialPosition,originalTarget,goTo,reset,inspect,update,dispose:()=>{fly.dispose();controls.dispose();},cancel:()=>{transition=null;},get transitioning(){return !!transition;}};
+  return {camera,controls,fly,initialPosition,originalTarget,goTo,reset,inspect,snapshot,restore,update,dispose:()=>{fly.dispose();controls.dispose();},cancel:()=>{transition=null;},get transitioning(){return !!transition;}};
 }
