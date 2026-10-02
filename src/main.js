@@ -19,7 +19,7 @@ async function start(){
   const renderer=createRenderer();
   RectAreaLightUniformsLib.init();
   viewport.appendChild(renderer.domElement);
-  renderer.domElement.setAttribute('aria-label','Объёмная сцена с магнитофоном Sharp QT88. Перетаскивайте для вращения камеры; режим WASD и мыши включается кнопкой внизу.');
+  renderer.domElement.setAttribute('aria-label','Interactive 3D scene with a Sharp QT88 tape recorder. Drag to orbit; use the Camera button below for WASD and mouse controls.');
   renderer.domElement.tabIndex=-1;
   renderer.domElement.setAttribute('role','img');
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x090709);
@@ -46,5 +46,5 @@ async function start(){
 start().catch(error=>{
   console.error(error);
   const status=document.getElementById('loading');status.hidden=false;
-  status.innerHTML='<p>Не удалось загрузить 3D-сцену.</p><p>'+String(error.message).replaceAll('<','&lt;')+'</p>';
+  status.innerHTML='<p>Unable to load the 3D scene.</p><p>'+String(error.message).replaceAll('<','&lt;')+'</p>';
 });

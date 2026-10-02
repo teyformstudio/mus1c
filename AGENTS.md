@@ -1,0 +1,1 @@
+All user-facing text must be in English. This includes buttons, menus, preset names, camera hints, tooltips, accessibility labels, loading and error messages, and inscriptions on scene objects. Follow this rule for all future changes. The language of the conversation does not change the interface language.

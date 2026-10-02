@@ -1,6 +1,6 @@
 {
-  "requestIterations": 78,
-  "requestCountBasis": "Все сообщения пользователя по проекту с первого запроса, включая уточнения, вопросы и текущий запрос; служебный контекст не учитывается.",
+  "requestIterations": 80,
+  "requestCountBasis": "All user messages about the project since the first request, including clarifications, questions and the current request; environment context is excluded.",
   "model": "GPT-6.1 Sol",
   "reasoningEffort": "XHigh",
   "subscriptionEstimate": {

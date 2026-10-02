@@ -7,14 +7,18 @@ import {execFileSync} from 'node:child_process';
 
 test('the hosted page is complete and its runtime and images are present without truncation',()=>{
   const dist=new URL('../dist/',import.meta.url),html=fs.readFileSync(new URL('index.html',dist),'utf8');
+  assert(html.includes('<html lang="en">'));assert(!/[А-Яа-яЁё]/.test(html),'all hosted interface text and metadata must be English');
   assert(html.trimEnd().endsWith('</body></html>'),'the hosted document must have its closing tags');
   assert(!html.includes('data:image/'),'hosted image data must be in separate files');
   assert(Buffer.byteLength(html)<32*1024);
   assert(!html.includes('id="options"'));assert(!html.includes('id="close-settings"'));
   const dock=html.slice(html.indexOf('<section id="controls-dock"'),html.indexOf('</section>'));
   const toolbar=dock.match(/<nav class="toolbar"[^>]*>([\s\S]*?)<\/nav>/)[1];
-  assert.equal((toolbar.match(/<button /g)||[]).length,2);assert(toolbar.includes('id="fly"'));assert(toolbar.includes('>Камера</button>'));assert(toolbar.includes('id="presets-menu"'));
-  assert(dock.includes('id="preset-2"'));assert(dock.includes('2 · После полуночи'));assert(!html.includes('Живая ризография'));
+  assert.equal((toolbar.match(/<button /g)||[]).length,2);assert(toolbar.includes('id="fly"'));assert(toolbar.includes('>Camera</button>'));assert(toolbar.includes('id="presets-menu"'));
+  assert(dock.includes('id="preset-2"'));assert(dock.includes('2 · After Midnight'));assert(!html.includes('Живая ризография'));
+  const choices=dock.match(/<div id="presets-panel"[^>]*>([\s\S]*?)<\/div>/)[1];
+  assert.equal((choices.match(/<button /g)||[]).length,6);
+  for(const [id,label] of [[3,'Neon Drips'],[4,'Moon Collage'],[5,'Venus Dream']])assert(choices.includes(`id="preset-${id}"`)&&choices.includes(label));
   for(const id of ['presets-panel'])assert(dock.match(new RegExp(`<div id="${id}"[^>]* hidden`)));
   for(const id of ['camera-menu','camera-panel','reset','focus','view-table','view-corner','view-cassettes','view-collection','view-screen','compare','sound','info','fullscreen','photo-texture','wireframe','motion','volume','hint'])assert(!html.includes(`id="${id}"`));
   const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];assert.equal(scripts.length,2);
@@ -27,6 +31,7 @@ test('the hosted page is complete and its runtime and images are present without
   }
   assert.equal(scripts[1][1].trim(),'src="./scene.js" defer');
   const runtime=fs.readFileSync(new URL('scene.js',dist),'utf8');
+  assert(!/[А-Яа-яЁё]/.test(runtime),'runtime messages and scene inscriptions must be English');
   assert(Buffer.byteLength(runtime)<4*1024*1024);assert(runtime.includes('SCENE_READY'));
   assert.doesNotThrow(()=>new vm.Script(runtime));
 });

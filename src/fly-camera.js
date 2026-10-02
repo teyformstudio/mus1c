@@ -27,13 +27,13 @@ export function createFlyCamera(camera,element,{constrain=()=>false,onEnter=()=>
   }
   function fail(){
     if(!pending||active)return;
-    error='Не удалось захватить мышь. Откройте сцену в отдельной вкладке и нажмите «Камера».';
+    error='Unable to lock the pointer. Open the scene in a separate tab and click Camera.';
     finish();
   }
   function start(){
     if(active||pending)return;
     error='';
-    if(typeof element.requestPointerLock!=='function'){error='Этот браузер не поддерживает захват мыши.';notify();return;}
+    if(typeof element.requestPointerLock!=='function'){error='This browser does not support pointer lock.';notify();return;}
     pending=true;requestDeadline=performance.now()+1500;notify();
     element.focus?.({preventScroll:true});
     // Called synchronously by the Camera click to retain browser user activation.

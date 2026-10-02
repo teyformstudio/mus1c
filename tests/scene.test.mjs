@@ -65,6 +65,10 @@ test('UI controls remain connected and moving-camera resolution recovers after s
   const pose=rig.camera.position.clone();document.getElementById('presets-menu').onclick();assert.equal(ui.getState().menu,'presets');
   document.getElementById('preset-1').onclick();assert.equal(ui.getState().visualPreset,1);assert.equal(ui.getState().menu,null);assert(document.getElementById('presets-panel').hidden);assert.equal(rendered,1);assert(rig.camera.position.equals(pose));
   document.getElementById('presets-menu').onclick();document.getElementById('preset-2').onclick();assert.equal(ui.getState().visualPreset,2);assert.equal(ui.getState().menu,null);assert(document.getElementById('presets-panel').hidden);assert(rig.camera.position.equals(pose));
+  for(const preset of [3,4,5]){
+    document.getElementById('presets-menu').onclick();document.getElementById(`preset-${preset}`).onclick();
+    assert.equal(ui.getState().visualPreset,preset);assert.equal(ui.getState().menu,null);assert(document.getElementById('presets-panel').hidden);assert(rig.camera.position.equals(pose));
+  }
   document.getElementById('preset-0').onclick();assert.equal(ui.getState().visualPreset,0);assert(rig.camera.position.equals(pose));
   const resolution=createResolutionController(renderer,new Element(),rig.camera,4/3),resting=resolution.pixelRatio;
   assert(resting>1.15);resolution.update(1000,true);assert.equal(resolution.pixelRatio,1.15);resolution.update(1250,false);assert.equal(resolution.pixelRatio,resting);

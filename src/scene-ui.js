@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,render}){
   const {camera,controls,fly,initialPosition,originalTarget}=cameraRig;
-  const ids=['fly','fly-hint','camera-status','controls-dock','interface','view-label','presets-menu','presets-panel','preset-0','preset-1','preset-2'];
+  const presets=[0,1,2,3,4,5];
+  const ids=['fly','fly-hint','camera-status','controls-dock','interface','view-label','presets-menu','presets-panel',...presets.map(preset=>`preset-${preset}`)];
   const ui=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
   let menu=null;
   function setMenu(value){
@@ -12,16 +13,16 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
   setMenu(null);
   ui['presets-menu'].onclick=()=>{if(!fly.active&&!fly.pending)setMenu(menu==='presets'?null:'presets');};
   document.addEventListener('pointerdown',e=>{if(!ui['controls-dock'].contains?.(e.target))setMenu(null);});
-  for(const preset of [0,1,2])ui[`preset-${preset}`].onclick=()=>{
+  for(const preset of presets)ui[`preset-${preset}`].onclick=()=>{
     if(fly.active||fly.pending)return;
     cinematic?.setPreset(preset);
-    for(const selected of [0,1,2])ui[`preset-${selected}`].setAttribute('aria-pressed',String(selected===preset));
+    for(const selected of presets)ui[`preset-${selected}`].setAttribute('aria-pressed',String(selected===preset));
     setMenu(null);render();
   };
   function setViewLabel(text){if(ui['view-label'].textContent!==text)ui['view-label'].textContent=text;}
   function goTo(position,target,instant=false){setMenu(null);cameraRig.goTo(position,target,instant);controls.enabled=true;}
-  function reset(instant=false){fly.stop();camera.up.set(0,1,0).applyQuaternion(refCamera.quaternion);goTo(initialPosition,originalTarget,instant);setViewLabel('Исходный ракурс');}
-  function focus(){fly.stop();camera.up.set(0,1,0);goTo(new THREE.Vector3(-.15,.23,.78),model.focus);setViewLabel('Магнитофон');}
+  function reset(instant=false){fly.stop();camera.up.set(0,1,0).applyQuaternion(refCamera.quaternion);goTo(initialPosition,originalTarget,instant);setViewLabel('Reference view');}
+  function focus(){fly.stop();camera.up.set(0,1,0);goTo(new THREE.Vector3(-.15,.23,.78),model.focus);setViewLabel('Tape recorder');}
   function syncTransport(){sound.sync?.(model.state.audioPlaying,model.state.volume,model.state.balance);if(sound.currentTrack)model.setNowPlaying(sound.currentTrack);}
   function actuate(action,deck=model.state.deck){
     const wasOpen=model.state.lids[deck];model.transport(action,deck);
@@ -43,13 +44,13 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
   fly.addEventListener('change',()=>{
     ui.interface.classList.toggle('fly-mode',fly.active);document.body?.classList.toggle('fly-mode',fly.active);dock.inert=fly.active;
     flyHint.hidden=!fly.active;flyButton.setAttribute('aria-pressed',String(fly.active));
-    flyHint.textContent='WASD — движение · Мышь — направление · Shift — быстрее · Esc — выход';
+    flyHint.textContent='WASD — Move · Mouse — Look · Shift — Faster · Esc — Exit';
     cameraStatus.textContent=fly.error;cameraStatus.hidden=!fly.error;controls.enabled=!fly.active&&!fly.pending;
-    if(fly.active){down=null;setMenu(null);setViewLabel('WASD + мышь');}else if(wasFlying)setViewLabel('Свободная камера');
+    if(fly.active){down=null;setMenu(null);setViewLabel('WASD + mouse');}else if(wasFlying)setViewLabel('Free camera');
     wasFlying=fly.active;
   });
   controls.addEventListener('start',()=>{cameraRig.cancel();setMenu(null);});
-  controls.addEventListener('change',()=>{if(!cameraRig.transitioning)setViewLabel('Свободная камера');});
+  controls.addEventListener('change',()=>{if(!cameraRig.transitioning)setViewLabel('Free camera');});
   window.addEventListener('keydown',e=>{
     if(fly.active||fly.pending)return;
     if(e.code==='Escape'){setMenu(null);return;}

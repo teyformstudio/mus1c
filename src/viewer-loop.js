@@ -26,7 +26,7 @@ export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolutio
     if(model.update(time,lavaPaused?lavaPauseTime:time-lavaOffset))renderer.shadowMap.needsUpdate=true;
     render();
   }
-  renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();cameraRig.fly.stop();locked=true;status.hidden=false;status.innerHTML='<p>Восстанавливаем 3D-сцену…</p>';});
+  renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();cameraRig.fly.stop();locked=true;status.hidden=false;status.innerHTML='<p>Restoring the 3D scene…</p>';});
   renderer.domElement.addEventListener('webglcontextrestored',()=>{locked=false;renderer.shadowMap.needsUpdate=true;reflections?.reset();status.hidden=true;});
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){cancelAnimationFrame(frame);frame=null;}
