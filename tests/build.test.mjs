@@ -20,7 +20,7 @@ test('the hosted page is complete and its runtime and images are present without
   const choices=menu.match(/<div id="presets-panel"[^>]*>([\s\S]*?)<\/div>/)[1];
   assert.equal((choices.match(/<button /g)||[]).length,11);
   assert(choices.includes('id="preset-10"')&&choices.includes('Matrix · Digital Matter'));
-  for(const [id,label]of [[1,'Dynamic · Electric Tangerine'],[2,'Cinema · Neon Noir'],[3,'Dynamic · Acid Bloom'],[4,'Manga · Cherry Wave'],[5,'Cinema · Amber Thriller'],[6,'Black &amp; White'],[7,'Sci-Fi · Teal &amp; Orange'],[8,'Manga · Rose Chrome'],[9,'Manga · Neon Tokyo']])assert(choices.includes(`id="preset-${id}"`)&&choices.includes(label));
+  for(const [id,label]of [[1,'Dynamic · Electric Tangerine'],[2,'Cinema · Morning Sun'],[3,'Dynamic · Acid Bloom'],[4,'Manga · Coral Daydream'],[5,'Cinema · Golden Hour'],[6,'Black &amp; White'],[7,'Sci-Fi · Teal &amp; Orange'],[8,'Manga · Violet Starlight'],[9,'Manga · Neon Tokyo']])assert(choices.includes(`id="preset-${id}"`)&&choices.includes(label));
   assert(!html.includes('id="entry-hint"'));assert(!html.includes('id="capture-status"'));assert(!html.includes('Click to explore'));
   assert(/id="presets-page" hidden/.test(html));assert(/id="info-page" hidden/.test(html));
   const home=html.match(/<nav id="menu-home"[^>]*>([\s\S]*?)<\/nav>/)[1];assert.equal((home.match(/<button /g)||[]).length,6);assert(home.includes('Presets')&&home.includes('Information')&&home.includes('Load audio')&&home.includes('Frames')&&home.includes('Export video'));

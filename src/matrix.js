@@ -26,29 +26,30 @@ export const matrixShader={
     vec3 codeSample(vec2 uv){return texture2D(tDiffuse,clamp(uv,vec2(.001),vec2(.999))).rgb;}
     void main(){
       vec2 page=gl_FragCoord.xy/pixelRatio,screen=resolution/pixelRatio;
-      float scale=clamp(screen.y/1080.,.8,1.3);vec2 cellSize=vec2(8.,12.)*scale;
+      float scale=clamp(screen.y/1080.,.8,1.3);vec2 cellSize=vec2(22.,30.)*scale;
       vec2 grid=page/cellSize,cell=floor(grid),local=fract(grid),uv=(cell+.5)*cellSize/screen;
       vec3 centre=codeSample(vUv),cellColour=codeSample(uv);float l=codeLuma(centre),tone=codeLuma(cellColour);
       vec2 texel=vec2(pixelRatio)/resolution;
       float edge=length(codeSample(vUv+vec2(texel.x,0.))-codeSample(vUv-vec2(texel.x,0.)))+length(codeSample(vUv+vec2(0.,texel.y))-codeSample(vUv-vec2(0.,texel.y)));
       // Digital matter follows the existing continuous light and silhouette,
       // instead of flattening the scene into a detached curtain of green code.
-      float shade=pow(max(l,0.),1.02),cellShade=pow(max(tone,0.),1.02);
+      float shade=pow(max(l,0.),.55),cellShade=pow(max(tone,0.),.72);
       vec3 muted=mix(vec3(l),centre,.06);
-      vec3 matter=muted*.20+shade*vec3(.012,.065,.025);
+      vec3 matter=muted*.46+shade*vec3(.045,.72,.17);
       float column=codeHash(vec2(cell.x,31.)),travel=matrixTime*(.30+column*.40);
       float clock=floor(matrixTime*2.+column*7.);float glyph=floor(codeHash(cell+vec2(clock,0.))*40.);
       vec2 glyphCell=vec2(mod(glyph,8.),floor(glyph/8.));
       float ink=texture2D(matrixGlyphs,(glyphCell+local)/vec2(8.,5.)).r;
-      float stream=fract(cell.y*.024+travel+column),wake=1.-smoothstep(.025,.20,abs(stream-.75));
-      float digital=.012+cellShade*(1.32+.10*wake+.13*musicEnergy)+musicPulse*.038*wake;
-      vec3 code=mix(vec3(.12,.54,.21),vec3(.55,.96,.64),smoothstep(.30,.85,tone));
-      matter+=code*ink*digital;
+      float stream=fract(cell.y*.075+travel+column),wake=1.-smoothstep(.015,.16,abs(stream-.75));
+      float chosen=step(.69,codeHash(cell+vec2(8.,17.)));
+      float digital=.035+cellShade*(.65+.26*wake)+musicPulse*.30*wake;
+      vec3 code=mix(vec3(.16,.93,.28),vec3(.71,1.,.75),smoothstep(.34,.80,tone));
+      matter+=code*ink*digital*chosen;
       // Fine unbroken rim geometry retains antenna, deck, handle and lamp edges.
-      matter+=vec3(.055,.22,.10)*smoothstep(.045,.23,edge)*(.18+.60*shade);
+      matter+=vec3(.07,.38,.12)*smoothstep(.045,.23,edge)*(.18+.50*shade);
       float highlight=smoothstep(.64,.97,l);
-      matter=mix(matter,vec3(.65,.99,.76),highlight*(.12+.52*ink));
-      float vignette=smoothstep(.28,.79,length(vUv-.5));matter*=1.-vignette*.20;
+      matter=mix(matter,vec3(.77,1.,.82),highlight*(.36+.30*ink*chosen));
+      float vignette=smoothstep(.28,.79,length(vUv-.5));matter*=1.-vignette*.09;
       gl_FragColor=vec4(openDisplayHighlights(matter),1.);
     }`
 };

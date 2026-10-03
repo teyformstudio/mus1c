@@ -26,7 +26,7 @@ test('90-second WAV export preserves original stereo while the camera moves, the
     const result=await exporter.start({route:{sample:time=>({time,position:[Math.sin(time)*3,.3,1+time]})},choice:90,preset:0,frameCount:4});
     assert(result);assert(started&&stopped);assert.equal(meterFrames,2700);fs.writeFileSync(movie,new Uint8Array(await saved.arrayBuffer()));
     const source=pcm(wav),output=pcm(movie);
-    for(const time of [.5,19,20,21,45,84]){const a=levels(source,44100,time),b=levels(output,44100,time);for(let channel=0;channel<2;channel++)assert(Math.abs(a[channel]-b[channel])<.003,`channel ${channel} at ${time}s`);assert(Math.abs(b[1]/b[0]-.5)<.015);}
+    for(const time of [.5,19,20,21,45,84]){const a=levels(source,44100,time),b=levels(output,44100,time);for(let channel=0;channel<2;channel++)assert(Math.abs(a[channel]-b[channel])<.003,`channel ${channel} at ${time}s: source=${a[channel]}, export=${b[channel]}`);assert(Math.abs(b[1]/b[0]-.5)<.015);}
     const reference=levels(source,44100,45)[0];let last=reference;
     for(const time of [85,86,87,88,89]){const [l,r]=levels(output,44100,time);assert(l<last);assert(Math.abs(r/l-.5)<.02);last=l;}
     assert(levels(output,44100,87)[0]/reference>.4&&levels(output,44100,87)[0]/reference<.6);assert(levels(output,44100,89)[0]/reference<.04);

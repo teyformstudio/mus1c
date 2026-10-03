@@ -26,6 +26,23 @@ test('portrait titles wrap full track names into balanced lines, use safe margin
   titles.update(uniforms,21,new THREE.Vector2(1080,1920),1,0);assert.equal(uniforms.titleAtlas.value,portraitAtlas);assert.equal(uniforms.titleTime.value,1);assert.equal(canvases.length,2);titles.dispose();
 });
 
+test('two headline styles appear briefly on strong accents, keep ten-second gaps and reuse the portrait and landscape atlases',()=>{
+  const context={clearRect(){},measureText:text=>({width:text.length*42}),fillText(){}},titles=createTrackTitles({createCanvas:()=>({getContext:()=>context})}),u=THREE.UniformsUtils.clone(trackTitleShader.uniforms);
+  titles.setTrack({artist:'ASTRA',title:'Midnight Signals Across The Sky'});
+  for(const [style,mode,size]of [['split',1,new THREE.Vector2(1920,1080)],['echo',2,new THREE.Vector2(1080,1920)]]){
+    let visible=0,starts=0,wasVisible=false;
+    for(let i=0;i<900;i++){
+      const t=i/30,beat=Math.floor(t*2),age=t-beat*.5,response={beatId:beat+1,beatAge:age,strength:.95};
+      titles.update(u,t,size,1,style==='split'?4:8,[1,.7,.3],response,style);
+      const active=u.headlineAge.value<2.65;if(active)visible++;if(active&&!wasVisible)starts++;wasVisible=active;
+      assert.equal(u.headlineMode.value,mode);assert(Number.isFinite(u.headlineAge.value));
+    }
+    assert.equal(starts,3);assert(visible/900<.29,'large typography leaves most of the clip clear');
+  }
+  assert.equal(titles.audit().titleRasterizations,4,'two orientations of each cached text size');
+  const previous=titles.audit().titleRasterizations;titles.update(u,31,new THREE.Vector2(1080,1920),1,9);assert.equal(u.headlineMode.value,0);assert.equal(titles.audit().titleRasterizations,previous);titles.dispose();
+});
+
 test('MP3 ID3 artist and title override the filename locally, while malformed tags fall back safely',async()=>{
   const encoder=new TextEncoder(),frames=[];
   for(const [id,value]of [['TPE1','Real Artist'],['TIT2','Real Song']]){const payload=encoder.encode('\x03'+value),header=new Uint8Array(10);header.set(encoder.encode(id));new DataView(header.buffer).setUint32(4,payload.length);frames.push(header,payload);}

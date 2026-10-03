@@ -1,5 +1,6 @@
 // A local Blob-backed media element: no upload, normalization, EQ or rate changes.
 import {readTrackMetadata} from './track-metadata.js';
+import {analyseMusicBuffer,quietMusic} from './music-analysis.js';
 export class LocalAudioTrack{
   constructor(context,{createMedia=()=>new Audio(),urls=URL,onChange=()=>{},onEnded=()=>{}}={}){
     this.context=context;this.createMedia=createMedia;this.urls=urls;this.onChange=onChange;this.onEnded=onEnded;
@@ -25,6 +26,8 @@ export class LocalAudioTrack{
       if(this.captureDestination)source.connect(this.captureDestination);
       this.clear(false);this.media=media;this.url=url;this.source=source;this.analyser=analyser;this.samples=new Uint8Array(256);this.file=file;this.decoded=null;this.mode='stop';this.lastTime=null;this.error='';
       this.metadata=metadata;
+      this.analysis=null;
+      if(file.arrayBuffer&&this.context.decodeAudioData)void this.prepareAnalysis().catch(()=>{});
       media.addEventListener('ended',()=>{if(this.media!==media)return;this.mode='stop';this.onChange();this.onEnded();});
       this.onChange();return true;
     }catch(error){this.release(media,url);throw error;}
@@ -33,10 +36,11 @@ export class LocalAudioTrack{
   clear(invalidate=true){
     if(invalidate)this.generation++;
     this.source?.disconnect();this.analyser?.disconnect();if(this.media)this.release(this.media,this.url);
-    this.media=null;this.source=null;this.analyser=null;this.file=null;this.decoded=null;this.mode='stop';this.lastTime=null;
+    this.media=null;this.source=null;this.analyser=null;this.file=null;this.decoded=null;this.analysis=null;this.timeline=null;this.timelineFile=null;this.mode='stop';this.lastTime=null;
   }
   async startLoop(){
     if(!this.media)throw new Error('Load audio first.');
+    if(this.file.arrayBuffer&&this.context.decodeAudioData)await this.prepareAnalysis().catch(()=>null);
     const media=this.media;media.pause();media.currentTime=0;media.loop=true;this.lastTime=null;this.error='';
     try{await this.context.resume();await media.play();if(media!==this.media)return false;this.mode='play';this.onChange();return true;}
     catch{media.loop=false;this.mode='stop';this.error='Playback was blocked. Press Play again.';this.onChange();throw new Error(this.error);}
@@ -49,6 +53,14 @@ export class LocalAudioTrack{
     try{const buffer=await this.decoded;if(file!==this.file)throw new Error('The audio changed. Start the export again.');return buffer;}
     catch(error){this.decoded=null;throw error;}
   }
+  async prepareAnalysis(){
+    const file=this.file;if(!file)throw new Error('Load audio first.');
+    if(!this.analysis)this.analysis=this.decode().then(analyseMusicBuffer);
+    const timeline=await this.analysis;
+    if(file!==this.file)throw new Error('The audio changed. Start the export again.');
+    this.timeline=timeline;this.timelineFile=file;this.decoded=null;return timeline;
+  }
+  get musicFeatures(){return this.mode==='play'&&this.timeline&&this.timelineFile===this.file?this.timeline.sample(this.media.currentTime):quietMusic;}
   setMode(mode){
     if(!this.media)return;
     if(mode===this.mode)return;

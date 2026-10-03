@@ -83,6 +83,8 @@ export class SoundDeck{
   async startLoop(){if(!this.localTrack?.loaded)return false;this.setWinding(null);return this.localTrack.startLoop();}
   stopLoop(){this.localTrack?.stopLoop();this.setWinding(null);}
   decodeTrack(){return this.localTrack?.decode();}
+  analyseTrack(){return this.localTrack?.prepareAnalysis();}
+  musicFeatures(){return this.localTrack?.musicFeatures;}
   get trackInfo(){return this.localTrack?.info??null;}
   get trackFile(){return this.localTrack?.file??null;}
   getCaptureStream(){

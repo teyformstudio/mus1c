@@ -44,17 +44,17 @@ test('all eleven presets respond to musical dynamics, restore their quiet view a
   const model={state:{musicEnergy:0},focus:new T.Vector3(0,.1,0)},presentation=createCinematicRenderer({renderer,scene,camera,model});
   const position=camera.position.clone(),projection=camera.projectionMatrix.clone();let now=0;
   for(let preset=0;preset<11;preset++){
-    presentation.setPreset(preset);model.state.musicEnergy=0;now+=1000;presentation.render(now);
+    presentation.setPreset(preset);model.state.musicFeatures=undefined;model.state.musicEnergy=0;now+=1000;presentation.render(now);
     assert.equal(presentation.preset,preset);assert.equal(presentation.audit().bloomStrength,.085);assert(presentation.audit().musicReactive);
     assert.equal(presentation.audit().highlightCurve,'open-whites');assert.equal(presentation.audit().highlightKnee,.5);
-    model.state.musicEnergy=.25;presentation.render(now+1000/30);
+    model.state.musicEnergy=.25;model.state.musicFeatures={pulse:.9,beatId:preset+1,beatAge:.01,strength:.95};presentation.render(now+1000/30);
     assert(presentation.audit().bloomStrength>.085&&presentation.audit().bloomStrength<.17);
     assert(renderer.musicDraws.at(-1).pulse>0,`preset ${preset} receives a musical accent`);
     if(isMangaPreset(preset)){assert(presentation.audit().manga);assert.equal(renderer.musicDraws.at(-1).style,preset);assert(!presentation.audit().depthOfField);}
     if(isCinemaPreset(preset)){assert(!presentation.audit().manga);assert(presentation.audit().depthOfField);assert.equal(presentation.audit().surfaceSaturation,.5);}
     assert(camera.position.equals(position)&&camera.projectionMatrix.equals(projection));assert.equal(presentation.audit().focusDistance,.8);
   }
-  model.state.musicEnergy=0;presentation.setPreset(0);presentation.render(now+2000);
+  model.state.musicEnergy=0;model.state.musicFeatures=undefined;presentation.setPreset(0);presentation.render(now+2000);
   assert(!presentation.audit().manga);assert(presentation.audit().depthOfField);assert.equal(presentation.audit().bloomStrength,.085);presentation.dispose();
 });
 
@@ -95,14 +95,14 @@ test('cinema variants retain main depth, pigment grading, film texture and their
   const scene=new T.Scene(),parent=new T.Group(),lamp=new T.Group();scene.add(parent,lamp);const camera=new T.PerspectiveCamera(35,16/9),renderer=recordingRenderer(scene);
   const model={hero:parent,state:{musicEnergy:0},musicEmitters:[{position:new T.Vector3(0,.1,0),radius:.06}],organic:{musicEmitter:{parent:lamp,position:new T.Vector3(0,.35,0),radius:.02}}};
   const presentation=createCinematicRenderer({renderer,scene,camera,model}),pose=camera.position.clone(),projection=camera.projectionMatrix.clone();
-  for(const [preset,mode,animation]of [[2,3,'orbital-glyphs'],[5,4,'ribbon-orbit']]){
-    model.state.musicEnergy=0;presentation.setPreset(preset);presentation.render(0);
-    for(let frame=1;frame<=15;frame++){model.state.musicEnergy=frame%6===2?.25:.09;presentation.render(frame*1000/30);}
+  for(const [preset,mode,animation]of [[2,3,'sun-prisms'],[5,4,'ribbon-orbit']]){
+    model.state.musicEnergy=0;model.state.musicFeatures=undefined;presentation.setPreset(preset);presentation.render(0);
+    for(let frame=1;frame<=15;frame++){model.state.musicEnergy=frame%6===2?.25:.09;model.state.musicFeatures=frame%6===2?{pulse:.9,beatId:frame,beatAge:.01,strength:.95}:{};presentation.render(frame*1000/30);}
     const state=presentation.audit();assert(!state.manga);assert(state.depthOfField);assert.equal(state.surfaceSaturation,.5);assert.equal(state.focusDistance,.8);assert(state.filmGrain>0);assert.equal(renderer.filmDraws.at(-1).mode,mode);
-    assert.equal(state.musicArtStyle,animation);assert(state.musicInkDots>0);assert(state.musicInkStrokes>0);assert(state.musicInkLavaMarks>0);assert(camera.position.equals(pose));assert(camera.projectionMatrix.equals(projection));
+    assert.equal(state.musicArtStyle,animation);assert(state.musicInkDots>0);assert(state.musicInkStrokes>0);if(preset===5)assert(state.musicInkLavaMarks>0);assert.equal(state.windowLight,preset===2?'morning':'evening');assert(camera.position.equals(pose));assert(camera.projectionMatrix.equals(projection));
     presentation.setPreset(9);presentation.render(550);assert(presentation.audit().manga);assert(!presentation.audit().depthOfField);assert.equal(presentation.audit().surfaceSaturation,1);
   }
-  presentation.setPreset(0);presentation.render(600);assert.equal(presentation.audit().filmGrade,'main');assert(!presentation.audit().speakerInk);assert.equal(presentation.audit().surfaceSaturation,.5);presentation.dispose();
+  presentation.setPreset(0);presentation.render(600);assert.equal(presentation.audit().filmGrade,'main');assert(presentation.audit().speakerInk);assert.equal(presentation.audit().musicArtStyle,'speaker-rings');assert.equal(presentation.audit().windowLight,null);assert.equal(presentation.audit().surfaceSaturation,.5);presentation.dispose();
 });
 
 test('titles render after the selected style on the export clock, and Matrix restores main surface pigments',()=>{
@@ -123,13 +123,13 @@ test('all styles and titles resize their full postprocessing pipeline for native
   renderer.render=object=>{original(object);const u=object.material?.uniforms;if(u?.titleAtlas)draws.push({kind:'titles',size:u.resolution.value.toArray(),aspect:u.titleAspect.value});else if(u?.tColor&&u?.aspect)assert.equal(u.aspect.value,9/16);else if(u?.matrixTime||u?.mangaStyle)assert.deepEqual(u.resolution.value.toArray(),[1080,1920]);};
   const presentation=createCinematicRenderer({renderer,scene,camera});presentation.setTrack({artist:'ARTIST',title:'TRACK'});
   for(let preset=0;preset<11;preset++){presentation.setPreset(preset);presentation.render(preset*1000);assert.equal(presentation.audit().postProcessingPixels,1080*1920);assert.deepEqual(draws.at(-1),{kind:'titles',size:[1080,1920],aspect:.1875});assert.equal(camera.aspect,9/16);}
-  assert.equal(presentation.audit().titleRasterizations,2);presentation.dispose();
+  assert.equal(presentation.audit().titleRasterizations,3);presentation.dispose();
 });
 
 test('only Dynamic presets apply a strong-beat camera impact and leaving them immediately restores a clean camera',()=>{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,9/16),renderer=recordingRenderer(scene),model={state:{musicEnergy:.035},focus:new T.Vector3(0,.1,0)},presentation=createCinematicRenderer({renderer,scene,camera,model}),pose=camera.position.clone(),rotation=camera.quaternion.clone();
   for(const preset of [1,3]){
-    presentation.setPreset(preset);model.state.musicEnergy=.035;presentation.prepare(0);model.state.musicEnergy=.28;presentation.prepare(1000/30);presentation.prepare(2000/30);
+    presentation.setPreset(preset);model.state.musicEnergy=.035;model.state.musicFeatures=undefined;presentation.prepare(0);model.state.musicEnergy=.28;model.state.musicFeatures={impactId:1,impactAge:.01,impactStrength:1};presentation.prepare(1000/30);presentation.prepare(2000/30);
     assert(presentation.audit().cameraImpact);assert(presentation.applyCameraImpact());assert(!camera.position.equals(pose)||!camera.quaternion.equals(rotation));presentation.restoreCameraImpact();assert(camera.position.equals(pose));assert(camera.quaternion.equals(rotation));
     presentation.applyCameraImpact();presentation.setPreset(0);assert(camera.position.equals(pose));assert(camera.quaternion.equals(rotation));assert(!presentation.audit().cameraImpact);assert.equal(presentation.applyCameraImpact(),false);
   }

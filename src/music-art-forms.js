@@ -8,7 +8,12 @@ export const inkForms=Object.freeze({
   'ink-bloom':{shape:3,source:'mixed',rate:.45,burst:.85,life:1.5,size:1.6,width:.95,taper:0},
   'ripple-hearts':{shape:4,source:'lava',rate:.38,burst:.45,life:1.6,size:1.25,width:.8,taper:0},
   'ribbon-orbit':{shape:5,source:'lava',rate:.28,burst:.30,life:1.8,size:1.1,width:2.5,taper:1},
-  'chrome-constellation':{shape:6,source:'lava',rate:0,burst:0,life:1.6,size:1.2,width:.65,taper:0}
+  'chrome-constellation':{shape:6,source:'lava',rate:0,burst:0,life:1.6,size:1.2,width:.65,taper:0},
+  'speaker-rings':{shape:7,source:'speakers',burst:.25,life:.58,size:1.4,width:.7,taper:0,ink:0},
+  'paper-slashes':{shape:8,source:'desk',burst:.45,life:.80,size:1.7,width:1.9,taper:1,ink:.25},
+  'holo-scan':{shape:9,source:'display',burst:.50,life:1.0,size:1.9,width:.8,taper:0,ink:0},
+  'code-spires':{shape:10,source:'mixed',burst:.60,life:1.1,size:1.8,width:.55,taper:0,ink:0},
+  'sun-prisms':{shape:11,source:'coffee',burst:.45,life:1.2,size:1.2,width:.8,taper:0,ink:0}
 });
 
 // Coordinates are local to an emitter. No texture or scene-sized overlay is used.
@@ -29,6 +34,18 @@ export function inkStrokePoint(kind,seed,power,u,out){
   }else if(kind==='ribbon-orbit'){
     const theta=phase+u*Math.PI*5.2,r=.036+.048*Math.sin(u*Math.PI)+power*.014;
     x=Math.cos(theta)*r;y=u*(.18+.075*power);z=.020+Math.sin(theta)*r+u*.045;
+  }else if(kind==='speaker-rings'){
+    const radius=.066+.008*power;x=Math.cos(angle)*radius;y=Math.sin(angle)*radius;z=.008;
+  }else if(kind==='paper-slashes'){
+    x=(u-.5)*(.21+.10*power);y=.012+Math.sin(u*Math.PI)*.060;z=(u-.5)*hand*.075;
+  }else if(kind==='holo-scan'){
+    const a=Math.min(3,Math.floor(u*4)),v=u*4-a,r=.10+.045*power;
+    const nodes=[[-r,0],[r,0],[r,.13],[-r,.13],[-r,0]];
+    x=nodes[a][0]+(nodes[a+1][0]-nodes[a][0])*v;y=nodes[a][1]+(nodes[a+1][1]-nodes[a][1])*v;z=.020;
+  }else if(kind==='code-spires'){
+    const column=Math.floor(u*8),rise=u*8-column;x=(column-3.5)*.021;y=rise*(.08+hashHeight(column,seed)*.16);z=.012+column*.004;
+  }else if(kind==='sun-prisms'){
+    x=Math.cos(angle)*(.031+.012*power);y=.045+Math.sin(angle)*.041;z=.015+Math.sin(angle*2)*.023;
   }else if(kind==='chrome-constellation'){
     // A faceted constellation is drawn node by node; particles share these nodes.
     const at=Math.min(4,Math.floor(u*5)),blend=Math.min(1,u*5-at),a=constellationNodes[at],b=constellationNodes[at+1],mirror=hand;
@@ -42,7 +59,15 @@ export function inkStrokePoint(kind,seed,power,u,out){
 
 export function inkParticleOffset(kind,seed,age,power,out){
   const a=inkHash(seed+5)*Math.PI*2,sway=Math.sin(age*2.8+seed)*age;
-  if(kind==='sonic-rays'){
+  if(kind==='code-spires'){
+    out[0]=Math.round(Math.cos(a)*3)*.015;out[1]=age*(.12+.05*power);out[2]=age*.018;
+  }else if(kind==='paper-slashes'){
+    out[0]=age*Math.cos(a)*.060;out[1]=.006+age*.024;out[2]=age*Math.sin(a)*.09;
+  }else if(kind==='holo-scan'){
+    out[0]=Math.cos(a)*age*.072;out[1]=age*.055;out[2]=.01+age*.065;
+  }else if(kind==='sun-prisms'){
+    out[0]=Math.sin(age*2+a)*age*.027;out[1]=age*.085;out[2]=Math.cos(a)*age*.025;
+  }else if(kind==='sonic-rays'){
     out[0]=Math.cos(a)*age*(.10+.12*power);out[1]=Math.sin(a)*age*(.07+.09*power)+age*.035;out[2]=age*(.17+.15*inkHash(seed+6));
   }else if(kind==='orbital-glyphs'||kind==='ribbon-orbit'){
     const theta=a+age*(kind==='orbital-glyphs'?2.1:.8),radius=age*(kind==='orbital-glyphs'?.040:.030);
@@ -58,3 +83,4 @@ export function inkParticleOffset(kind,seed,age,power,out){
   }
   return out;
 }
+const hashHeight=(n,seed)=>inkHash(n*31+seed);

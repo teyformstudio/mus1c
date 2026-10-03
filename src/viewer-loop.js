@@ -6,6 +6,7 @@ export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolutio
   const simulationTime=(now=performance.now())=>fixedTime??((now-startTime)/1000+timeOffset);
   function render(now=performance.now()){
     if(locked)return;
+    if(!capturing&&model.state&&sound?.musicFeatures)model.state.musicFeatures=sound.musicFeatures();
     cinematic?.prepare?.(now);
     try{
       cinematic?.applyCameraImpact?.();
@@ -21,6 +22,7 @@ export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolutio
     const time=simulationTime(now);
     model.setView?.(camera);
     sound.update?.(now);model.state.audioLevel=sound.level();model.state.musicEnergy=sound.visualLevel?.()??Math.max(0,model.state.audioLevel)/12;
+    model.state.musicFeatures=sound.musicFeatures?.();
     if(model.update(time,lavaPaused?lavaPauseTime:time-lavaOffset))renderer.shadowMap.needsUpdate=true;
     render(now);
   }
@@ -49,7 +51,7 @@ export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolutio
       resolution.beginCapture(width,height);reflections?.reset();
     }catch(error){capturing=false;camera.aspect=previousAspect;camera.updateProjectionMatrix();resolution.endCapture();throw error;}
     return {
-      render(seconds,level,rms=Math.max(0,level)/12){if(locked||renderer.getContext?.().isContextLost())throw new Error('The 3D context was lost. Start the export again.');last=seconds;model.setView?.(camera);model.state.audioLevel=level;model.state.musicEnergy=rms;if(model.update(base+seconds,lavaPaused?lavaPauseTime:base+seconds-lavaOffset))renderer.shadowMap.needsUpdate=true;render(seconds*1000);},
+      render(seconds,level,rms=Math.max(0,level)/12,features){if(locked||renderer.getContext?.().isContextLost())throw new Error('The 3D context was lost. Start the export again.');last=seconds;model.setView?.(camera);model.state.audioLevel=level;model.state.musicEnergy=rms;model.state.musicFeatures=features;if(model.update(base+seconds,lavaPaused?lavaPauseTime:base+seconds-lavaOffset))renderer.shadowMap.needsUpdate=true;render(seconds*1000);},
       close(){if(!capturing)return;capturing=false;if(fixedTime===null)timeOffset=base+last-(performance.now()-startTime)/1000;camera.aspect=previousAspect;camera.updateProjectionMatrix();resolution.endCapture();reflections?.reset();render();}
     };
   }

@@ -14,8 +14,8 @@ function fixture({fail=false}={}){
   const sound={trackInfo:{duration:.12},trackFile:new Blob(['recording']),activeDeck:1,decodeTrack:async()=>buffer,startLoop:async()=>calls.push('audio-start'),stopLoop:()=>calls.push('audio-stop')};
   const model={state:{deck:0},transport:(action,deck)=>calls.push([action,deck])};
   const encoder={addVideo:async(time,duration)=>{calls.push(['video',time,duration]);if(fail)throw new Error('encoder failed');},addAudioPacket:async value=>calls.push(['audio',value.timestamp,value.data.length]),finish:async()=>calls.push('finish'),cancel:async()=>calls.push('cancel-encoder'),blob:()=>new Blob(['mp4'])};
-  const exporter=createVideoExporter({renderer:{domElement:{}},cameraRig,sound,model,loop:{beginCapture:(w,h)=>{calls.push(['capture',w,h]);return {render:(time,level)=>calls.push(['render',time,level]),close:()=>calls.push('close-capture')};}},savePicker:null,loadBackend:async()=>({prepareExportAudio:async file=>{assert.equal(file,sound.trackFile);calls.push('prepare-original');return {sampleRate:8,channels:2,packets:[{timestamp:0,data:new Uint8Array(8)}],level:()=>.3};},createMp4Encoder:async()=>encoder}),urls:{createObjectURL:()=> 'blob:mp4',revokeObjectURL(){}},onState:state=>states.push(state)});
-  return {calls,states,exporter,route:{sample:time=>({time})}};
+  const exporter=createVideoExporter({renderer:{domElement:{}},cameraRig,sound,model,loop:{beginCapture:(w,h)=>{calls.push(['capture',w,h]);return {render:(time,level,rms,features)=>calls.push(['render',time,level,features]),close:()=>calls.push('close-capture')};}},savePicker:null,loadBackend:async()=>({prepareExportAudio:async file=>{assert.equal(file,sound.trackFile);calls.push('prepare-original');return {sampleRate:8,channels:2,packets:[{timestamp:0,data:new Uint8Array(8)}],level:()=>.3};},createMp4Encoder:async()=>encoder}),urls:{createObjectURL:()=> 'blob:mp4',revokeObjectURL(){}},onState:state=>states.push(state)});
+  return {calls,states,sound,exporter,route:{sample:time=>({time})}};
 }
 test('export emits every frame on the same zero-based audio timeline, waits for encoding, then restores the camera and render ownership',async()=>{
   const f=fixture(),result=await f.exporter.start({route:f.route,choice:'full',preset:7,frameCount:4});assert.equal(result.filename,'mus1c-sci-fi-full.mp4');assert.equal(result.url,'blob:mp4');
@@ -27,8 +27,15 @@ test('canceling or a failed encoder does not download an incomplete movie, and a
   for(const fail of [true,false]){const f=fixture({fail});const pending=f.exporter.start({route:f.route,choice:30,preset:0,frameCount:4});if(!fail)f.exporter.cancel();const result=await pending;assert.equal(result,null);assert(!f.exporter.active);assert(!f.states.some(value=>value.phase==='complete'));if(fail){assert(f.calls.includes('cancel-encoder'));assert(f.calls.includes('close-capture'));assert.deepEqual(f.calls.at(-2),['restore',true]);}}
 });
 
+test('export samples the cached strong-beat timeline by media time, preserving precise event identity through the clip fade',async()=>{
+  const f=fixture(),samples=[];f.sound.analyseTrack=async()=>({sample(time){samples.push(time);return {pulse:.9,strength:.95,impactStrength:1,beatId:7,impactId:7,beatAge:time,impactAge:time};}});
+  const result=await f.exporter.start({route:f.route,choice:'full',preset:1,frameCount:4});assert(result);
+  assert.deepEqual(samples,[0,1/30,2/30,3/30]);const frames=f.calls.filter(c=>c[0]==='render');
+  for(let i=0;i<frames.length;i++){const features=frames[i][3];assert.equal(features.beatId,7);assert.equal(features.impactId,7);assert.equal(features.beatAge,samples[i]);if(i)assert(features.impactStrength<frames[i-1][3].impactStrength);}
+});
+
 test('all artistic and cinema styles retain their identity in the MP4 export',async()=>{
-  for(const [preset,name]of [[1,'manga-electric-tangerine'],[2,'cinema-neon-noir'],[3,'manga-acid-bloom'],[4,'manga-cherry-wave'],[5,'cinema-amber-thriller'],[8,'manga-rose-chrome'],[9,'manga-neon-tokyo']]){const f=fixture(),result=await f.exporter.start({route:f.route,choice:'full',preset,frameCount:4});assert.equal(result.filename,`mus1c-${name}-full.mp4`);assert(f.calls.includes('finish'));}
+  for(const [preset,name]of [[1,'manga-electric-tangerine'],[2,'cinema-morning-sun'],[3,'manga-acid-bloom'],[4,'manga-coral-daydream'],[5,'cinema-golden-hour'],[8,'manga-violet-starlight'],[9,'manga-neon-tokyo']]){const f=fixture(),result=await f.exporter.start({route:f.route,choice:'full',preset,frameCount:4});assert.equal(result.filename,`mus1c-${name}-full.mp4`);assert(f.calls.includes('finish'));}
 });
 test('portrait export renders every frame at native 1080 × 1920 and preserves the chosen style and audio timeline',async()=>{
   const f=fixture(),result=await f.exporter.start({route:f.route,choice:'full',preset:10,frameCount:4,format:'portrait'});

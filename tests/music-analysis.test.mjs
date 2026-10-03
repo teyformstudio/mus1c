@@ -1,0 +1,44 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {analyseMusicPCM,analyseMusicBuffer} from '../src/music-analysis.js';
+const sr=12000;
+function recording(duration,{kicks=[],snares=[],tones=true}={}){
+  const data=new Float32Array(sr*duration);let seed=42;
+  const noise=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/2147483648-1;};
+  for(let i=0;i<data.length;i++){
+    const t=i/sr;data[i]=tones?.055*Math.sin(2*Math.PI*76*t)+.03*Math.sin(2*Math.PI*440*t):0;
+    for(const [at,amp=.65,hz=100]of kicks){const age=t-at;if(age>=0&&age<.20)data[i]+=amp*Math.sin(2*Math.PI*(hz*age-140*age*age))*Math.exp(-age/.045)*Math.min(age/.003,1);}
+    for(const [at,amp=.28]of snares){const age=t-at;if(age>=0&&age<.10)data[i]+=amp*noise()*Math.exp(-age/.025)*Math.min(age/.001,1);}
+  }
+  return data;
+}
+test('low-band attack detection rejects held bass, volume swells and weak kicks while preserving strong off-grid accents',()=>{
+  const strong=[.5,1.2,2.05,3.4,4.1,5.25],weak=[.9,1.8,2.6,3.8,4.6];
+  const data=recording(7,{kicks:[...strong.map(t=>[t,.70]),...weak.map(t=>[t,.08])]}),before=data.slice(),timeline=analyseMusicPCM([data],sr);
+  for(const at of strong)assert(timeline.events.some(e=>Math.abs(e.time-at)<.028),`strong hit ${at} is timed accurately`);
+  for(const at of weak)assert(!timeline.events.some(e=>Math.abs(e.time-at)<.06),`weak hit ${at} cannot trigger an effect`);
+  assert(timeline.events.filter(e=>e.impact).length>0);assert(timeline.events.filter(e=>e.impact).length<strong.length);assert.deepEqual(data,before);
+  const steady=Float32Array.from({length:sr*9},(_,i)=>{const t=i/sr;return (.2+.015*Math.sin(t*1.5))*Math.sin(2*Math.PI*92*t);});
+  assert.equal(analyseMusicPCM([steady],sr).events.filter(e=>e.time>.2).length,0);
+});
+test('very loud snares and midrange notes cannot start a camera quake without a strong 60–120 Hz peak',()=>{
+  const data=recording(8,{tones:false,kicks:[[1,.80,450],[3,.9,800],[5,.8,300]],snares:[[2,.8],[4,.8],[6,.8]]}),timeline=analyseMusicPCM([data],sr);
+  assert(timeline.events.length>=3,'other percussion remains available for visual art');
+  assert.equal(timeline.events.filter(e=>e.impact).length,0);
+});
+test('a syncopated 174 BPM drum-and-bass break retains kick and snare accents and finds its fast tempo',()=>{
+  const beat=60/174,kicks=[],snares=[];
+  for(let bar=0;bar<12;bar++){const start=.5+bar*4*beat;for(const p of [0,1.75,2.5,3.25])kicks.push([start+p*beat]);for(const p of [1,3])snares.push([start+p*beat]);}
+  const timeline=analyseMusicPCM([recording(20,{kicks,snares})],sr);
+  assert(Math.abs(timeline.bpm-174)<2);assert(timeline.confidence>.35);
+  for(const [at]of kicks)assert(timeline.events.some(e=>Math.abs(e.time-at)<.035),`syncopated kick ${at} survives`);
+  for(const [at]of snares)assert(timeline.events.some(e=>Math.abs(e.time-at)<.035),`snare ${at} survives`);
+  const impacts=timeline.events.filter(e=>e.impact);assert(impacts.length>=2&&impacts.length<kicks.length/3);
+  for(let i=1;i<impacts.length;i++)assert(impacts[i].time-impacts[i-1].time>=1.);
+});
+test('asynchronous live analysis and deterministic export sampling share one timeline and ignore stereo polarity cancellation',async()=>{
+  const left=recording(5,{kicks:[[.5],[1.2],[2.5],[3.8]]}),right=left.map(v=>-v),buffer={numberOfChannels:2,sampleRate:sr,getChannelData:i=>i?right:left};
+  const live=await analyseMusicBuffer(buffer),exported=analyseMusicPCM([left,right],sr);
+  assert.deepEqual(live.events,exported.events);
+  for(let i=0;i<300;i++){const t=i/30;assert.deepEqual(live.sample(t),exported.sample(t));}
+  assert.equal(live.sample(5.55).beatId,live.sample(.55).beatId+live.events.length);assert(live.sample(.55).pulse>0);
+});

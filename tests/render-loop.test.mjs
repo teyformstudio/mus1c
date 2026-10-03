@@ -55,9 +55,9 @@ test('portrait capture uses a true perspective camera and restores the live proj
 test('the same temporary impact reaches reflection and exported frames, then restores the saved camera even after a render failure',()=>{
   installDOM();const impact=createCameraImpact();impact.setEnabled(true);const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,16/9),renderer={domElement:new Element(),shadowMap:{}},seen=[],model={state:{musicEnergy:.035},setCamera(){},update(){return false;}};
   camera.position.set(.4,.3,1);camera.lookAt(0,.1,0);const pose=camera.position.clone(),rotation=camera.quaternion.clone();let fail=false;
-  const cinematic={prepare:now=>impact.update(now/1000,model.state.musicEnergy),applyCameraImpact:()=>impact.apply(camera),restoreCameraImpact:impact.restore,render(){seen.push(['main',camera.position.toArray(),camera.quaternion.toArray()]);if(fail)throw new Error('draw failed');}};
+  const cinematic={prepare:now=>impact.update(now/1000,model.state.musicFeatures),applyCameraImpact:()=>impact.apply(camera),restoreCameraImpact:impact.restore,render(){seen.push(['main',camera.position.toArray(),camera.quaternion.toArray()]);if(fail)throw new Error('draw failed');}};
   const loop=createViewerLoop({renderer,scene,model,cameraRig:{camera,fly:{stop(){}}},cinematic,status:new Element(),reflections:{reset(){},update(){seen.push(['mirror',camera.position.toArray(),camera.quaternion.toArray()]);}},resolution:{beginCapture(){},endCapture(){}}});
-  const capture=loop.beginCapture(1080,1920);capture.render(0,.2,.035);capture.render(1/30,1,.28);capture.render(2/30,1,.28);
+  const capture=loop.beginCapture(1080,1920);capture.render(0,.2,.035);capture.render(1/30,1,.28,{impactId:1,impactAge:.015,impactStrength:1});capture.render(2/30,1,.28,{impactId:1,impactAge:.048,impactStrength:1});
   assert.notDeepEqual(seen.at(-1)[1],pose.toArray());assert.deepEqual(seen.at(-1).slice(1),seen.at(-2).slice(1));assert(camera.position.equals(pose));assert(camera.quaternion.equals(rotation));
   fail=true;assert.throws(()=>capture.render(3/30,1,.28),/draw failed/);assert(camera.position.equals(pose));assert(camera.quaternion.equals(rotation));fail=false;capture.close();assert.equal(camera.aspect,16/9);
 });

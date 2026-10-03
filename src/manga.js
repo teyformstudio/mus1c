@@ -51,7 +51,9 @@ export const mangaShader={
         colour=mix(colour,paper,neutralWhite);
         float plate=screenDots(page+vec2(2.1,-1.4),screenSpacing,(1.-tone)*(.36+.025*pulse),-.26);
         colour=mix(colour,colour*vec3(.52,.40,.66),plate*.37*(1.-smoothstep(.72,.89,tone)));
-        colour=mix(colour,vec3(.024,.025,.095),ink*.91);
+        vec3 outline=mangaStyle>8.5?vec3(.024,.025,.095):mix(coolPlates[0],warmPlates[0],warm)*.35;
+        float inkWeight=mangaStyle>8.5?.91:mangaStyle>3.5&&mangaStyle<4.5?.69:.88;
+        colour=mix(colour,outline,ink*inkWeight);
         // A narrow cyan / pink registration lip follows actual drawn edges.
         float lip=smoothstep(.13,.44,length(printSample(vUv+texel*vec2(2.6,-.8))-centre))*(1.-ink);
         colour=mix(colour,mix(coolPlates[2]*1.22,accentColour,warm),lip*(.23+.12*musicEnergy+.07*pulse));
@@ -72,16 +74,16 @@ export const mangaShader={
     }`
 };
 
-// Attack/release and a slow reference separate musical accents from loudness.
-// Explicit timestamps keep the response identical at a given export frame.
+// Loudness only controls a subtle continuous envelope. Accents come exclusively
+// from the analysed percussion timeline shared by playback and MP4 export.
 export function createMusicResponse(){
-  let last=null,energy=0,reference=0;
-  return (seconds,rms)=>{
+  let last=null,energy=0;
+  return (seconds,rms,features={})=>{
     const target=1-Math.exp(-Math.max(0,Number(rms)||0)*5);
     const dt=last===null?0:seconds-last;
-    if(last===null||dt<0||dt>.5){energy=reference=target;}
-    else{energy+=(target-energy)*(1-Math.exp(-dt/(target>energy ? .045 : .22)));reference+=(target-reference)*(1-Math.exp(-dt/.65));}
+    if(last===null||dt<0||dt>.5){energy=target;}
+    else{energy+=(target-energy)*(1-Math.exp(-dt/(target>energy ? .045 : .22)));}
     last=seconds;
-    return {energy,pulse:THREE.MathUtils.clamp((energy-reference)*5,0,1)};
+    return {...features,energy,pulse:THREE.MathUtils.clamp(features.pulse??0,0,1)};
   };
 }

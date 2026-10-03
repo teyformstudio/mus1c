@@ -14,6 +14,15 @@ function fixture(){
   return {track,context,node,nodes,urls,revoked};
 }
 const file=name=>({name,size:100});
+test('local playback reads the same cached percussion timeline as export, without inserting any audio processing',async()=>{
+  const {track,context}=fixture(),sr=12000,pcm=Float32Array.from({length:sr*3},(_,i)=>{const t=i/sr,age=t-.5;return age>=0&&age<.2?.7*Math.sin(2*Math.PI*96*age)*Math.exp(-age/.05):0;});let decodes=0;
+  context.decodeAudioData=async()=>{decodes++;return {numberOfChannels:1,sampleRate:sr,getChannelData:()=>pcm};};
+  await track.load({...file('Artist - Track.wav'),arrayBuffer:async()=>new ArrayBuffer(16)});
+  const timeline=await track.prepareAnalysis();assert.equal(decodes,1);assert.equal(track.decoded,null,'large decoded PCM can be released after making the small timeline');
+  await track.startLoop();track.media.currentTime=.56;assert.deepEqual(track.musicFeatures,timeline.sample(.56));assert(track.musicFeatures.pulse>0);assert.equal(decodes,1);
+  assert.equal(track.source.connections[0],context.destination);assert.equal(track.source.connections.length,2);assert.equal(track.media.volume,1);assert.equal(track.media.playbackRate,1);
+  track.stopLoop();assert.equal(track.musicFeatures.pulse,0);track.dispose();
+});
 test('starting a camera loop restarts loaded audio at unity level and original rate, while stopping releases audio looping',async()=>{
   const {track}=fixture();await track.load(file('Song.wav'));track.media.currentTime=43;assert(await track.startLoop());assert.equal(track.media.currentTime,0);assert(track.media.loop);assert(!track.media.paused);assert.equal(track.mode,'play');assert.equal(track.media.volume,1);assert.equal(track.media.playbackRate,1);track.stopLoop();assert(!track.media.loop);assert(track.media.paused);track.dispose();
 });

@@ -2,19 +2,19 @@
 const plates=(cool,warm,accent,spacing=6.8,angle=.64,gain=1)=>({cool,warm,accent,spacing,angle,gain});
 export const artPresets=Object.freeze({
   1:{name:'Dynamic · Electric Tangerine',slug:'manga-electric-tangerine',animation:'sonic-rays',camera:{speed:1.2,impact:true},...plates(
-    [[.024,.040,.15],[.10,.23,.58],[.26,.56,.98],[.77,.90,1.]],
-    [[.13,.045,.06],[.52,.18,.12],[1.,.47,.12],[1.,.86,.62]],[1.,.36,.14],6.2,.40,1.10)},
-  2:{name:'Cinema · Neon Noir',slug:'cinema-neon-noir',render:'film',animation:'orbital-glyphs',accent:[.32,.82,1.],gain:1.18},
+    [[.11,.17,.34],[.18,.38,.74],[.35,.69,1.],[.83,.95,1.]],
+    [[.35,.15,.09],[.74,.29,.12],[1.,.60,.19],[1.,.94,.72]],[1.,.44,.16],6.2,.40,1.10)},
+  2:{name:'Cinema · Morning Sun',slug:'cinema-morning-sun',render:'film',animation:'sun-prisms',accent:[1.,.85,.47],gain:1.05},
   3:{name:'Dynamic · Acid Bloom',slug:'manga-acid-bloom',animation:'ink-bloom',camera:{speed:1.2,impact:true},...plates(
-    [[.023,.087,.088],[.10,.34,.24],[.42,.91,.53],[.84,1.,.72]],
-    [[.15,.026,.16],[.49,.12,.36],[1.,.32,.72],[1.,.79,.91]],[1.,.26,.66],6.4,-.35,1.25)},
-  4:{name:'Manga · Cherry Wave',slug:'manga-cherry-wave',animation:'ripple-hearts',...plates(
-    [[.042,.025,.15],[.16,.18,.48],[.44,.47,.88],[.82,.83,1.]],
-    [[.17,.024,.066],[.56,.085,.19],[1.,.30,.40],[1.,.82,.67]],[1.,.26,.43],7.0,.78,1.13)},
-  5:{name:'Cinema · Amber Thriller',slug:'cinema-amber-thriller',render:'film',animation:'ribbon-orbit',accent:[1.,.65,.27],gain:1.10},
-  8:{name:'Manga · Rose Chrome',slug:'manga-rose-chrome',animation:'chrome-constellation',...plates(
-    [[.040,.051,.12],[.20,.29,.43],[.52,.75,.86],[.87,.97,1.]],
-    [[.15,.033,.12],[.43,.14,.33],[.99,.40,.70],[1.,.83,.87]],[1.,.36,.68],6.6,1.12,1.07)},
+    [[.09,.21,.16],[.18,.54,.33],[.50,1.,.60],[.92,1.,.77]],
+    [[.24,.06,.25],[.65,.23,.54],[1.,.46,.78],[1.,.88,.95]],[1.,.34,.74],8.4,-.35,1.25)},
+  4:{name:'Manga · Coral Daydream',slug:'manga-coral-daydream',animation:'ripple-hearts',typography:'split',...plates(
+    [[.10,.28,.30],[.12,.53,.59],[.46,.87,.88],[.86,1.,.96]],
+    [[.27,.10,.09],[.80,.30,.25],[1.,.64,.47],[1.,.93,.78]],[1.,.34,.31],10.0,.78,1.13)},
+  5:{name:'Cinema · Golden Hour',slug:'cinema-golden-hour',render:'film',animation:'ribbon-orbit',accent:[1.,.65,.27],gain:1.10},
+  8:{name:'Manga · Violet Starlight',slug:'manga-violet-starlight',animation:'chrome-constellation',typography:'echo',...plates(
+    [[.18,.10,.36],[.38,.26,.63],[.69,.57,.95],[.94,.90,1.]],
+    [[.26,.12,.07],[.74,.42,.15],[1.,.79,.33],[1.,.96,.78]],[1.,.81,.32],8.8,1.12,1.07)},
   9:{name:'Manga · Neon Tokyo',slug:'manga-neon-tokyo',animation:'ink-trails',...plates(
     [[.045,.066,.16],[.11,.32,.48],[.31,.76,.78],[.83,.98,.93]],
     [[.12,.038,.20],[.43,.12,.40],[.97,.27,.50],[1.,.79,.64]],[.97,.32,.64])}
@@ -24,3 +24,10 @@ export const isMangaPreset=id=>isArtPreset(id)&&artPresets[id].render!=='film';
 export const isCinemaPreset=id=>artPresets[id]?.render==='film';
 export const PRESET_IDS=Object.freeze([0,1,2,3,4,5,6,7,8,9,10]);
 export const presetSlug=id=>artPresets[id]?.slug??({0:'main',6:'black-white',7:'sci-fi',10:'matrix'}[id]??'main');
+export const musicStyles=Object.freeze({
+  ...artPresets,
+  0:{animation:'speaker-rings',accent:[1.,.69,.34],gain:.82},
+  6:{animation:'paper-slashes',accent:[.96,.96,.95],gain:1.12},
+  7:{animation:'holo-scan',accent:[.25,.94,1.],gain:1.12},
+  10:{animation:'code-spires',accent:[.44,1.,.58],gain:1.25}
+});

@@ -45,7 +45,8 @@ export function createVideoExporter({renderer,cameraRig,loop,sound,model,onState
         check();const backend=await loadBackend();check();
         const audioPlan=await backend.prepareExportAudio(file,duration,{check,fadeOut:5,onProgress:progress=>emit({phase:'preparing',progress})});check();
         if(file!==sound.trackFile)throw new Error('The audio changed. Start the export again.');
-        let level=audioPlan.level;
+        const music=await sound.analyseTrack?.().catch(()=>null);check();
+        let level=audioPlan.level??music?.level;
         // MP3 packets never pass through this decoder. It supplies only the
         // recorder's visual meter; failure cannot change the exported sound.
         if(!level){try{level=createAudioMeter(await sound.decodeTrack());}catch{level=()=>0;}check();}
@@ -59,7 +60,8 @@ export function createVideoExporter({renderer,cameraRig,loop,sound,model,onState
         for(let index=0;index<count;index++){
           check();const seconds=index/fps,frameDuration=Math.min(1/fps,duration-seconds),frame=route.sample(seconds);
           const gain=clipFadeGain(seconds,duration,5),rms=(level.rms?.(seconds)??level(seconds)/12)*gain,vu=level.rms?Math.min(1,rms*12):level(seconds)*gain;
-          cameraRig.applyFrame(frame);capture.render(seconds,vu,rms);
+          const features=music?.sample(seconds);
+          cameraRig.applyFrame(frame);capture.render(seconds,vu,rms,features?{...features,pulse:features.pulse*gain,strength:features.strength*gain,impactStrength:features.impactStrength*gain}:undefined);
           // Capture before yielding: WebGL's default buffer may be discarded
           // after the browser composites this task.
           const videoPromise=encoder.addVideo(seconds,frameDuration);
