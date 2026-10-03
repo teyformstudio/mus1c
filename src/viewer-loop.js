@@ -16,7 +16,7 @@ export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolutio
     resolution.update(now,cameraRig.update(now));
     const time=simulationTime(now);
     model.setView?.(camera);
-    sound.update?.(now);model.state.audioLevel=sound.level();
+    sound.update?.(now);model.state.audioLevel=sound.level();model.state.musicEnergy=sound.visualLevel?.()??Math.max(0,model.state.audioLevel)/12;
     if(model.update(time,lavaPaused?lavaPauseTime:time-lavaOffset))renderer.shadowMap.needsUpdate=true;
     render(now);
   }
@@ -41,7 +41,7 @@ export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolutio
     if(capturing)throw new Error('An export is already running.');
     const base=simulationTime();let last=0;capturing=true;resolution.beginCapture(width,height);reflections?.reset();
     return {
-      render(seconds,level){if(locked||renderer.getContext?.().isContextLost())throw new Error('The 3D context was lost. Start the export again.');last=seconds;model.setView?.(camera);model.state.audioLevel=level;if(model.update(base+seconds,lavaPaused?lavaPauseTime:base+seconds-lavaOffset))renderer.shadowMap.needsUpdate=true;render(seconds*1000);},
+      render(seconds,level,rms=Math.max(0,level)/12){if(locked||renderer.getContext?.().isContextLost())throw new Error('The 3D context was lost. Start the export again.');last=seconds;model.setView?.(camera);model.state.audioLevel=level;model.state.musicEnergy=rms;if(model.update(base+seconds,lavaPaused?lavaPauseTime:base+seconds-lavaOffset))renderer.shadowMap.needsUpdate=true;render(seconds*1000);},
       close(){if(!capturing)return;capturing=false;if(fixedTime===null)timeOffset=base+last-(performance.now()-startTime)/1000;resolution.endCapture();reflections?.reset();render();}
     };
   }

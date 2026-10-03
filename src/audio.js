@@ -112,5 +112,6 @@ export class SoundDeck{
       this.next+=60/88/2;this.step++;
     }
   }
-  level(){if(this.localTrack?.loaded)return this.localTrack.level();if(!this.enabled||!this.playing||!this.analyser)return -1;this.analyser.getByteTimeDomainData(this.samples);let sum=0;for(const s of this.samples)sum+=((s-128)/128)**2;return Math.min(1,Math.sqrt(sum/this.samples.length)*12);}
+  level(){if(this.localTrack?.loaded)return this.localTrack.level();if(!this.enabled||!this.playing||!this.analyser)return -1;this.analyser.getByteTimeDomainData(this.samples);let sum=0;for(const s of this.samples)sum+=((s-128)/128)**2;this.rawRms=Math.sqrt(sum/this.samples.length);return Math.min(1,this.rawRms*12);}
+  visualLevel(){return this.localTrack?.loaded?this.localTrack.rms:this.enabled&&this.playing?this.rawRms??0:0;}
 }

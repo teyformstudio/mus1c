@@ -2,11 +2,11 @@ import * as THREE from 'three';
 
 // Flat display-space paint over the existing lights and HDR bloom.
 export const cartoonShader={
-  uniforms:{tDiffuse:{value:null},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1}},
+  uniforms:{tDiffuse:{value:null},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},musicPulse:{value:0}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
     uniform sampler2D tDiffuse;uniform vec2 resolution;
-    uniform float pixelRatio;varying vec2 vUv;
+    uniform float pixelRatio,musicPulse;varying vec2 vUv;
     float lightness(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
     vec3 samplePaint(vec2 uv){return texture2D(tDiffuse,clamp(uv,vec2(.001),vec2(.999))).rgb;}
     void addPaint(vec2 offset,inout vec3 sum,inout vec3 square){vec3 c=samplePaint(vUv+offset);sum+=c;square+=c*c;}
@@ -34,7 +34,7 @@ export const cartoonShader={
       return mix(c,vec3(1.,.90,.61),smoothstep(.805-crisp,.805+crisp,l));
     }
     void main(){
-      vec2 texel=vec2(pixelRatio)/resolution,brush=texel*1.45;vec3 centre=samplePaint(vUv),painted=centre,mean;float best=1e5,variance;
+      vec2 texel=vec2(pixelRatio)/resolution,brush=texel*1.45*(1.+musicPulse*.22);vec3 centre=samplePaint(vUv),painted=centre,mean;float best=1e5,variance;
       region(brush,centre,mean,variance);if(variance<best){best=variance;painted=mean;}
       region(brush*vec2(-1.,1.),centre,mean,variance);if(variance<best){best=variance;painted=mean;}
       region(brush*vec2(1.,-1.),centre,mean,variance);if(variance<best){best=variance;painted=mean;}
@@ -51,7 +51,7 @@ export const cartoonShader={
       float ink=smoothstep(.045,.19,edge)*.84*(1.-smoothstep(.58,.86,l))*broken;
       colour=mix(colour,vec3(.018,.032,.095),ink);
       float strokes=smoothstep(.48,.79,l)*smoothstep(.025,.13,edge)*broken;
-      colour=mix(colour,mix(vec3(.86,.96,1.),vec3(1.,.94,.70),warm),.85*strokes);
+      colour=mix(colour,mix(vec3(.86,.96,1.),vec3(1.,.94,.70),warm),(.85+.12*musicPulse)*strokes);
       float hatch=1.-smoothstep(.045,.17,abs(sin((paper.x+paper.y*.66)*.60)));
       colour*=1.-hatch*.08*(1.-smoothstep(.2,.42,l));
       gl_FragColor=vec4(clamp(colour,0.,1.),1.);

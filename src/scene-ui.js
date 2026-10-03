@@ -2,10 +2,11 @@ import {createCameraFrames} from './camera-frames.js';
 import * as THREE from 'three';
 import {bindProjectInfo} from './project-info.js';
 import {createVideoExporter} from './video-export.js';
+import {CAMERA_TOUR_PACE} from './camera-route.js';
 
 export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,render,viewerLoop,exportFactory=createVideoExporter}){
   const {camera,controls,fly,initialPosition,originalTarget}=cameraRig;
-  const presets=[0,1,2,3,4,5,6,7];
+  const presets=[0,1,2,3,4,5,6,7,8,9];
   const ids=['scene-menu','menu-backdrop','menu-panel','menu-title','menu-back','menu-home','presets-menu','presets-page','info-page','audio-menu','audio-page','audio-choose','audio-file','audio-name','audio-details','audio-error','frames-menu','frames-page','frame-status','frames-motion','tour-page','tour-summary','tour-play','tour-error','export-menu','export-page','export-details','export-start','export-status','export-progress','export-cancel','export-download',...[30,60,90,'full'].map(value=>`export-${value}`),'interaction-cursor','resume','camera-reticle','camera-status','camera-status-text','camera-open-tab','interface','info',...presets.map(preset=>`preset-${preset}`),...[0,1,2,3].flatMap(slot=>['save','recall','clear','state'].map(action=>`frame-${slot}-${action}`))];
   const ui=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
   const information=bindProjectInfo(),frames=createCameraFrames(cameraRig);
@@ -105,7 +106,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     ui[`frame-${slot}-clear`].onclick=()=>{if(!menuOpen||page!=='frames')return;frames.clear(slot);preparedRoute=null;syncFrames();ui['frame-status'].textContent=`Frame ${slot+1} cleared.`;};
   }
   function prepareRoute(){
-    const settings={mode:'auto',loop:true,speed:.08,pace:1.15,target:model.focus?.toArray()??[0,.1,0]};
+    const settings={mode:'auto',loop:true,speed:.08,pace:CAMERA_TOUR_PACE,target:model.focus?.toArray()??[0,.1,0]};
     try{
       preparedRoute=cameraRig.createRoute(frames.export(),settings);
       const details=preparedRoute.audit(),moves=[...new Set(details.segments.map(segment=>segment.kind))].join(' · ');

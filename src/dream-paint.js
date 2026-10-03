@@ -4,10 +4,10 @@ import {filmGrainUniforms,filmGrainGLSL} from './film-grain.js';
 // Four independent paint treatments share one render pass. Style zero retains
 // After midnight; the others change both pigment and silhouette deformation.
 export const dreamPaintShader={
-  uniforms:{...filmGrainUniforms,tDiffuse:{value:null},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},brushTime:{value:0},paintStyle:{value:0},grain:{value:.014},grainPixel:{value:1.1}},
+  uniforms:{...filmGrainUniforms,tDiffuse:{value:null},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},brushTime:{value:0},paintStyle:{value:0},grain:{value:.014},grainPixel:{value:1.1},musicPulse:{value:0},musicEnergy:{value:0}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
-    uniform sampler2D tDiffuse;uniform vec2 resolution;uniform float pixelRatio,brushTime,paintStyle;varying vec2 vUv;
+    uniform sampler2D tDiffuse;uniform vec2 resolution;uniform float pixelRatio,brushTime,paintStyle,musicPulse,musicEnergy;varying vec2 vUv;
     ${filmGrainGLSL}
     float dreamLuma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
     float paintHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -89,6 +89,8 @@ export const dreamPaintShader={
         reach=mix(12.,28.,selected);
         smearStrength=.96;driftStrength=10.;brushShape=vec2(2.);
       }
+      float musicStrength=paintStyle>.5&&paintStyle<1.5?1.:.65;
+      reach*=1.+musicPulse*.60*musicStrength;driftStrength*=1.+musicPulse*.80*musicStrength;
       vec3 dragged=paintSample(vUv+stroke*texel*reach)*.50
         +paintSample(vUv+stroke*texel*reach*.62+vec2(0.,texel.y))* .30
         +paintSample(vUv+stroke*texel*reach*.28)*.20;
@@ -125,6 +127,8 @@ export const dreamPaintShader={
       }
       // Broad pigment washes keep their shape; soft film density replaces hash speckles.
       colour+=vec3(.012,-.003,.010)*(paintPatch-.5);
+      colour+=vec3(.035,-.010,.025)*musicPulse*musicStrength*selected*(1.-smoothstep(.65,.88,dreamLuma(painted)));
+      colour+=vec3(.004,.001,.006)*musicEnergy*paintPatch;
       colour*=1.-.085*smoothstep(.24,.78,length((vUv-.5)*vec2(1.,.85)));
       colour+=vec3(.003,.001,.004)*sin(brushTime*.18+paintPatch*3.);
       colour=addFilmGrain(colour);

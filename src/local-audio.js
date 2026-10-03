@@ -67,7 +67,8 @@ export class LocalAudioTrack{
     this.media.currentTime=next;
     if((this.mode==='rewind'&&next===0)||(this.mode==='forward'&&next===this.media.duration)){this.setMode('stop');this.onEnded();}
   }
-  level(){if(this.mode!=='play'||!this.analyser)return -1;this.analyser.getByteTimeDomainData(this.samples);let sum=0;for(const value of this.samples)sum+=((value-128)/128)**2;return Math.min(1,Math.sqrt(sum/this.samples.length)*12);}
+  level(){if(this.mode!=='play'||!this.analyser)return -1;this.analyser.getByteTimeDomainData(this.samples);let sum=0;for(const value of this.samples)sum+=((value-128)/128)**2;this.rawRms=Math.sqrt(sum/this.samples.length);return Math.min(1,this.rawRms*12);}
+  get rms(){return this.mode==='play'?this.rawRms??0:0;}
   connectCapture(destination){this.captureDestination=destination;this.source?.connect(destination);}
   get loaded(){return !!this.media;}
   get info(){return this.media?{name:this.file.name,duration:this.media.duration,time:this.media.currentTime,mode:this.mode,error:this.error,local:true,volume:1,playbackRate:1}:null;}

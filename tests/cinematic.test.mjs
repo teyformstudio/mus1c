@@ -5,15 +5,16 @@ import {createCinematicRenderer} from '../src/cinematic.js';
 
 function recordingRenderer(scene){
   let target=null,color=new T.Color(0x090709),alpha=1;
-  const focusDraws=[],depthDraws=[],paintDraws=[],dreamDraws=[],finishDraws=[],filmDraws=[],dreamMaterials=new Set();
-  return {focusDraws,depthDraws,paintDraws,dreamDraws,finishDraws,filmDraws,dreamMaterials,capabilities:{maxSamples:2},autoClear:true,outputColorSpace:T.SRGBColorSpace,toneMapping:T.ACESFilmicToneMapping,toneMappingExposure:.9,
+  const focusDraws=[],depthDraws=[],paintDraws=[],dreamDraws=[],finishDraws=[],filmDraws=[],musicDraws=[],dreamMaterials=new Set();
+  return {focusDraws,depthDraws,paintDraws,dreamDraws,finishDraws,filmDraws,musicDraws,dreamMaterials,capabilities:{maxSamples:2},autoClear:true,outputColorSpace:T.SRGBColorSpace,toneMapping:T.ACESFilmicToneMapping,toneMappingExposure:.9,
     getPixelRatio:()=>1,getSize:v=>v.set(900,675),getDrawingBufferSize:v=>v.set(900,675),getRenderTarget:()=>target,setRenderTarget(value){target=value;},
     getClearColor:c=>c.copy(color),getClearAlpha:()=>alpha,setClearAlpha:value=>{alpha=value;},setClearColor:(c,a=alpha)=>{color.set(c);alpha=a;},clear(){},
     render(object){
       if(object===scene){if(scene.overrideMaterial)depthDraws.push(scene.overrideMaterial);return;}
       if(object.material?.uniforms?.focus&&object.material.uniforms.tColor)focusDraws.push(object.material.uniforms.focus.value);
       const uniforms=object.material?.uniforms;
-      if(uniforms?.pixelRatio&&!uniforms.brushTime)paintDraws.push(true);
+      if(uniforms?.pixelRatio&&!uniforms.brushTime&&!uniforms.mangaStyle)paintDraws.push(true);
+      if(uniforms?.musicPulse)musicDraws.push({style:uniforms.mangaStyle?.value??null,pulse:uniforms.musicPulse.value,energy:uniforms.musicEnergy?.value??null});
       if(uniforms?.brushTime){dreamMaterials.add(object.material);dreamDraws.push({time:uniforms.brushTime.value,size:uniforms.resolution.value.toArray(),ratio:uniforms.pixelRatio.value,style:uniforms.paintStyle.value});}
       if(uniforms?.grainPixel&&!uniforms.brushTime){finishDraws.push(true);filmDraws.push({mode:uniforms.gradeMode.value,saturation:uniforms.saturation.value,grain:uniforms.grain.value,grainPixel:uniforms.grainPixel.value,vignette:uniforms.vignette.value});}
     }
@@ -34,6 +35,23 @@ test('focus stays fixed when the camera moves, the recorder moves and presets sw
   for(const depth of renderer.depthDraws){assert(depth.isMeshDepthMaterial);assert.equal(depth.depthPacking,T.RGBDepthPacking);assert.equal(depth.side,T.DoubleSide);}
   assert.equal(scene.overrideMaterial,null);assert.equal(renderer.getRenderTarget(),null);assert.equal(renderer.autoClear,true);
   presentation.dispose();hero.geometry.dispose();hero.material.dispose();
+});
+
+test('all ten presets respond to original musical dynamics, restore their quiet view and leave camera and focus unchanged',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,16/9,.005,12),renderer=recordingRenderer(scene);
+  const model={state:{musicEnergy:0},focus:new T.Vector3(0,.1,0)},presentation=createCinematicRenderer({renderer,scene,camera,model});
+  const position=camera.position.clone(),projection=camera.projectionMatrix.clone();let now=0;
+  for(let preset=0;preset<10;preset++){
+    presentation.setPreset(preset);model.state.musicEnergy=0;now+=1000;presentation.render(now);
+    assert.equal(presentation.preset,preset);assert.equal(presentation.audit().bloomStrength,.085);assert(presentation.audit().musicReactive);
+    model.state.musicEnergy=.25;presentation.render(now+1000/30);
+    assert(presentation.audit().bloomStrength>.085&&presentation.audit().bloomStrength<.17);
+    assert(renderer.musicDraws.at(-1).pulse>0,`preset ${preset} receives a musical accent`);
+    if(preset>=8){assert(presentation.audit().manga);assert.equal(renderer.musicDraws.at(-1).style,preset-8);assert(!presentation.audit().depthOfField);}
+    assert(camera.position.equals(position)&&camera.projectionMatrix.equals(projection));assert.equal(presentation.audit().focusDistance,.8);
+  }
+  model.state.musicEnergy=0;presentation.setPreset(0);presentation.render(now+2000);
+  assert(!presentation.audit().manga);assert(presentation.audit().depthOfField);assert.equal(presentation.audit().bloomStrength,.085);presentation.dispose();
 });
 
 test('art presets use independent passes and restore the main fixed lens without moving the camera',()=>{

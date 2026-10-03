@@ -13,7 +13,7 @@ export function videoDimensions(aspect){
   return {width:Math.max(2,Math.round(width/2)*2),height:Math.max(2,Math.round(height/2)*2)};
 }
 const yieldFrame=()=>new Promise(resolve=>setTimeout(resolve,0));
-const presetNames=['main','blue-orange','after-midnight','neon-drips','moon-collage','venus-dream','black-white','sci-fi'];
+const presetNames=['main','blue-orange','after-midnight','neon-drips','moon-collage','venus-dream','black-white','sci-fi','manga-ink-pulse','manga-neon-tokyo'];
 export function createVideoExporter({renderer,cameraRig,loop,sound,model,onState=()=>{},loadBackend=()=>import('./video-encoder.js'),savePicker=globalThis.showSaveFilePicker?.bind(globalThis),urls=URL}){
   let active=false,cancelled=false,downloadUrl=null;
   const emit=value=>onState({active,...value});
@@ -49,7 +49,7 @@ export function createVideoExporter({renderer,cameraRig,loop,sound,model,onState
         const count=Math.ceil(duration*fps);let audioPosition=0;
         for(let index=0;index<count;index++){
           check();const seconds=index/fps,frameDuration=Math.min(1/fps,duration-seconds),frame=route.sample(seconds);
-          cameraRig.applyFrame(frame);capture.render(seconds,level(seconds));
+          const vu=level(seconds);cameraRig.applyFrame(frame);capture.render(seconds,vu,level.rms?.(seconds)??vu/12);
           // Capture before yielding: WebGL's default buffer may be discarded
           // after the browser composites this task.
           const videoPromise=encoder.addVideo(seconds,frameDuration);

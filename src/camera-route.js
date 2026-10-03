@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {validCameraFrame} from './camera-frames.js';
 
+export const CAMERA_TOUR_PACE=1.15*1.5;
+
 const up=new THREE.Vector3(0,1,0),clamp=THREE.MathUtils.clamp;
 const v=value=>new THREE.Vector3().fromArray(value),q=value=>new THREE.Quaternion().fromArray(value).normalize();
 function qlog(value){const length=Math.hypot(value.x,value.y,value.z);return new THREE.Vector3(value.x,value.y,value.z).multiplyScalar(length<1e-9?1:Math.atan2(length,value.w)/length);}
@@ -126,7 +128,7 @@ export function buildCameraRoute(input,{mode='auto',speed=.08,room=null,target=[
   // Translation therefore retains one speed, rather than braking at that key.
   let curvature=0;
   for(const curve of curves){const length=curve.getLength();let tangent=curve.getTangentAt(0);for(let step=1;step<=256;step++){const nextTangent=curve.getTangentAt(step/256);curvature=Math.max(curvature,tangent.angleTo(nextTangent)*256/Math.max(length,1e-9));tangent=nextTangent;}}
-  pace=clamp(Number(pace)||1,.5,1.25);
+  pace=clamp(Number(pace)||1,.5,2);
   const stretch=Math.max(1,maxRate/.22,Math.sqrt(maxAcceleration/.10),Math.sqrt(curvature*speed*speed/.025))/pace;durations.forEach((duration,index)=>{durations[index]=duration*stretch;});controls=makeControls(quaternions,durations,loop);
   let duration=0;segments.forEach((segment,index)=>{segment.start=duration;segment.duration=durations[index];duration+=segment.duration;});
   const sampleQuaternion=new THREE.Quaternion(),samplePosition=new THREE.Vector3();
