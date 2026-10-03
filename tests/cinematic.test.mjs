@@ -46,6 +46,7 @@ test('all eleven presets respond to musical dynamics, restore their quiet view a
   for(let preset=0;preset<11;preset++){
     presentation.setPreset(preset);model.state.musicEnergy=0;now+=1000;presentation.render(now);
     assert.equal(presentation.preset,preset);assert.equal(presentation.audit().bloomStrength,.085);assert(presentation.audit().musicReactive);
+    assert.equal(presentation.audit().highlightCurve,'open-whites');assert.equal(presentation.audit().highlightKnee,.5);
     model.state.musicEnergy=.25;presentation.render(now+1000/30);
     assert(presentation.audit().bloomStrength>.085&&presentation.audit().bloomStrength<.17);
     assert(renderer.musicDraws.at(-1).pulse>0,`preset ${preset} receives a musical accent`);

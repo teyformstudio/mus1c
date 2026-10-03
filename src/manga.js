@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {artPresets} from './art-presets.js';
+import {displayHighlightsGLSL} from './highlights.js';
 
 // Printed tones, cel fills and ink contours share one display-space pass.
 // The patterns stay fixed on the page; only musical accents breathe.
@@ -10,6 +11,7 @@ export const mangaShader={
     uniform sampler2D tDiffuse;uniform vec2 resolution,subject;
     uniform float pixelRatio,mangaStyle,musicTime,musicEnergy,musicPulse,screenSpacing,hatchAngle,motionGain;
     uniform vec3 coolPlates[4],warmPlates[4],accentColour;varying vec2 vUv;
+    ${displayHighlightsGLSL}
     float mangaLuma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
     float mangaHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     vec3 printSample(vec2 uv){return texture2D(tDiffuse,clamp(uv,vec2(.001),vec2(.999))).rgb;}
@@ -66,7 +68,7 @@ export const mangaShader={
       colour=mix(colour,accentColour,lines*.48);
       // A beat changes ink weight and the local neon plate, never full-screen exposure.
       colour+=(accentColour-.35)*.055*pulse*warm*(1.-ink);
-      gl_FragColor=vec4(clamp(colour,0.,1.),1.);
+      gl_FragColor=vec4(openDisplayHighlights(colour),1.);
     }`
 };
 
