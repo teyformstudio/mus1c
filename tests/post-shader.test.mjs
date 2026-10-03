@@ -22,14 +22,18 @@ import config from '../src/calibration.json' with {type:'json'};
 import {Scene} from 'three';
 import {mangaShader} from '../src/manga.js';
 import {musicDotsShader,musicStrokeShader} from '../src/music-art.js';
+import {matrixShader} from '../src/matrix.js';
+import {trackTitleShader} from '../src/track-titles.js';
+import {createSurfaceColour} from '../src/surface-colour.js';
 
 test('all postprocessing programs compile and link with Three.js generated declarations',t=>{
   if(process.platform!=='linux'){t.skip('native EGL verifier requires Linux');return;}
-  const shaders=[['speaker_dots',musicDotsShader],['speaker_strokes',musicStrokeShader],['manga',mangaShader],['dream_paint',dreamPaintShader],['cartoon',cartoonShader],['film',cinematicFinishShader],
+  const shaders=[['matrix',matrixShader],['track_titles',trackTitleShader],['speaker_dots',musicDotsShader],['speaker_strokes',musicStrokeShader],['manga',mangaShader],['dream_paint',dreamPaintShader],['cartoon',cartoonShader],['film',cinematicFinishShader],
     ['focus',{vertexShader:cinematicFinishShader.vertexShader,fragmentShader:cinematicBokehFragment}],
     ['bloom_input',{...LuminosityHighPassShader,fragmentShader:withFiniteHDRInput(LuminosityHighPassShader.fragmentShader)}],
     ['output',{...OutputShader,defines:{ACES_FILMIC_TONE_MAPPING:1,SRGB_TRANSFER:1},fragmentShader:withFiniteHDRInput(OutputShader.fragmentShader)},{isRawShaderMaterial:true}]];
   installDOM();const materials=makeMaterials(),lacquer=installLacquerReflections(materials.wood);
+  createSurfaceColour(new Scene(),[...Object.values(materials),lacquer.reflectionPassMaterial]);
   const api=geometryTools({scene:new Scene(),refCamera:createReferenceCamera(config),config,mat:materials});api.roomYaw=config.roomYaw;buildRoom(api);
   const surfaceParameters={shaderType:'MeshPhysicalMaterial',numDirLights:1,numPointLights:2,numSpotLights:1,numRectAreaLights:1,numHemiLights:1,
     numSpotLightShadows:1,shadowMapEnabled:true,shadowMapType:PCFShadowMap,doubleSided:true,clearcoat:true};

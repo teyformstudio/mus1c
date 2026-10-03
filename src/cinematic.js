@@ -9,15 +9,18 @@ import {createRenderState} from './render-state.js';
 import {filmGrainUniforms,filmGrainGLSL,createFilmGrainTexture,updateFilmGrain} from './film-grain.js';
 import {finiteHDRGLSL,withFiniteHDRInput} from './shader-math.js';
 import {mangaShader,createMusicResponse} from './manga.js';
-import {artPresets,isArtPreset} from './art-presets.js';
+import {artPresets,isArtPreset,PRESET_IDS} from './art-presets.js';
 import {createMusicArt} from './music-art.js';
+import {createTrackTitles,trackTitleShader} from './track-titles.js';
+import {createMatrixGlyphs,matrixShader} from './matrix.js';
+import {createSurfaceColour} from './surface-colour.js';
 
 // Fixed camera-space focus plane, in metres. Every object obeys the same DOF.
 export const cinematicFocus=Object.freeze({distance:.8,halfRange:.08});
 const isPhotographic=preset=>preset===0||preset===6||preset===7;
 
 const filmPresets=Object.freeze({
-  0:Object.freeze({name:'main',saturation:.76,gradeMode:0,grain:.021,grainPixel:1.1}),
+  0:Object.freeze({name:'main',saturation:1,gradeMode:0,grain:.021,grainPixel:1.1}),
   6:Object.freeze({name:'black-and-white',saturation:.76,gradeMode:1,grain:.060,grainPixel:1.25}),
   7:Object.freeze({name:'teal-and-orange',saturation:.88,gradeMode:2,grain:.021,grainPixel:1.1})
 });
@@ -98,6 +101,7 @@ export const cinematicBokehFragment=`
 
 export function createCinematicRenderer({renderer,scene,camera,model,config,onStyleChange}){
   const size=new THREE.Vector2();
+  const titles=createTrackTitles(),surfaces=createSurfaceColour(scene,[model?.lacquer?.reflectionPassMaterial]);
   const ink=createMusicArt({parent:model?.hero,speakers:model?.musicEmitters,lava:model?.organic?.musicEmitter});
   const musicResponse=createMusicResponse(),subject=new THREE.Vector3();
   let preset=0,pipeline=null,width=0,height=0,preparedNow=null,preparedRms=null,response={energy:0,pulse:0};
@@ -117,6 +121,8 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
     output.material.fragmentShader=withFiniteHDRInput(output.material.fragmentShader);
     const finish=new ShaderPass(cinematicFinishShader);finish.material.toneMapped=false;finish.enabled=isPhotographic(preset);
     const manga=new ShaderPass(mangaShader);manga.material.toneMapped=false;manga.enabled=isArtPreset(preset);
+    const glyphTexture=createMatrixGlyphs(),matrix=new ShaderPass(matrixShader);matrix.material.toneMapped=false;matrix.enabled=preset===10;matrix.uniforms.matrixGlyphs.value=glyphTexture;
+    const titlePass=new ShaderPass(trackTitleShader);titlePass.material.toneMapped=false;titlePass.enabled=titles.active;
     finish.uniforms.grainMap.value=grainTexture;
     const translucent=[];
     scene.traverse(object=>{
@@ -141,8 +147,8 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
         depthRenderState.restore();
       }
     };
-    composer.addPass(new RenderPass(scene,camera));composer.addPass(bokeh);composer.addPass(bloom);composer.addPass(output);composer.addPass(manga);composer.addPass(finish);
-    return {composer,bokeh,bloom,manga,finish,grainTexture};
+    composer.addPass(new RenderPass(scene,camera));composer.addPass(bokeh);composer.addPass(bloom);composer.addPass(output);composer.addPass(manga);composer.addPass(finish);composer.addPass(matrix);composer.addPass(titlePass);
+    return {composer,bokeh,bloom,manga,finish,matrix,titlePass,grainTexture,glyphTexture};
   }
   function setArtUniforms(){
     const style=artPresets[preset];if(!pipeline||!style)return;
@@ -151,9 +157,9 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
     u.accentColour.value.fromArray(style.accent);u.screenSpacing.value=style.spacing;u.hatchAngle.value=style.angle;u.motionGain.value=style.gain;u.mangaStyle.value=preset;
   }
   function setPreset(value){
-    const next=Number.isInteger(value)&&value>=0&&value<=9?value:0,changed=next!==preset;preset=next;
+    const next=PRESET_IDS.includes(value)?value:0,changed=next!==preset;preset=next;surfaces.setPreset(preset);
     ink.setStyle(artPresets[preset]);preparedNow=null;
-    if(pipeline){pipeline.manga.enabled=isArtPreset(preset);pipeline.bokeh.enabled=pipeline.finish.enabled=isPhotographic(preset);setArtUniforms();}
+    if(pipeline){pipeline.matrix.enabled=preset===10;pipeline.manga.enabled=isArtPreset(preset);pipeline.bokeh.enabled=pipeline.finish.enabled=isPhotographic(preset);setArtUniforms();}
     if(changed)onStyleChange?.();
   }
   function prepare(now=performance.now()){
@@ -174,7 +180,10 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
       uniforms.musicTime.value=now/1000;uniforms.musicEnergy.value=response.energy;uniforms.musicPulse.value=response.pulse;
       if(model?.focus){subject.copy(model.focus).project(camera);if(Number.isFinite(subject.x)&&Number.isFinite(subject.y))uniforms.subject.value.set(THREE.MathUtils.clamp(subject.x*.5+.5,-.5,1.5),THREE.MathUtils.clamp(subject.y*.5+.5,-.5,1.5));}
     }
+    if(preset===10){const u=pipeline.matrix.uniforms;u.resolution.value.set(width,height);u.pixelRatio.value=renderer.getPixelRatio();u.matrixTime.value=now/1000;u.musicEnergy.value=response.energy;u.musicPulse.value=response.pulse;}
+    pipeline.titlePass.enabled=titles.active;
+    if(titles.active)titles.update(pipeline.titlePass.uniforms,now/1000,size,renderer.getPixelRatio(),preset,artPresets[preset]?.accent);
     pipeline.composer.render(0);
   }
-  return {setPreset,prepare,render,get preset(){return preset;},audit:()=>({visualPreset:preset,cinematic:true,cartoon:false,cartoonShapes:false,dreamPaint:false,paintStyle:null,manga:isArtPreset(preset),mangaStyle:artPresets[preset]?.slug??null,musicReactive:true,...ink.audit(),depthOfField:isPhotographic(preset),filmGrade:isPhotographic(preset)?filmPresets[preset].name:null,filmSaturation:filmPresets[preset]?.saturation??null,filmGrain:filmPresets[preset]?.grain??0,grainTextureBytes:pipeline?.grainTexture.image.data.byteLength??0,focusMode:'fixed',focusDistance:cinematicFocus.distance,focusHalfRange:cinematicFocus.halfRange,recorderSharpMask:false,postProcessingPixels:width*height,bloomStrength:pipeline?.bloom.strength??.085}),dispose(){ink.dispose();if(pipeline){for(const pass of pipeline.composer.passes)pass.dispose?.();pipeline.composer.dispose();pipeline.grainTexture.dispose();}pipeline=null;}};
+  return {setPreset,setTrack:titles.setTrack,prepare,render,get preset(){return preset;},audit:()=>({visualPreset:preset,cinematic:true,cartoon:false,cartoonShapes:false,dreamPaint:false,paintStyle:null,matrix:preset===10,manga:isArtPreset(preset),mangaStyle:artPresets[preset]?.slug??null,musicReactive:true,...ink.audit(),...surfaces.audit(),...titles.audit(),depthOfField:isPhotographic(preset),filmGrade:isPhotographic(preset)?filmPresets[preset].name:null,filmSaturation:filmPresets[preset]?.saturation??null,filmGrain:filmPresets[preset]?.grain??0,grainTextureBytes:pipeline?.grainTexture.image.data.byteLength??0,focusMode:'fixed',focusDistance:cinematicFocus.distance,focusHalfRange:cinematicFocus.halfRange,recorderSharpMask:false,postProcessingPixels:width*height,bloomStrength:pipeline?.bloom.strength??.085}),dispose(){ink.dispose();titles.dispose();surfaces.dispose();if(pipeline){for(const pass of pipeline.composer.passes)pass.dispose?.();pipeline.composer.dispose();pipeline.grainTexture.dispose();pipeline.glyphTexture.dispose();}pipeline=null;}};
 }

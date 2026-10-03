@@ -9,6 +9,22 @@ export function audioSlice(buffer,start,count){
   return {data,numberOfChannels:channels,sampleRate:buffer.sampleRate,format:'f32',timestamp:start/buffer.sampleRate};
 }
 
+// The only export gain change: one identical sample-accurate envelope for all
+// channels, confined to the selected clip's final five seconds.
+export function clipFadeGain(time,duration,fadeOut=5){
+  const span=Math.min(Math.max(0,fadeOut),duration);if(!span)return 1;
+  const t=Math.max(0,Math.min(1,(time-(duration-span))/span));
+  return 1-t*t*t*(t*(t*6-15)+10);
+}
+export function exportAudioSlice(buffer,start,count,duration,fadeOut=5){
+  const slice=audioSlice(buffer,start,count),channels=buffer.numberOfChannels;
+  for(let index=0;index<count;index++){
+    const gain=clipFadeGain((start+index)/buffer.sampleRate,duration,fadeOut);
+    if(gain!==1)for(let channel=0;channel<channels;channel++)slice.data[index*channels+channel]*=gain;
+  }
+  return slice;
+}
+
 export function audioRms(buffer,time){
   const start=Math.floor(time*buffer.sampleRate)%buffer.length;let sum=0;
   for(let channel=0;channel<buffer.numberOfChannels;channel++){

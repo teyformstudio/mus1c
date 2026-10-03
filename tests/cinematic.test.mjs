@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {createCinematicRenderer} from '../src/cinematic.js';
 import {artPresets,isArtPreset} from '../src/art-presets.js';
+import {installDOM} from './support.mjs';
 
 function recordingRenderer(scene){
   let target=null,color=new T.Color(0x090709),alpha=1;
@@ -38,11 +39,11 @@ test('focus stays fixed when the camera moves, the recorder moves and presets sw
   presentation.dispose();hero.geometry.dispose();hero.material.dispose();
 });
 
-test('all ten presets respond to original musical dynamics, restore their quiet view and leave camera and focus unchanged',()=>{
+test('all eleven presets respond to musical dynamics, restore their quiet view and leave camera and focus unchanged',()=>{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,16/9,.005,12),renderer=recordingRenderer(scene);
   const model={state:{musicEnergy:0},focus:new T.Vector3(0,.1,0)},presentation=createCinematicRenderer({renderer,scene,camera,model});
   const position=camera.position.clone(),projection=camera.projectionMatrix.clone();let now=0;
-  for(let preset=0;preset<10;preset++){
+  for(let preset=0;preset<11;preset++){
     presentation.setPreset(preset);model.state.musicEnergy=0;now+=1000;presentation.render(now);
     assert.equal(presentation.preset,preset);assert.equal(presentation.audit().bloomStrength,.085);assert(presentation.audit().musicReactive);
     model.state.musicEnergy=.25;presentation.render(now+1000/30);
@@ -75,7 +76,7 @@ test('photographic grades reuse the main lens and restore their own grain after 
   const presentation=createCinematicRenderer({renderer,scene,camera}),pose=camera.position.clone(),projection=camera.projectionMatrix.clone();
   for(const [preset,mode,grain,grainPixel]of [[0,0,.021,1.1],[6,1,.060,1.25],[7,2,.021,1.1],[6,1,.060,1.25],[0,0,.021,1.1]]){
     presentation.setPreset(preset);presentation.render(1000);
-    assert.deepEqual(renderer.filmDraws.at(-1),{mode,saturation:preset===7?.88:.76,grain,grainPixel,vignette:.055});
+    assert.deepEqual(renderer.filmDraws.at(-1),{mode,saturation:preset===7?.88:preset===0?1:.76,grain,grainPixel,vignette:.055});
     assert.equal(presentation.audit().grainTextureBytes,128*1024);
     assert(presentation.audit().depthOfField);assert(!presentation.audit().dreamPaint);assert(!presentation.audit().cartoonShapes);
     assert.equal(presentation.audit().focusDistance,.8);assert.equal(presentation.audit().bloomStrength,.085);
@@ -86,4 +87,16 @@ test('photographic grades reuse the main lens and restore their own grain after 
   }
   assert.equal(renderer.focusDraws.length,5);assert(renderer.focusDraws.every(value=>value===.8));
   assert.equal(renderer.dreamMaterials.size,0);presentation.dispose();
+});
+
+test('titles render after the selected style on the export clock, and Matrix restores main surface pigments',()=>{
+  installDOM();const scene=new T.Scene(),material=new T.MeshStandardMaterial({color:0xff6030,emissive:0x0044ff}),hero=new T.Mesh(new T.BoxGeometry(1,1,1),material);scene.add(hero);
+  const camera=new T.PerspectiveCamera(35,16/9),renderer=recordingRenderer(scene),draws=[],original=renderer.render;
+  renderer.render=object=>{original(object);const u=object.material?.uniforms;if(u?.titleTime)draws.push({kind:'titles',time:u.titleTime.value,variation:u.titleVariation.value});else if(u?.matrixTime)draws.push({kind:'matrix',time:u.matrixTime.value});};
+  const presentation=createCinematicRenderer({renderer,scene,camera});presentation.setTrack({artist:'ARTIST',title:'TRACK'});presentation.setPreset(10);
+  for(const time of [0,5000,10000,15100]){presentation.render(time);assert.equal(draws.at(-2).kind,'matrix');assert.equal(draws.at(-1).kind,'titles');assert(Math.abs(draws.at(-1).time-(time/1000)%5)<1e-9);}
+  assert(presentation.audit().matrix);assert.equal(presentation.audit().surfaceSaturation,1);assert.equal(presentation.audit().titleRasterizations,1);
+  presentation.setTrack({artist:'ARTIST',title:'TRACK'});assert.equal(presentation.audit().titleRasterizations,1);
+  presentation.setPreset(0);presentation.render(20000);assert.equal(presentation.audit().surfaceSaturation,.5);assert(presentation.audit().colouredLightPreserved);assert.equal(material.emissive.getHex(),0x0044ff);
+  presentation.setTrack(null);presentation.render(20100);assert(!presentation.audit().trackTitles);presentation.dispose();hero.geometry.dispose();material.dispose();
 });

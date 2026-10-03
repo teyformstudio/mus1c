@@ -18,7 +18,8 @@ test('the hosted page is complete and its runtime and images are present without
   assert(menu.includes('role="dialog"')&&menu.includes('aria-modal="true"'));assert(/id="scene-menu"[^>]* hidden/.test(menu));
   assert(menu.includes('id="resume"'));assert(menu.includes('id="info"'));assert(menu.includes('id="project-info"'));
   const choices=menu.match(/<div id="presets-panel"[^>]*>([\s\S]*?)<\/div>/)[1];
-  assert.equal((choices.match(/<button /g)||[]).length,10);
+  assert.equal((choices.match(/<button /g)||[]).length,11);
+  assert(choices.includes('id="preset-10"')&&choices.includes('Matrix · Digital Matter'));
   for(const [id,label]of [[2,'Manga · Ultraviolet'],[3,'Manga · Acid Bloom'],[4,'Manga · Cherry Wave'],[5,'Manga · Peach Orbit'],[6,'Black &amp; White'],[7,'Sci-Fi · Teal &amp; Orange'],[8,'Manga · Rose Chrome'],[9,'Manga · Neon Tokyo']])assert(choices.includes(`id="preset-${id}"`)&&choices.includes(label));
   assert(!html.includes('id="entry-hint"'));assert(!html.includes('id="capture-status"'));assert(!html.includes('Click to explore'));
   assert(/id="presets-page" hidden/.test(html));assert(/id="info-page" hidden/.test(html));

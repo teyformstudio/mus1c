@@ -1,13 +1,13 @@
 // Display-space pigment plates. Photographic grades keep their original IDs.
 const plates=(cool,warm,accent,spacing=6.8,angle=.64,gain=1)=>({cool,warm,accent,spacing,angle,gain});
 export const artPresets=Object.freeze({
-  1:{name:'Manga · Electric Tangerine',slug:'manga-electric-tangerine',animation:'sonic-rays',camera:{speed:2.35,easing:.75},...plates(
+  1:{name:'Manga · Electric Tangerine',slug:'manga-electric-tangerine',animation:'sonic-rays',camera:{speed:4.2,easing:.80},...plates(
     [[.024,.040,.15],[.10,.23,.58],[.26,.56,.98],[.77,.90,1.]],
     [[.13,.045,.06],[.52,.18,.12],[1.,.47,.12],[1.,.86,.62]],[1.,.36,.14],6.2,.40,1.10)},
   2:{name:'Manga · Ultraviolet',slug:'manga-ultraviolet',animation:'orbital-glyphs',...plates(
     [[.075,.032,.16],[.32,.14,.51],[.68,.40,.96],[.94,.82,1.]],
     [[.10,.095,.05],[.36,.40,.10],[.80,.94,.28],[.97,1.,.73]],[.94,.76,.28],7.3,.95,1.18)},
-  3:{name:'Manga · Acid Bloom',slug:'manga-acid-bloom',animation:'ink-bloom',camera:{speed:2.65,easing:.82},...plates(
+  3:{name:'Manga · Acid Bloom',slug:'manga-acid-bloom',animation:'ink-bloom',camera:{speed:4.8,easing:.84},...plates(
     [[.023,.087,.088],[.10,.34,.24],[.42,.91,.53],[.84,1.,.72]],
     [[.15,.026,.16],[.49,.12,.36],[1.,.32,.72],[1.,.79,.91]],[1.,.26,.66],6.4,-.35,1.25)},
   4:{name:'Manga · Cherry Wave',slug:'manga-cherry-wave',animation:'ripple-hearts',...plates(
@@ -24,4 +24,5 @@ export const artPresets=Object.freeze({
     [[.12,.038,.20],[.43,.12,.40],[.97,.27,.50],[1.,.79,.64]],[.97,.32,.64])}
 });
 export const isArtPreset=id=>Object.hasOwn(artPresets,id);
-export const presetSlug=id=>artPresets[id]?.slug??({0:'main',6:'black-white',7:'sci-fi'}[id]??'main');
+export const PRESET_IDS=Object.freeze([0,1,2,3,4,5,6,7,8,9,10]);
+export const presetSlug=id=>artPresets[id]?.slug??({0:'main',6:'black-white',7:'sci-fi',10:'matrix'}[id]??'main');

@@ -2,7 +2,7 @@ import {presetSlug} from './art-presets.js';
 // Every video frame and audio sample uses the same timeline. Encoding is local;
 // a slow renderer can take longer without dropping frames or stretching sound.
 export {audioSlice} from './audio-samples.js';
-import {createAudioMeter} from './audio-samples.js';
+import {createAudioMeter,clipFadeGain} from './audio-samples.js';
 export const VIDEO_DURATIONS=Object.freeze([30,60,90,'full']);
 export function exportDuration(choice,track){
   if(!track||!Number.isFinite(track.duration)||track.duration<=0)throw new Error('Load audio first.');
@@ -34,7 +34,7 @@ export function createVideoExporter({renderer,cameraRig,loop,sound,model,onState
         let handle=null;
         if(savePicker)handle=await savePicker({suggestedName:filename,types:[{description:'MP4 video',accept:{'video/mp4':['.mp4']}}]});
         check();const backend=await loadBackend();check();
-        const audioPlan=await backend.prepareExportAudio(file,duration,{check,onProgress:progress=>emit({phase:'preparing',progress})});check();
+        const audioPlan=await backend.prepareExportAudio(file,duration,{check,fadeOut:5,onProgress:progress=>emit({phase:'preparing',progress})});check();
         if(file!==sound.trackFile)throw new Error('The audio changed. Start the export again.');
         let level=audioPlan.level;
         // MP3 packets never pass through this decoder. It supplies only the
@@ -49,7 +49,8 @@ export function createVideoExporter({renderer,cameraRig,loop,sound,model,onState
         const count=Math.ceil(duration*fps);let audioPosition=0;
         for(let index=0;index<count;index++){
           check();const seconds=index/fps,frameDuration=Math.min(1/fps,duration-seconds),frame=route.sample(seconds);
-          const vu=level(seconds);cameraRig.applyFrame(frame);capture.render(seconds,vu,level.rms?.(seconds)??vu/12);
+          const gain=clipFadeGain(seconds,duration,5),rms=(level.rms?.(seconds)??level(seconds)/12)*gain,vu=level.rms?Math.min(1,rms*12):level(seconds)*gain;
+          cameraRig.applyFrame(frame);capture.render(seconds,vu,rms);
           // Capture before yielding: WebGL's default buffer may be discarded
           // after the browser composites this task.
           const videoPromise=encoder.addVideo(seconds,frameDuration);

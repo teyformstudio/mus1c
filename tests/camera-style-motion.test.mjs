@@ -8,8 +8,8 @@ const vec=x=>new T.Vector3().fromArray(x);
 
 test('only two artistic styles accelerate the route; every other style retains the original motion',()=>{
   const base=buildCameraRoute(keys,{room,loop:true,pace:CAMERA_TOUR_PACE});
-  for(const preset of [0,2,4,5,6,7,8,9])assert.equal(styleCameraRoute(base,preset),base);
-  for(const [preset,speed]of [[1,2.35],[3,2.65]]){
+  for(const preset of [0,2,4,5,6,7,8,9,10])assert.equal(styleCameraRoute(base,preset),base);
+  for(const [preset,speed]of [[1,4.2],[3,4.8]]){
     const route=styleCameraRoute(base,preset);assert.equal(route.duration,base.duration/speed);assert.equal(route.audit().speedMultiplier,speed);assert(!route.audit().constantTranslationSpeed);
     for(let i=0;i<route.segments.length;i++){const s=route.segments[i];assert(vec(route.sample(s.start).position).distanceTo(vec(keys[i].position))<1e-8);}
     assert(vec(route.sample(route.duration).position).distanceTo(vec(keys[0].position))<1e-8);

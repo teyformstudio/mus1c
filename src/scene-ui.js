@@ -4,10 +4,11 @@ import {bindProjectInfo} from './project-info.js';
 import {createVideoExporter} from './video-export.js';
 import {CAMERA_TOUR_PACE} from './camera-route.js';
 import {styleCameraRoute} from './camera-style-motion.js';
+import {PRESET_IDS} from './art-presets.js';
 
 export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,render,viewerLoop,exportFactory=createVideoExporter}){
   const {camera,controls,fly,initialPosition,originalTarget}=cameraRig;
-  const presets=[0,1,2,3,4,5,6,7,8,9];
+  const presets=PRESET_IDS;
   const ids=['scene-menu','menu-backdrop','menu-panel','menu-title','menu-back','menu-home','presets-menu','presets-page','info-page','audio-menu','audio-page','audio-choose','audio-file','audio-name','audio-details','audio-error','frames-menu','frames-page','frame-status','motion-menu','tour-page','tour-summary','tour-play','tour-error','export-menu','export-page','export-details','export-start','export-status','export-progress','export-cancel','export-download',...[30,60,90,'full'].map(value=>`export-${value}`),'interaction-cursor','resume','camera-reticle','camera-status','camera-status-text','camera-open-tab','interface','info',...presets.map(preset=>`preset-${preset}`),...[0,1,2,3].flatMap(slot=>['save','recall','clear','state'].map(action=>`frame-${slot}-${action}`))];
   const ui=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
   const information=bindProjectInfo(),frames=createCameraFrames(cameraRig);
@@ -139,6 +140,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
   cameraRig.addEventListener?.('tourfinished',()=>{setMenu(true);syncFrames();setPage(returnPage);});
   function syncAudio(){
     const track=sound.trackInfo;ui['audio-name'].textContent=track?.name??'No audio selected';
+    cinematic?.setTrack?.(track?sound.currentTrack:null);
     ui['audio-details'].textContent=track?`${Math.floor(track.duration/60)}:${String(Math.floor(track.duration%60)).padStart(2,'0')} · Local file`:'WAV or MP3 · Stays on your device';
     ui['audio-error'].textContent=track?.error??'';ui['audio-error'].hidden=!track?.error;
     ui['export-menu'].disabled=!canExport();

@@ -1,4 +1,5 @@
 // A local Blob-backed media element: no upload, normalization, EQ or rate changes.
+import {readTrackMetadata} from './track-metadata.js';
 export class LocalAudioTrack{
   constructor(context,{createMedia=()=>new Audio(),urls=URL,onChange=()=>{},onEnded=()=>{}}={}){
     this.context=context;this.createMedia=createMedia;this.urls=urls;this.onChange=onChange;this.onEnded=onEnded;
@@ -15,6 +16,7 @@ export class LocalAudioTrack{
         const failed=()=>{clean();reject(new Error('This audio file could not be read.'));};
         media.addEventListener('loadedmetadata',ready);media.addEventListener('error',failed);media.src=url;media.load();
       });
+      const metadata=await readTrackMetadata(file);
       if(generation!==this.generation){this.release(media,url);return false;}
       const source=this.context.createMediaElementSource(media);
       // Monitor output is direct. The analysis / capture branches cannot process it.
@@ -22,8 +24,7 @@ export class LocalAudioTrack{
       const analyser=this.context.createAnalyser();analyser.fftSize=256;source.connect(analyser);
       if(this.captureDestination)source.connect(this.captureDestination);
       this.clear(false);this.media=media;this.url=url;this.source=source;this.analyser=analyser;this.samples=new Uint8Array(256);this.file=file;this.decoded=null;this.mode='stop';this.lastTime=null;this.error='';
-      const name=file.name.replace(/\.(wav|mp3)$/i,'');const parts=name.split(/\s[-–—]\s/);
-      this.metadata={artist:parts.length>1?parts.shift():'LOCAL AUDIO',title:parts.join(' - ')};
+      this.metadata=metadata;
       media.addEventListener('ended',()=>{if(this.media!==media)return;this.mode='stop';this.onChange();this.onEnded();});
       this.onChange();return true;
     }catch(error){this.release(media,url);throw error;}
