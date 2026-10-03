@@ -16,11 +16,12 @@ const vertex=`
   }`;
 
 export function lavaMaterials(bottom,top,radius,chrome){
+  const lampPower={value:1};
   const centres=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()];
-  const wax=new THREE.ShaderMaterial({toneMapped:false,uniforms:{centres:{value:centres},red:{value:new THREE.Color('#ff422b')},orange:{value:new THREE.Color('#ff7936')},yellow:{value:new THREE.Color('#ffc65c')}},vertexShader:vertex,fragmentShader:`
+  const wax=new THREE.ShaderMaterial({toneMapped:false,uniforms:{lampPower,centres:{value:centres},red:{value:new THREE.Color('#ff422b')},orange:{value:new THREE.Color('#ff7936')},yellow:{value:new THREE.Color('#ffc65c')}},vertexShader:vertex,fragmentShader:`
     ${safeNormals}
     varying vec3 vPoint; varying vec3 vNormal; varying vec3 vEye;
-    uniform vec3 centres[3]; uniform vec3 red,orange,yellow;
+    uniform float lampPower;uniform vec3 centres[3]; uniform vec3 red,orange,yellow;
     void main(){
       vec3 centre=vec3(0.);float weightSum=0.;
       float nearest=100.;for(int i=0;i<3;i++){vec3 d=(vPoint-centres[i])*vec3(1.,1.3,1.);nearest=min(nearest,dot(d,d));}
@@ -40,13 +41,13 @@ export function lavaMaterials(bottom,top,radius,chrome){
       // Curvature shades the upper shoulders while light travels through the lower rim.
       c*=.67+.27*pow(facing,.65)+.12*internalLight;
       c+=yellow*transmittedRim*.09;
-      gl_FragColor=vec4(c,1.);
+      gl_FragColor=vec4(c*lampPower,1.);
       #include <colorspace_fragment>
     }`});
-  const liquid=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.BackSide,toneMapped:false,uniforms:{bottom:{value:bottom},top:{value:top},radius:{value:radius-.002},centres:{value:centres},front:{value:0}},vertexShader:vertex,fragmentShader:`
+  const liquid=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.BackSide,toneMapped:false,uniforms:{lampPower,bottom:{value:bottom},top:{value:top},radius:{value:radius-.002},centres:{value:centres},front:{value:0}},vertexShader:vertex,fragmentShader:`
     ${safeNormals}
     varying vec3 vPoint; varying vec3 vNormal; varying vec3 vEye;
-    uniform float bottom,top,front,radius;uniform vec3 centres[3];
+    uniform float lampPower;uniform float bottom,top,front,radius;uniform vec3 centres[3];
     void main(){
       float h=clamp((vPoint.y-bottom)/(top-bottom),0.,1.);
       float facing=clamp(abs(dot(lavaUnit(vNormal),lavaUnit(vEye))),0.,1.),edge=pow(1.-facing,2.4);
@@ -60,24 +61,25 @@ export function lavaMaterials(bottom,top,radius,chrome){
       float heat=1.-smoothstep(0.,.12,h);
       c=mix(c,vec3(1.,.17,.007),heat*.85);
       float alpha=mix(.87,.032+edge*.53,front);
-      gl_FragColor=vec4(c,alpha);
+      gl_FragColor=vec4(c*lampPower,alpha);
       #include <colorspace_fragment>
     }`});
-  const liquidFront=liquid.clone();liquidFront.side=THREE.FrontSide;liquidFront.uniforms.front.value=1;liquidFront.uniforms.centres.value=centres;
+  const liquidFront=liquid.clone();liquidFront.side=THREE.FrontSide;liquidFront.uniforms.front.value=1;liquidFront.uniforms.centres.value=centres;liquidFront.uniforms.lampPower=lampPower;
   const glass=new THREE.MeshPhysicalMaterial({color:0xffe6fb,transparent:true,opacity:.045,roughness:.035,metalness:0,clearcoat:1,specularIntensity:.6,depthWrite:false,side:THREE.FrontSide});
-  const pool=new THREE.ShaderMaterial({toneMapped:false,uniforms:{radius:{value:radius}},vertexShader:vertex,fragmentShader:`
-    varying vec3 vPoint; uniform float radius;
-    void main(){float r=length(vPoint.xz)/radius;vec3 c=mix(vec3(1.,.90,.49),vec3(1.,.25,.006),smoothstep(.15,1.,r));gl_FragColor=vec4(c,1.);
+  const pool=new THREE.ShaderMaterial({toneMapped:false,uniforms:{lampPower,radius:{value:radius}},vertexShader:vertex,fragmentShader:`
+    varying vec3 vPoint; uniform float lampPower;uniform float radius;
+    void main(){float r=length(vPoint.xz)/radius;vec3 c=mix(vec3(1.,.90,.49),vec3(1.,.25,.006),smoothstep(.15,1.,r));gl_FragColor=vec4(c*lampPower,1.);
       #include <colorspace_fragment>
     }`});
   const metal=chrome.clone();metal.color.setHex(0xaaa3b1);metal.roughness=.15;metal.envMapIntensity=.55;
-  metal.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\n${safeNormals}\n${signedGaussianGLSL}`).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+  metal.userData.lampPower=lampPower;
+  metal.onBeforeCompile=s=>{s.uniforms.lampPower=lampPower;s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nuniform float lampPower;\n${safeNormals}\n${signedGaussianGLSL}`).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
     vec3 ray=inverseTransformDirection(reflect(-lavaUnit(vViewPosition),normal),viewMatrix);
     float phi=dot(ray.xz,ray.xz)>1.e-20?atan(ray.x,ray.z):0.;
     float blueStripe=signedGaussian(atan(sin(phi-.08),cos(phi-.08))/.080);
     float pinkStripe=signedGaussian(atan(sin(phi-.48),cos(phi-.48))/.060);
     float warmStripe=signedGaussian(atan(sin(phi-1.22),cos(phi-1.22))/.100);
-    totalEmissiveRadiance+=vec3(.02,.065,1.30)*blueStripe+vec3(1.25,.045,.30)*pinkStripe+vec3(1.5,.42,.04)*warmStripe;
+    totalEmissiveRadiance+=lampPower*(vec3(.02,.065,1.30)*blueStripe+vec3(1.25,.045,.30)*pinkStripe+vec3(1.5,.42,.04)*warmStripe);
   `);};metal.customProgramCacheKey=()=> 'lava-neon-reflections-v2';
   return {wax,centres,liquid,liquidFront,glass,pool,metal};
 }

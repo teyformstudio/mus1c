@@ -45,3 +45,23 @@ test('asynchronous live analysis and deterministic export sampling share one tim
   for(let i=0;i<300;i++){const t=i/30;assert.deepEqual(live.sample(t),exported.sample(t));}
   assert.equal(live.sample(5.55).kickId,live.sample(.55).kickId+live.events.length);assert(live.sample(.55).pulse>0);
 });
+
+test('rounded, rumbling, distorted and bright 140 BPM techno kicks animate every beat without drift',()=>{
+  const bpm=140,period=60/bpm,duration=24,onsets=Array.from({length:54},(_,i)=>.5+i*period);
+  for(const [name,decay,distortion,bright]of [['rounded',.35,1,0],['rumble',.60,1,0],['distorted',.60,3,0],['bright mix',.35,2,.40]]){
+    const data=new Float32Array(sr*duration);
+    for(const at of onsets)for(let j=0;j<sr*Math.min(1.1,decay*5)&&Math.floor(at*sr)+j<data.length;j++){
+      const age=j/sr,attack=Math.min(1,age/.012),phase=2*Math.PI*(64*age+36*.026*(1-Math.exp(-age/.026)));
+      const kick=.65*attack*Math.sin(phase)*Math.exp(-age/decay);
+      data[Math.floor(at*sr)+j]+=Math.tanh(kick*distortion)/distortion+bright*attack*(Math.sin(2*Math.PI*900*age)+Math.sin(2*Math.PI*1700*age))*.5*Math.exp(-age/.055);
+    }
+    const timeline=analyseMusicPCM([data],sr);
+    assert(Math.abs(timeline.bpm-bpm)<.15,`${name}: ${timeline.bpm} BPM`);
+    assert(timeline.kicks.length>=onsets.length*.93,`${name}: ${timeline.kicks.length}/${onsets.length} accepted kicks`);
+    for(const beat of timeline.beats.filter(b=>b.time>1&&b.time<23.3)){
+      assert(timeline.sample(beat.time+.006).pulse>.85,`${name}: full pulse on beat ${beat.id}`);
+      assert(Math.abs(beat.time-onsets.reduce((a,b)=>Math.abs(b-beat.time)<Math.abs(a-beat.time)?b:a))<.035,`${name}: grid stays in phase`);
+      assert(timeline.sample(beat.time+period*.90).pulse<.05,`${name}: pulse ends before next beat`);
+    }
+  }
+});

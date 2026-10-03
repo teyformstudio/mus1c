@@ -24,12 +24,13 @@ import {Scene} from 'three';
 import {mangaShader} from '../src/manga.js';
 import {musicDotsShader,musicStrokeShader} from '../src/music-art.js';
 import {matrixShader} from '../src/matrix.js';
+import {speakerWaveShader} from '../src/speaker-rhythm.js';
 import {trackTitleShader} from '../src/track-titles.js';
 import {createSurfaceColour} from '../src/surface-colour.js';
 
 test('all postprocessing programs compile and link with Three.js generated declarations',t=>{
   if(process.platform!=='linux'){t.skip('native EGL verifier requires Linux');return;}
-  const shaders=[['matrix',matrixShader],['track_titles',trackTitleShader],['speaker_dots',musicDotsShader],['speaker_strokes',musicStrokeShader],['manga',mangaShader],['dream_paint',dreamPaintShader],['cartoon',cartoonShader],['film',cinematicFinishShader],
+  const shaders=[['speaker_wave',speakerWaveShader],['matrix',matrixShader],['track_titles',trackTitleShader],['speaker_dots',musicDotsShader],['speaker_strokes',musicStrokeShader],['manga',mangaShader],['dream_paint',dreamPaintShader],['cartoon',cartoonShader],['film',cinematicFinishShader],
     ['focus',{vertexShader:cinematicFinishShader.vertexShader,fragmentShader:cinematicBokehFragment}],
     ['bloom_input',{...LuminosityHighPassShader,fragmentShader:withFiniteHDRInput(LuminosityHighPassShader.fragmentShader)}],
     ['output',{...OutputShader,defines:{ACES_FILMIC_TONE_MAPPING:1,SRGB_TRANSFER:1},fragmentShader:withFiniteHDRInput(OutputShader.fragmentShader)},{isRawShaderMaterial:true}]];
@@ -37,7 +38,7 @@ test('all postprocessing programs compile and link with Three.js generated decla
   createSurfaceColour(new Scene(),[...Object.values(materials),lacquer.reflectionPassMaterial]);
   const api=geometryTools({scene:new Scene(),refCamera:createReferenceCamera(config),config,mat:materials});api.roomYaw=config.roomYaw;buildRoom(api);buildCoffee(api,api.V(.8,0,.2),api.assembly);
   const surfaceParameters={shaderType:'MeshPhysicalMaterial',numDirLights:1,numPointLights:2,numSpotLights:1,numRectAreaLights:1,numHemiLights:1,
-    numSpotLightShadows:1,shadowMapEnabled:true,shadowMapType:PCFShadowMap,doubleSided:true,clearcoat:true};
+    numSpotLightShadows:1,numSpotLightMaps:1,numSpotLightShadowsWithMaps:1,shadowMapEnabled:true,shadowMapType:PCFShadowMap,doubleSided:true,clearcoat:true};
   for(const [name,material]of [['wood',materials.wood],['mirror_wood',lacquer.reflectionPassMaterial],['deck_glass',materials.deckGlass],['case_plastic',materials.clear],['dark_right_wall',materials.wall]]){
     const shader={defines:material.defines,uniforms:{...ShaderLib.physical.uniforms},vertexShader:ShaderLib.physical.vertexShader,fragmentShader:ShaderLib.physical.fragmentShader};
     material.onBeforeCompile(shader);shaders.push([name,shader,surfaceParameters]);

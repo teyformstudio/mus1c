@@ -96,7 +96,7 @@ export function createMusicArt({parent,speakers=[],lava,extras=[]}={}){
     const mesh=new THREE.Mesh(shape,material);mesh.name='Musical drawn form';mesh.frustumCulled=false;mesh.visible=false;group.add(mesh);
     strokes.push({mesh,p,tangent,birth:-Infinity,power:0,source:0,origin:new THREE.Vector3()});
   }
-  let enabled=false,last=null,serial=0,cursor=0,strokeCursor=0,lastBeatId=0,lastActivationId=0,previousPulse=0,lastBeat=-Infinity,activeDots=0,activeStrokes=0,lavaMarks=0,gain=1,kind='ink-trails',form=inkForms[kind];
+  let beatPeriod=null,enabled=false,last=null,serial=0,cursor=0,strokeCursor=0,lastBeatId=0,lastActivationId=0,previousPulse=0,lastBeat=-Infinity,activeDots=0,activeStrokes=0,lavaMarks=0,gain=1,kind='ink-trails',form=inkForms[kind];
   const point=new Float64Array(3),offset=new Float64Array(3),target=new Float64Array(3);
   function reset(){
     births.fill(-Infinity);alphas.fill(0);positions.fill(0);sizes.fill(0);spins.fill(0);seeds.fill(0);geometry.attributes.inkAlpha.needsUpdate=true;
@@ -140,22 +140,22 @@ export function createMusicArt({parent,speakers=[],lava,extras=[]}={}){
       spawnDot(seconds,power,source,target);
     }
   }
-  function update(seconds,{energy=0,pulse=0,beatId=0,beatAge=0,strength=0,activationId=0,activationAge=Infinity,kickStrength=0}={},screenHeight=1080){
+  function update(seconds,{energy=0,pulse=0,beatId=0,beatAge=0,strength=0,activationId=0,activationAge=Infinity,kickStrength=0,beatPeriod:period}={},screenHeight=1080){
     if(!enabled)return;
     if(last!==null&&(seconds<last||seconds-last>.5))reset();
-    last=seconds;
+    last=seconds;beatPeriod=period??null;
     const beat=THREE.MathUtils.clamp(pulse*gain,0,1);
     const kickoff=activationId!==lastActivationId&&activationAge<.12;
-    const fresh=kickoff||(beatId?beatId!==lastBeatId&&beatAge<.12:beat>.55&&beat>previousPulse+.06);
+    const fresh=kickoff||(beatId?beatId!==lastBeatId&&beatAge<Math.min(.25,(beatPeriod??.5)*.65):beat>.55&&beat>previousPulse+.06);
     if(fresh&&Math.max(strength,beat,kickoff?kickStrength:0)>.015&&seconds-lastBeat>.07){
       const birth=seconds-Math.max(0,kickoff?activationAge:beatAge),power=Math.max(.03,strength,beat,kickoff?kickStrength:0);lastBeat=seconds;lastBeatId=beatId;lastActivationId=activationId;
       for(let i=0;i<Math.max(1,Math.round((2+power*30)*form.burst));i++)spawnDot(birth,power);
-      const strokeCount=form.strokes??(power<.3?(beatId%4===0?1:0):['sonic-rays','ink-bloom'].includes(kind)?3:['ribbon-orbit','chrome-constellation','sun-prisms','holo-scan'].includes(kind)?1:2);
+      const strokeCount=form.strokes??(power<.3?1:['sonic-rays','ink-bloom'].includes(kind)?3:['ribbon-orbit','chrome-constellation','sun-prisms','holo-scan'].includes(kind)?1:2);
       for(let i=0;i<strokeCount;i++)spawnStroke(birth,power);
     }
     previousPulse=beat;activeDots=activeStrokes=lavaMarks=0;
     for(let i=0;i<CAPACITY;i++){
-      const age=seconds-births[i],seed=seeds[i],life=(.95+hash(seed+4)*.85)*form.life;if(age<0||age>=life){alphas[i]=0;continue;}
+      const age=seconds-births[i],seed=seeds[i],life=beatPeriod?beatPeriod*(.70+hash(seed+4)*.15):(.95+hash(seed+4)*.85)*form.life;if(age<0||age>=life){alphas[i]=0;continue;}
       const power=powers[i];inkParticleOffset(kind,seed,age,power,offset);
       for(let axis=0;axis<3;axis++){
         const origin=origins[i*3+axis],travel=kind==='chrome-constellation'?(destinations[i*3+axis]-origin)*smooth(age/.48):0;
@@ -166,9 +166,9 @@ export function createMusicArt({parent,speakers=[],lava,extras=[]}={}){
       alphas[i]=smooth(age/.065)*(1.-smooth((age/life-.55)/.45))*(.06+.85*power);activeDots++;if(sourceIds[i]===lavaIndex)lavaMarks++;
     }
     for(const s of strokes){
-      const age=seconds-s.birth,life=(1.5+s.power*.45)*form.life;s.mesh.visible=age>=0&&age<life;if(!s.mesh.visible)continue;
+      const age=seconds-s.birth,life=beatPeriod?beatPeriod*.84:(1.5+s.power*.45)*form.life;s.mesh.visible=age>=0&&age<life;if(!s.mesh.visible)continue;
       const u=s.mesh.material.uniforms;
-      u.inkStart.value=THREE.MathUtils.clamp((age-life*.43)/(life*.45),0,1);u.inkEnd.value=THREE.MathUtils.clamp(age/(.55*form.life),0,1);u.inkAlpha.value=(.06+s.power*.86)*(1.-smooth((age/life-.68)/.32));
+      u.inkStart.value=THREE.MathUtils.clamp((age-life*.40)/(life*.54),0,1);u.inkEnd.value=THREE.MathUtils.clamp(age/(life*.30),0,1);u.inkAlpha.value=(.06+s.power*.86)*(1.-smooth((age/life-.68)/.32));
       if(kind==='ripple-hearts'||kind==='speaker-rings'){s.mesh.scale.setScalar(1.+age*(kind==='speaker-rings'?1.6:.95));s.mesh.position.copy(s.origin);s.mesh.position.z+=age*.060;}
       else if(kind==='ink-bloom'){s.mesh.scale.setScalar(.42+.88*smooth(age/.7));s.mesh.position.copy(s.origin);s.mesh.position.y+=age*.025;s.mesh.rotation.z=age*.12;}
       else if(kind==='orbital-glyphs'||kind==='ribbon-orbit'){s.mesh.position.copy(s.origin);s.mesh.position.y+=age*.028;s.mesh.rotation.y=age*(kind==='ribbon-orbit'?.23:.60);}

@@ -2,6 +2,11 @@ export const inkHash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Mat
 export const inkEase=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n);};
 const constellationNodes=[[-.07,0,.02],[-.11,.10,.08],[.035,.06,.15],[.10,.18,.085],[-.025,.235,.12],[-.11,.10,.08]];
 export const inkForms=Object.freeze({
+  'practical-glow':{shape:7,source:'display',burst:.18,life:.50,size:.72,width:.50,taper:0,ink:0,strokes:1},
+  'rose-breath':{shape:11,source:'coffee',burst:.38,life:.62,size:.95,width:.55,taper:0,ink:0,strokes:1},
+  'golden-caustics':{shape:11,source:'desk',burst:.36,life:.60,size:.85,width:.58,taper:1,ink:0,strokes:1},
+  'silver-pulse':{shape:6,source:'speakers',burst:.42,life:.56,size:.90,width:.55,taper:0,ink:0,strokes:0},
+  'ion-flow':{shape:9,source:'display',burst:.48,life:.70,size:1.3,width:.80,taper:0,ink:0,strokes:1},
   'ink-trails':{shape:0,source:'speakers',rate:1,burst:1,life:1,size:1,width:1,taper:1},
   'sonic-rays':{shape:1,source:'speakers',rate:.65,burst:.8,life:.70,size:1.25,width:1.05,taper:1},
   'orbital-glyphs':{shape:2,source:'lava',rate:.55,burst:.55,life:1.6,size:1.45,width:.72,taper:0},
@@ -20,7 +25,13 @@ export const inkForms=Object.freeze({
 export function inkStrokePoint(kind,seed,power,u,out){
   const phase=inkHash(seed+1)*Math.PI*2,angle=u*Math.PI*2,hand=inkHash(seed+2)<.5?-1:1;
   let x=0,y=0,z=0;
-  if(kind==='sonic-rays'){
+  if(kind==='rose-breath'){
+    x=Math.cos(angle)*.047;y=.006+Math.sin(angle)*.008;z=Math.sin(angle)*.047;
+  }else if(kind==='golden-caustics'){
+    x=(u-.5)*.17;y=.003+Math.sin(u*Math.PI)*.002;z=Math.sin(u*Math.PI*2+phase)*.027;
+  }else if(kind==='practical-glow'||kind==='ion-flow'){
+    x=(u-.5)*.20;y=.008+Math.sin(u*Math.PI*2)*.006;z=.006+(kind==='ion-flow'?u*.035:0);
+  }else if(kind==='sonic-rays'){
     const a=phase,reach=.16+.12*power,zig=Math.sin(u*Math.PI*8)*.013*Math.sin(u*Math.PI);
     x=Math.cos(a)*u*reach-Math.sin(a)*zig;y=Math.sin(a)*u*reach+Math.cos(a)*zig;z=.008+u*(.11+.16*power);
   }else if(kind==='orbital-glyphs'){
@@ -59,7 +70,9 @@ export function inkStrokePoint(kind,seed,power,u,out){
 
 export function inkParticleOffset(kind,seed,age,power,out){
   const a=inkHash(seed+5)*Math.PI*2,sway=Math.sin(age*2.8+seed)*age;
-  if(kind==='code-orbit'){
+  if(kind==='rose-breath'||kind==='golden-caustics'||kind==='practical-glow'||kind==='silver-pulse'||kind==='ion-flow'){
+    out[0]=Math.cos(a)*age*.035;out[1]=age*(kind==='rose-breath'?.04:.016);out[2]=Math.sin(a)*age*.025;
+  }else if(kind==='code-orbit'){
     const theta=a+age*1.5,r=.014+age*.024;
     out[0]=Math.cos(theta)*r;out[1]=age*(.10+.05*power);out[2]=Math.sin(theta)*r;
   }else if(kind==='paper-slashes'){
@@ -68,6 +81,12 @@ export function inkParticleOffset(kind,seed,age,power,out){
     out[0]=Math.cos(a)*age*.072;out[1]=age*.055;out[2]=.01+age*.065;
   }else if(kind==='sun-prisms'){
     out[0]=Math.sin(age*2+a)*age*.027;out[1]=age*.085;out[2]=Math.cos(a)*age*.025;
+  }else if(kind==='rose-breath'){
+    x=Math.cos(angle)*.047;y=.006+Math.sin(angle)*.008;z=Math.sin(angle)*.047;
+  }else if(kind==='golden-caustics'){
+    x=(u-.5)*.17;y=.003+Math.sin(u*Math.PI)*.002;z=Math.sin(u*Math.PI*2+phase)*.027;
+  }else if(kind==='practical-glow'||kind==='ion-flow'){
+    x=(u-.5)*.20;y=.008+Math.sin(u*Math.PI*2)*.006;z=.006+(kind==='ion-flow'?u*.035:0);
   }else if(kind==='sonic-rays'){
     out[0]=Math.cos(a)*age*(.10+.12*power);out[1]=Math.sin(a)*age*(.07+.09*power)+age*.035;out[2]=age*(.17+.15*inkHash(seed+6));
   }else if(kind==='orbital-glyphs'||kind==='ribbon-orbit'){

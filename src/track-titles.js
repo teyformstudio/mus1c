@@ -11,12 +11,12 @@ export function titlePhase(seconds){
 // Cached atlases for each orientation; the GPU animates the ink and underline.
 // The pass is last in the camera canvas, so the same titles enter every MP4.
 export const trackTitleShader={
-  uniforms:{tDiffuse:{value:null},titleAtlas:{value:null},titleAspect:{value:.1875},titlePosition:{value:TITLE_POSITION},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},titleTime:{value:0},titleVariation:{value:0},titleAccent:{value:new THREE.Vector3(1,.45,.63)},headlineAtlas:{value:null},headlineAspect:{value:.32},previousHeadlineAtlas:{value:null},previousHeadlineAspect:{value:.32},headlineMode:{value:0},headlineAge:{value:100},headlineDuration:{value:5},headlineWordAge:{value:0},headlineReveal:{value:1},headlineLetter:{value:new THREE.Vector2(0,1)},headlinePulse:{value:0}},
+  uniforms:{tDiffuse:{value:null},titleAtlas:{value:null},titleAspect:{value:.1875},titlePosition:{value:TITLE_POSITION},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},titleTime:{value:0},titleVariation:{value:0},titleAccent:{value:new THREE.Vector3(1,.45,.63)},headlineAtlas:{value:null},headlineAspect:{value:.32},previousHeadlineAtlas:{value:null},previousHeadlineAspect:{value:.32},headlineMode:{value:0},headlineAge:{value:100},headlineDuration:{value:5},headlineWordAge:{value:0},headlineReveal:{value:1},headlineLetter:{value:new THREE.Vector2(0,1)},headlinePulse:{value:0},headlineVariant:{value:0}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
     uniform sampler2D tDiffuse,titleAtlas,headlineAtlas,previousHeadlineAtlas;uniform vec2 resolution,headlineLetter;
     uniform float pixelRatio,titleTime,titleVariation,titleAspect,titlePosition;uniform vec3 titleAccent;varying vec2 vUv;
-    uniform float headlineAspect,previousHeadlineAspect,headlineMode,headlineAge,headlineDuration,headlineWordAge,headlineReveal,headlinePulse;
+    uniform float headlineAspect,previousHeadlineAspect,headlineMode,headlineAge,headlineDuration,headlineWordAge,headlineReveal,headlinePulse,headlineVariant;
     float titleEase(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
     float typeMask(vec2 p){return step(0.,p.x)*step(p.x,1.)*step(0.,p.y)*step(p.y,1.);}
     float headlineInk(vec2 p){return texture2D(headlineAtlas,clamp(p,vec2(0.),vec2(1.))).a*typeMask(p);}
@@ -38,17 +38,43 @@ export const trackTitleShader={
         // rather than shrinking into another two-line caption.
         float height=screen.y*(screen.y>screen.x?.38:.57),width=height/headlineAspect;
         float travel=clamp(headlineAge/headlineDuration,0.,1.);
-        float left=mix(screen.x,-width,travel);
+        float left=headlineVariant<1.5?mix(screen.x,-width,travel):mix(-width,screen.x,travel);
         vec2 p=(point-vec2(left,screen.y*.52-height*.5))/vec2(width,height);
         float ink=headlineInk(p);vec2 aa=vec2(2.)/vec2(width,height);
         float rim=max(max(headlineInk(p+vec2(aa.x,0.)),headlineInk(p-vec2(aa.x,0.))),max(headlineInk(p+vec2(0.,aa.y)),headlineInk(p-vec2(0.,aa.y))))-ink;
         vec3 film=letterFootage(vUv);
+        if(headlineVariant>.5&&headlineVariant<1.5)film=mix(film.gbr,titleAccent,.32);
         scene=mix(scene,film,ink*alpha*.85);
         scene=mix(scene,mix(titleAccent,vec3(1.),.30),rim*alpha*.92);
+      }else if(headlineMode>2.5){
+        // Film credits become spacious, single-field type: luminous rose glass,
+        // golden serif outlines, or silver shutter cuts. All are beat-timed.
+        float progress=clamp(headlineAge/headlineDuration,0.,1.);
+        float height=screen.y*(headlineMode<4.5?.30:.43),width=height/headlineAspect;
+        float centre=screen.x*.5;
+        if(width>screen.x*.88)centre=mix(screen.x*.85-width*.5,screen.x*.15+width*.5,progress);
+        float rise=(1.-enter)*height*.35-leave*height*.16;
+        vec2 p=(point-vec2(centre-width*.5,screen.y*.50-height*.5-rise))/vec2(width,height);
+        p.x+=(p.y-.5)*(headlineVariant-1.)*.035;
+        if(headlineMode>4.5)p.x+=sin(floor(p.y*7.)*2.4)*.008*headlinePulse;
+        float reveal=1.-smoothstep(enter*1.12-.025,enter*1.12+.025,p.x);
+        float ink=headlineInk(p)*reveal;vec2 texel=vec2(1.8)/vec2(width,height);
+        float outer=max(max(headlineInk(p+vec2(texel.x,0.)),headlineInk(p-vec2(texel.x,0.))),max(headlineInk(p+vec2(0.,texel.y)),headlineInk(p-vec2(0.,texel.y))));
+        float inner=min(min(headlineInk(p+vec2(texel.x,0.)),headlineInk(p-vec2(texel.x,0.))),min(headlineInk(p+vec2(0.,texel.y)),headlineInk(p-vec2(0.,texel.y))));
+        float outline=clamp(outer-inner,0.,1.)*reveal;
+        float sheen=1.-smoothstep(.015,.075,abs(p.x-progress*1.2));
+        vec3 footage=letterFootage(vUv),ivory=mix(vec3(1.,.97,.92),titleAccent,.15);
+        if(headlineMode<3.5){scene=mix(scene,mix(footage,ivory,.55),ink*alpha*(.56+.30*sheen));scene=mix(scene,ivory,outline*alpha*.85);}
+        else if(headlineMode<4.5){scene=mix(scene,footage,ink*alpha*.24);scene=mix(scene,mix(titleAccent,ivory,sheen),outline*alpha);}
+        else{scene=mix(scene,ivory,ink*alpha*.92);scene=mix(scene,titleAccent,outline*alpha*.7);}
+        // Quiet travelling hairline; it never repeats the normal two-line caption.
+        float line=(1.-smoothstep(.65,1.25,abs(point.y-screen.y*.50-height*.57)))*step(abs(point.x-screen.x*.5),screen.x*.18*enter);
+        scene=mix(scene,titleAccent,line*alpha*.60);
       }else{
         float lift=titleEase(headlineWordAge/.28);
         float width=min(screen.x*.90,screen.y*.44/headlineAspect),height=width*headlineAspect;
         vec2 p=(point-vec2((screen.x-width)*.5,screen.y*.51-height*.5-(1.-lift)*height*.8))/vec2(width,height);
+        p.x+=(headlineVariant-1.)*(1.-lift)*.09;
         p.x=(p.x-.5)*(1.+(1.-lift)*(p.y-.5)*.45)+.5;
         float typed=1.-smoothstep(headlineReveal,headlineReveal+.002,p.x);
         // A word pushes its predecessor upward and away in perspective.
@@ -115,7 +141,7 @@ export const trackTitleShader={
 
 export function createTrackTitles({createCanvas=()=>document.createElement('canvas')}={}){
   const empty=new THREE.DataTexture(new Uint8Array(4),1,1);empty.needsUpdate=true;
-  const atlases=new Map();let artist='',title='',rasterizations=0,headlineBirth=-Infinity,lastHeadline=-Infinity,lastBeat=0,lastTime=null,lastStyle=null,sequence=0,headline=null;
+  const atlases=new Map();let artist='',title='',rasterizations=0,headlineBirth=-Infinity,lastHeadline=-Infinity,lastBeat=0,lastHeadlineBeat=-Infinity,lastTime=null,lastStyle=null,sequence=0,headline=null;
   function rasterize(portrait){
     const key=portrait?'portrait':'landscape';if(atlases.has(key))return atlases.get(key);
     const canvas=createCanvas(),c=canvas.getContext('2d');canvas.width=1024;
@@ -140,39 +166,38 @@ export function createTrackTitles({createCanvas=()=>document.createElement('canv
     texture.generateMipmaps=false;texture.name=`Music video titles · ${key}`;
     const atlas={texture,aspect:canvas.height/1024,lines:lines.length};atlases.set(key,atlas);rasterizations++;return atlas;
   }
-  function typeAtlas(value){
-    const text=value.toLocaleUpperCase('en'),key=`type:${text}`;if(atlases.has(key))return atlases.get(key);
-    const canvas=createCanvas(),c=canvas.getContext('2d');c.font='900 256px Arial Black, Arial, sans-serif';
+  function typeAtlas(value,film=false){
+    const text=value.toLocaleUpperCase('en'),key=`type:${film?'film:':''}${text}`;if(atlases.has(key))return atlases.get(key);
+    const canvas=createCanvas(),c=canvas.getContext('2d');const fontFamily=film?'400 256px Georgia, serif':'900 256px Arial Black, Arial, sans-serif';c.font=fontFamily;
     const natural=c.measureText(text).width+24,scale=Math.min(1,8192/natural),font=256*scale,padding=12*scale;
     canvas.width=Math.ceil(natural*scale);canvas.height=Math.ceil(308*scale);
-    c.font=`900 ${font}px Arial Black, Arial, sans-serif`;c.fillStyle='#fff';c.textBaseline='alphabetic';c.textAlign='left';
+    c.font=film?`400 ${font}px Georgia, serif`:`900 ${font}px Arial Black, Arial, sans-serif`;c.fillStyle='#fff';c.textBaseline='alphabetic';c.textAlign='left';
     c.fillText(text,padding,256*scale);
     const letters=Array.from(text),bounds=[padding/canvas.width];let prefix='';
     for(const letter of letters){prefix+=letter;bounds.push((padding+c.measureText(prefix).width)/canvas.width);}
     const texture=new THREE.CanvasTexture(canvas);texture.minFilter=texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=false;texture.name=`Kinetic type · ${text}`;
     const atlas={texture,aspect:canvas.height/canvas.width,text,bounds};atlases.set(key,atlas);rasterizations++;return atlas;
   }
-  function beginHeadline(seconds,age,style){
-    const field=sequence++%2===0?'track':'artist',value=field==='artist'?artist:title;
-    const words=value.split(' ').filter(Boolean),hold=Math.max(.30,Math.min(1.05,5.6/words.length));
-    headline={field,text:value,words,hold,duration:style==='film-strip'?Math.min(6.2,4.8+value.length*.025):Math.max(2.4,words.length*hold+.55)};
-    headlineBirth=seconds-age;lastHeadline=seconds;
+  function beginHeadline(seconds,age,style,beatId,period){
+    const variation=sequence%3,field=sequence++%2===0?'track':'artist',value=field==='artist'?artist:title;
+    const words=value.split(' ').filter(Boolean),duration=Math.min(period*7,Math.max(period*(style.startsWith('cinema')?6:5),words.length*.09+.2)),hold=(duration-.2)/words.length;
+    headline={field,text:value,words,hold,duration,variation};headlineBirth=seconds-age;lastHeadline=seconds;lastHeadlineBeat=beatId;
   }
   function setTrack(track){
     const nextArtist=track?(clean(track.artist)||'LOCAL AUDIO'):'',nextTitle=track?(clean(track.title)||'UNTITLED'):'';
     if(nextArtist===artist&&nextTitle===title)return false;
     artist=nextArtist;title=nextTitle;for(const atlas of atlases.values())atlas.texture.dispose();atlases.clear();
-    headlineBirth=lastHeadline=-Infinity;lastBeat=sequence=0;lastTime=null;headline=null;
+    headlineBirth=lastHeadline=-Infinity;lastBeat=sequence=0;lastHeadlineBeat=-Infinity;lastTime=null;headline=null;
     if(!track)return true;
     rasterize(false);return true;
   }
   function update(uniforms,seconds,size,ratio,preset,accent,response={},headlineStyle){
-    if(lastTime!==null&&seconds<lastTime||lastStyle!==headlineStyle){headlineBirth=lastHeadline=-Infinity;lastBeat=sequence=0;headline=null;}
+    if(lastTime!==null&&seconds<lastTime||lastStyle!==headlineStyle){headlineBirth=lastHeadline=-Infinity;lastBeat=sequence=0;lastHeadlineBeat=-Infinity;headline=null;}
     lastTime=seconds;lastStyle=headlineStyle;
     const accentId=response.beatId??response.kickId,accentAge=response.beatAge??response.kickAge,accentStrength=response.strength??response.kickStrength;
-    const ready=headlineStyle&&accentId&&accentId!==lastBeat&&accentAge<.12&&accentStrength>.78;
-    if(ready&&seconds-lastHeadline>=16.&&title)beginHeadline(seconds,accentAge,headlineStyle);
-    lastBeat=accentId??0;
+    const period=response.beatPeriod??(response.bpm?60/response.bpm:.5),stride=headlineStyle?.startsWith('cinema')?12:8;
+    const ready=headlineStyle&&accentId&&accentId!==lastBeat&&accentAge<Math.min(.22,period*.55)&&accentStrength>.12;
+    if(ready&&accentId-lastHeadlineBeat>=stride&&title){beginHeadline(seconds,accentAge,headlineStyle,accentId,period);lastBeat=accentId;}
     const phase=titlePhase(seconds);uniforms.titleTime.value=phase.phase;uniforms.titleVariation.value=phase.variation;
     const atlas=title?rasterize(size.y>size.x):null;
     uniforms.titleAtlas.value=atlas?.texture??empty;uniforms.titleAspect.value=atlas?.aspect??.1875;
@@ -181,7 +206,7 @@ export function createTrackTitles({createCanvas=()=>document.createElement('canv
     if(uniforms.headlineMode){
       const age=Math.min(100,seconds-headlineBirth),active=headline&&age<headline.duration;
       let current=null,previous=null,wordAge=0,reveal=1,letter=[0,1];
-      if(active&&headlineStyle==='film-strip')current=typeAtlas(headline.text);
+      if(active&&headlineStyle!=='type-stack')current=typeAtlas(headline.text,headlineStyle.startsWith('cinema'));
       if(active&&headlineStyle==='type-stack'){
         const index=Math.min(headline.words.length-1,Math.floor(age/headline.hold));wordAge=age-index*headline.hold;
         current=typeAtlas(headline.words[index]);previous=index?typeAtlas(headline.words[index-1]):null;
@@ -190,8 +215,8 @@ export function createTrackTitles({createCanvas=()=>document.createElement('canv
       }
       uniforms.headlineAtlas.value=current?.texture??empty;uniforms.headlineAspect.value=current?.aspect??.32;
       uniforms.previousHeadlineAtlas.value=previous?.texture??empty;uniforms.previousHeadlineAspect.value=previous?.aspect??.32;
-      uniforms.headlineMode.value=headlineStyle==='film-strip'?1:headlineStyle==='type-stack'?2:0;uniforms.headlineAge.value=age;uniforms.headlineDuration.value=headline?.duration??0;
-      uniforms.headlineWordAge.value=wordAge;uniforms.headlineReveal.value=reveal;uniforms.headlineLetter.value.fromArray(letter);uniforms.headlinePulse.value=response.pulse??0;
+      uniforms.headlineMode.value=({'film-strip':1,'type-stack':2,'cinema-glass':3,'cinema-outline':4,'cinema-shutter':5})[headlineStyle]??0;uniforms.headlineAge.value=age;uniforms.headlineDuration.value=headline?.duration??0;
+      uniforms.headlineVariant.value=headline?.variation??0;uniforms.headlineWordAge.value=wordAge;uniforms.headlineReveal.value=reveal;uniforms.headlineLetter.value.fromArray(letter);uniforms.headlinePulse.value=response.pulse??0;
     }
   }
   return {setTrack,update,get active(){return !!title;},audit:()=>({trackTitles:!!title,titleArtist:artist,titleTrack:title,titleCycleSeconds:TITLE_CYCLE,titlePositionFromTop:TITLE_POSITION,titleRasterizations:rasterizations,titlePortraitLines:atlases.get('portrait')?.lines??0,headlineStyle:lastStyle??null,headlineActive:!!headline&&lastTime-headlineBirth<headline.duration,headlineField:headline?.field??null,headlineText:headline?.text??null}),dispose(){for(const atlas of atlases.values())atlas.texture.dispose();atlases.clear();empty.dispose();}};

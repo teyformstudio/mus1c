@@ -99,10 +99,10 @@ test('cinema variants retain main depth, pigment grading, film texture and their
     model.state.musicEnergy=0;model.state.musicFeatures=undefined;presentation.setPreset(preset);presentation.render(0);
     const powers=[];for(let frame=1;frame<=15;frame++){model.state.musicEnergy=frame%6===2?.25:.09;model.state.musicFeatures=frame%6===2?{pulse:.9,beatId:frame,beatAge:.01,strength:.95}:{};presentation.render(frame*1000/30);powers.push(presentation.audit().windowIntensity);}
     const state=presentation.audit();assert(!state.manga);assert(state.depthOfField);assert.equal(state.surfaceSaturation,.5);assert.equal(state.focusDistance,.8);assert(state.filmGrain>0);assert.equal(renderer.filmDraws.at(-1).mode,mode);
-    assert.equal(state.musicAnimation,animation);assert.equal(state.musicInkDots,0);assert(state.organicMusic);assert(Math.max(...powers)>Math.min(...powers)*1.1);assert.equal(state.windowLight,preset===2?'morning':'evening');assert(camera.position.equals(pose));assert(camera.projectionMatrix.equals(projection));
+    assert.equal(state.musicAnimation,animation);assert(state.musicInkDots>0);assert(state.organicMusic);assert(Math.max(...powers)>Math.min(...powers)*1.1);assert.equal(state.windowLight,preset===2?'morning':'evening');assert(camera.position.equals(pose));assert(camera.projectionMatrix.equals(projection));
     presentation.setPreset(9);presentation.render(550);assert(presentation.audit().manga);assert(!presentation.audit().depthOfField);assert.equal(presentation.audit().surfaceSaturation,1);
   }
-  presentation.setPreset(0);presentation.render(600);assert.equal(presentation.audit().filmGrade,'main');assert(!presentation.audit().speakerInk);assert.equal(presentation.audit().musicAnimation,'practical-glow');assert.equal(presentation.audit().windowLight,null);assert.equal(presentation.audit().surfaceSaturation,.5);presentation.dispose();
+  presentation.setPreset(0);presentation.render(600);assert.equal(presentation.audit().filmGrade,'main');assert(presentation.audit().speakerInk);assert.equal(presentation.audit().musicAnimation,'practical-glow');assert.equal(presentation.audit().windowLight,null);assert.equal(presentation.audit().surfaceSaturation,.5);presentation.dispose();
 });
 
 test('titles render after the selected style on the export clock, and Matrix restores main surface pigments',()=>{

@@ -18,7 +18,7 @@ test('the hosted page is complete and its runtime and images are present without
   assert(menu.includes('role="dialog"')&&menu.includes('aria-modal="true"'));assert(/id="scene-menu"[^>]* hidden/.test(menu));
   assert(menu.includes('id="resume"'));assert(menu.includes('id="info"'));assert(menu.includes('id="project-info"'));
   const choices=menu.match(/<div id="presets-panel"[^>]*>([\s\S]*?)<\/div>/)[1];
-  assert.equal((choices.match(/<button /g)||[]).length,11);
+  assert.equal((choices.match(/<button /g)||[]).length,11);assert.deepEqual([...choices.matchAll(/<h3>(.*?)<\/h3>/g)].map(m=>m[1]),['Cinema','Animation','Digital']);assert.deepEqual([...choices.matchAll(/id="preset-(\d+)"/g)].map(m=>+m[1]),[0,2,5,6,7,1,3,4,8,9,10]);
   assert(choices.includes('id="preset-10"')&&choices.includes('Matrix · Digital Matter'));
   for(const [id,label]of [[1,'Dynamic · Electric Tangerine'],[2,'Cinema · Rose Daylight'],[3,'Dynamic · Acid Bloom'],[4,'Manga · Coral Daydream'],[5,'Cinema · Golden Hour'],[6,'Black &amp; White'],[7,'Sci-Fi · Teal &amp; Orange'],[8,'Manga · Violet Starlight'],[9,'Manga · Neon Tokyo']])assert(choices.includes(`id="preset-${id}"`)&&choices.includes(label));
   assert(!html.includes('id="entry-hint"'));assert(!html.includes('id="capture-status"'));assert(!html.includes('Click to explore'));

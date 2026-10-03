@@ -29,18 +29,18 @@ test('portrait titles wrap full track names into balanced lines, use safe margin
 test('kinetic type uses one metadata field, alternates artist and track, and leaves the normal caption clear between appearances',()=>{
   const draws=[],context={clearRect(){},measureText:text=>({width:text.length*125}),fillText(value){draws.push(value);}},titles=createTrackTitles({createCanvas:()=>({getContext:()=>context})}),u=THREE.UniformsUtils.clone(trackTitleShader.uniforms);
   titles.setTrack({artist:'ASTRA',title:'Midnight Signals'});
-  for(const [style,mode,size]of [['film-strip',1,new THREE.Vector2(1920,1080)],['type-stack',2,new THREE.Vector2(1080,1920)]]){
+  for(const [style,mode,size]of [['film-strip',1,new THREE.Vector2(1920,1080)],['type-stack',2,new THREE.Vector2(1080,1920)],['cinema-glass',3,new THREE.Vector2(1920,1080)],['cinema-outline',4,new THREE.Vector2(1080,1920)],['cinema-shutter',5,new THREE.Vector2(1920,1080)]]){
     let visible=0,starts=0,wasVisible=false,firstText=null,secondText=null,typed=false,previousWord=false;
     for(let i=0;i<900;i++){
       const t=i/30,beat=Math.floor(t*2),age=t-beat*.5;
       titles.update(u,t,size,1,mode===1?4:8,[1,.7,.3],{beatId:beat+1,beatAge:age,strength:.95},style);
       const active=u.headlineAge.value<u.headlineDuration.value;
-      if(active)visible++;if(active&&!wasVisible){starts++;if(starts===1)firstText=titles.audit().headlineText;else secondText=titles.audit().headlineText;}wasVisible=active;
+      if(active)visible++;if(active&&!wasVisible){starts++;if(starts===1)firstText=titles.audit().headlineText;else if(starts===2)secondText=titles.audit().headlineText;}wasVisible=active;
       assert.equal(u.headlineMode.value,mode);assert(Number.isFinite(u.headlineAge.value));
       if(active){assert(['artist','track'].includes(titles.audit().headlineField));assert(!u.headlineAtlas.value.name.includes('Music video titles'));
         typed ||= u.headlineReveal.value<.85;previousWord ||= u.previousHeadlineAtlas.value.name.includes('MIDNIGHT');}
     }
-    assert.equal(starts,2);assert(visible/900<.42,'kinetic typography remains occasional');assert.equal(firstText,'Midnight Signals');assert.equal(secondText,'ASTRA');
+    assert.equal(starts,mode>2?5:8);assert(visible/900<.70,'kinetic type leaves space between appearances');assert(visible/900>.42,'type appears frequently, on the beat');assert.equal(firstText,'Midnight Signals');assert.equal(secondText,'ASTRA');
     if(mode===2){assert(typed,'a word is typed letter by letter');assert(previousWord,'the next word pushes the previous word away');}
   }
   const before=titles.audit().titleRasterizations;

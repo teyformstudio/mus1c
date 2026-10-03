@@ -15,7 +15,7 @@ test('ink emerges from both real grilles, inherits recorder transforms and obeys
   assert(art.group.matrixWorld.equals(parent.matrixWorld));art.dispose();assert.equal(parent.children.length,0);
 });
 
-test('manga forms stay distinct; Matrix emits smooth digits from lava with no speaker strokes; film uses physical effects',()=>{
+test('manga forms stay distinct; Matrix emits smooth digits from lava with no speaker strokes; film has its own fine animated marks',()=>{
   const scene=new T.Scene(),parent=new T.Group(),lamp=new T.Group();scene.add(parent,lamp);
   const art=createMusicArt({parent,speakers:[{position:new T.Vector3(-.2,.08,.02),radius:.06},{position:new T.Vector3(.2,.08,.02),radius:.06}],lava:{parent:lamp,position:new T.Vector3(0,.35,0),radius:.02}});
   const shapes=new Set(),paths=new Set();
@@ -26,7 +26,7 @@ test('manga forms stay distinct; Matrix emits smooth digits from lava with no sp
   assert.equal(shapes.size,5);assert.equal(paths.size,5);
   art.setStyle(musicStyles[10]);art.update(0,{});art.update(.1,{pulse:1,beatId:1,beatAge:0,strength:1});art.update(.2,{pulse:.2,beatId:1,beatAge:.1,strength:1});
   assert(art.audit().musicInkDots>0);assert.equal(art.audit().musicInkStrokes,0);assert.equal(art.audit().musicInkLavaMarks,art.audit().musicInkDots);
-  for(const id of [0,2,5,6,7]){art.setStyle(musicStyles[id]);art.update(.3,{pulse:1,beatId:2,beatAge:0,strength:1});assert(!art.group.visible);assert(!art.audit().speakerInk);}
+  for(const id of [0,2,5,6,7]){art.setStyle(musicStyles[id]);art.update(.3,{pulse:1,beatId:2,beatAge:0,strength:1});art.update(.36,{pulse:.7,beatId:2,beatAge:.06,strength:1});assert(art.group.visible);assert(art.audit().speakerInk);}
   art.dispose();
 });
 
