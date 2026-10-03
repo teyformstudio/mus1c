@@ -1,3 +1,4 @@
+import {isCinemaPreset} from './art-presets.js';
 export const MAIN_SURFACE_SATURATION=.50;
 
 // Grade diffuse pigments before illumination. Coloured lamps, emissive lenses,
@@ -18,5 +19,5 @@ export function createSurfaceColour(scene,extras=[]){
     };
     const cacheKey=key.call(material);material.customProgramCacheKey=()=>cacheKey+'-diffuse-pigment-grade-v1';material.needsUpdate=true;
   }
-  return {setPreset:preset=>{uniform.value=preset===0?MAIN_SURFACE_SATURATION:1;},audit:()=>({surfaceSaturation:uniform.value,colouredLightPreserved:true,surfaceGradedMaterials:originals.size}),dispose(){for(const [material,{compile,key}]of originals){material.onBeforeCompile=compile;material.customProgramCacheKey=key;material.needsUpdate=true;}}};
+  return {setPreset:preset=>{uniform.value=preset===0||isCinemaPreset(preset)?MAIN_SURFACE_SATURATION:1;},audit:()=>({surfaceSaturation:uniform.value,colouredLightPreserved:true,surfaceGradedMaterials:originals.size}),dispose(){for(const [material,{compile,key}]of originals){material.onBeforeCompile=compile;material.customProgramCacheKey=key;material.needsUpdate=true;}}};
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 export const TITLE_CYCLE=5;
+export const TITLE_POSITION=2/3;
 const clean=value=>String(value??'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,240);
 export function titlePhase(seconds){
   const time=Math.max(0,Number(seconds)||0),cycle=Math.floor(time/TITLE_CYCLE);
@@ -10,18 +11,18 @@ export function titlePhase(seconds){
 // Cached atlases for each orientation; the GPU animates the ink and underline.
 // The pass is last in the camera canvas, so the same titles enter every MP4.
 export const trackTitleShader={
-  uniforms:{tDiffuse:{value:null},titleAtlas:{value:null},titleAspect:{value:.1875},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},titleTime:{value:0},titleVariation:{value:0},titleAccent:{value:new THREE.Vector3(1,.45,.63)}},
+  uniforms:{tDiffuse:{value:null},titleAtlas:{value:null},titleAspect:{value:.1875},titlePosition:{value:TITLE_POSITION},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},titleTime:{value:0},titleVariation:{value:0},titleAccent:{value:new THREE.Vector3(1,.45,.63)}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
     uniform sampler2D tDiffuse,titleAtlas;uniform vec2 resolution;
-    uniform float pixelRatio,titleTime,titleVariation,titleAspect;uniform vec3 titleAccent;varying vec2 vUv;
+    uniform float pixelRatio,titleTime,titleVariation,titleAspect,titlePosition;uniform vec3 titleAccent;varying vec2 vUv;
     float titleEase(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
     void main(){
       vec3 scene=texture2D(tDiffuse,vUv).rgb;
       vec2 screen=resolution/pixelRatio,point=gl_FragCoord.xy/pixelRatio;
       bool portrait=screen.y>screen.x;
       float scale=clamp(screen.y/1080.,.65,1.3),width=portrait?screen.x*.82:min(640.*scale,screen.x*.78),height=width*titleAspect;
-      vec2 origin=portrait?screen*vec2(.06,.09):vec2(max(22.,screen.x*.028),max(22.,screen.y*.048));
+      vec2 origin=vec2(portrait?screen.x*.06:max(22.,screen.x*.028),screen.y*(1.-titlePosition)-height*.5);
       vec2 p=(point-origin)/vec2(width,height);
       float entrance=titleEase(titleTime/.62),exit=titleEase((titleTime-4.10)/.68),opacity=entrance*(1.-exit);
       if(p.x<-.15||p.x>1.2||p.y<-.25||p.y>1.4||opacity<.001){gl_FragColor=vec4(scene,1.);return;}
@@ -94,5 +95,5 @@ export function createTrackTitles({createCanvas=()=>document.createElement('canv
     uniforms.resolution.value.copy(size);uniforms.pixelRatio.value=ratio;
     uniforms.titleAccent.value.fromArray(preset===6?[.82,.85,.84]:preset===10?[.36,.83,.58]:accent??[1,.45,.63]);
   }
-  return {setTrack,update,get active(){return !!title;},audit:()=>({trackTitles:!!title,titleArtist:artist,titleTrack:title,titleCycleSeconds:TITLE_CYCLE,titleRasterizations:rasterizations,titlePortraitLines:atlases.get('portrait')?.lines??0}),dispose(){for(const atlas of atlases.values())atlas.texture.dispose();atlases.clear();empty.dispose();}};
+  return {setTrack,update,get active(){return !!title;},audit:()=>({trackTitles:!!title,titleArtist:artist,titleTrack:title,titleCycleSeconds:TITLE_CYCLE,titlePositionFromTop:TITLE_POSITION,titleRasterizations:rasterizations,titlePortraitLines:atlases.get('portrait')?.lines??0}),dispose(){for(const atlas of atlases.values())atlas.texture.dispose();atlases.clear();empty.dispose();}};
 }

@@ -9,7 +9,7 @@ import {createRenderState} from './render-state.js';
 import {filmGrainUniforms,filmGrainGLSL,createFilmGrainTexture,updateFilmGrain} from './film-grain.js';
 import {finiteHDRGLSL,withFiniteHDRInput} from './shader-math.js';
 import {mangaShader,createMusicResponse} from './manga.js';
-import {artPresets,isArtPreset,PRESET_IDS} from './art-presets.js';
+import {artPresets,isMangaPreset,isCinemaPreset,PRESET_IDS} from './art-presets.js';
 import {createMusicArt} from './music-art.js';
 import {createTrackTitles,trackTitleShader} from './track-titles.js';
 import {createMatrixGlyphs,matrixShader} from './matrix.js';
@@ -18,10 +18,12 @@ import {displayHighlightsGLSL,highlightSettings} from './highlights.js';
 
 // Fixed camera-space focus plane, in metres. Every object obeys the same DOF.
 export const cinematicFocus=Object.freeze({distance:.8,halfRange:.08});
-const isPhotographic=preset=>preset===0||preset===6||preset===7;
+const isPhotographic=preset=>preset===0||preset===6||preset===7||isCinemaPreset(preset);
 
 const filmPresets=Object.freeze({
   0:Object.freeze({name:'main',saturation:1,gradeMode:0,grain:.021,grainPixel:1.1}),
+  2:Object.freeze({name:'neon-noir',saturation:.80,gradeMode:3,grain:.025,grainPixel:1.1}),
+  5:Object.freeze({name:'amber-thriller',saturation:.72,gradeMode:4,grain:.029,grainPixel:1.2}),
   6:Object.freeze({name:'black-and-white',saturation:.76,gradeMode:1,grain:.060,grainPixel:1.25}),
   7:Object.freeze({name:'teal-and-orange',saturation:.88,gradeMode:2,grain:.021,grainPixel:1.1})
 });
@@ -49,6 +51,22 @@ export const cinematicFinishShader={
       c+=c*(1.-c)*(c-.5)*.32;
       return c;
     }
+    vec3 genreGrade(vec3 c,bool noir){
+      float l=filmLuma(c),colourRange=1.-smoothstep(.70,.97,l);
+      float cool=smoothstep(.008,.14,c.b-c.r)*colourRange;
+      float warm=smoothstep(.012,.16,c.r-c.b)*colourRange;
+      // Continuous dye separation keeps textures, glass and practical highlights.
+      vec3 coolDye=noir?vec3(.32,1.00,1.66):vec3(.55,1.14,.86);
+      vec3 warmDye=noir?vec3(1.52,.72,.88):vec3(1.47,.97,.46);
+      c=mix(c,l*coolDye,cool*(noir?.72:.62));
+      c=mix(c,l*warmDye,warm*(noir?.56:.68));
+      float shadows=(1.-smoothstep(.10,.52,l))*smoothstep(0.,.075,l);
+      float middle=smoothstep(.12,.38,l)*(1.-smoothstep(.64,.88,l));
+      c+=(noir?vec3(-.010,-.003,.020):vec3(.010,.008,-.015))*shadows;
+      c+=(noir?vec3(.018,-.010,.018):vec3(.021,.009,-.018))*middle;
+      c+=c*(1.-c)*(c-.5)*(noir?.20:.13);
+      return max(c,vec3(0.));
+    }
     void main(){
       vec3 c=texture2D(tDiffuse,vUv).rgb;
       float l=dot(c,vec3(.2126,.7152,.0722));
@@ -59,7 +77,8 @@ export const cinematicFinishShader={
       c+=vec3(.0005,-.0003,.0015)*shadow+vec3(.0015,.0005,-.0005)*middle;
       c=mix(vec3(filmLuma(c)),c,saturation);
       if(gradeMode>.5&&gradeMode<1.5)c=vec3(filmLuma(c));
-      else if(gradeMode>1.5)c=tealOrange(c);
+      else if(gradeMode>1.5&&gradeMode<2.5)c=tealOrange(c);
+      else if(gradeMode>2.5)c=genreGrade(c,gradeMode<3.5);
       l=filmLuma(c);
       c+=c*(1.-c)*smoothstep(.35,.85,l)*musicPulse*.065;
       float edge=smoothstep(.23,.69,length((vUv-.5)*vec2(1.,.88)));
@@ -122,7 +141,7 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
     const output=new OutputPass();
     output.material.fragmentShader=withFiniteHDRInput(output.material.fragmentShader);
     const finish=new ShaderPass(cinematicFinishShader);finish.material.toneMapped=false;finish.enabled=isPhotographic(preset);
-    const manga=new ShaderPass(mangaShader);manga.material.toneMapped=false;manga.enabled=isArtPreset(preset);
+    const manga=new ShaderPass(mangaShader);manga.material.toneMapped=false;manga.enabled=isMangaPreset(preset);
     const glyphTexture=createMatrixGlyphs(),matrix=new ShaderPass(matrixShader);matrix.material.toneMapped=false;matrix.enabled=preset===10;matrix.uniforms.matrixGlyphs.value=glyphTexture;
     const titlePass=new ShaderPass(trackTitleShader);titlePass.material.toneMapped=false;titlePass.enabled=titles.active;
     finish.uniforms.grainMap.value=grainTexture;
@@ -153,7 +172,7 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
     return {composer,bokeh,bloom,manga,finish,matrix,titlePass,grainTexture,glyphTexture};
   }
   function setArtUniforms(){
-    const style=artPresets[preset];if(!pipeline||!style)return;
+    const style=artPresets[preset];if(!pipeline||!isMangaPreset(preset))return;
     const u=pipeline.manga.uniforms;
     for(let i=0;i<4;i++){u.coolPlates.value[i].fromArray(style.cool[i]);u.warmPlates.value[i].fromArray(style.warm[i]);}
     u.accentColour.value.fromArray(style.accent);u.screenSpacing.value=style.spacing;u.hatchAngle.value=style.angle;u.motionGain.value=style.gain;u.mangaStyle.value=preset;
@@ -161,7 +180,7 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
   function setPreset(value){
     const next=PRESET_IDS.includes(value)?value:0,changed=next!==preset;preset=next;surfaces.setPreset(preset);
     ink.setStyle(artPresets[preset]);preparedNow=null;
-    if(pipeline){pipeline.matrix.enabled=preset===10;pipeline.manga.enabled=isArtPreset(preset);pipeline.bokeh.enabled=pipeline.finish.enabled=isPhotographic(preset);setArtUniforms();}
+    if(pipeline){pipeline.matrix.enabled=preset===10;pipeline.manga.enabled=isMangaPreset(preset);pipeline.bokeh.enabled=pipeline.finish.enabled=isPhotographic(preset);setArtUniforms();}
     if(changed)onStyleChange?.();
   }
   function prepare(now=performance.now()){
@@ -176,7 +195,7 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
     if(width!==size.x||height!==size.y){width=size.x;height=size.y;pipeline.composer.setSize(width,height);}
     pipeline.bloom.strength=.085*(1.+response.energy*.12+response.pulse*(isPhotographic(preset)?.45:.80));
     if(pipeline.finish.enabled){const settings=filmPresets[preset],uniforms=pipeline.finish.uniforms;uniforms.time.value=now/1000;uniforms.grainPixel.value=settings.grainPixel*renderer.getPixelRatio();uniforms.grain.value=settings.grain;uniforms.saturation.value=settings.saturation;uniforms.gradeMode.value=settings.gradeMode;uniforms.musicPulse.value=response.pulse;updateFilmGrain(uniforms,now/1000);}
-    if(isArtPreset(preset)){
+    if(isMangaPreset(preset)){
       const uniforms=pipeline.manga.uniforms;
       uniforms.resolution.value.set(width,height);uniforms.pixelRatio.value=renderer.getPixelRatio();
       uniforms.musicTime.value=now/1000;uniforms.musicEnergy.value=response.energy;uniforms.musicPulse.value=response.pulse;
@@ -187,5 +206,5 @@ export function createCinematicRenderer({renderer,scene,camera,model,config,onSt
     if(titles.active)titles.update(pipeline.titlePass.uniforms,now/1000,size,renderer.getPixelRatio(),preset,artPresets[preset]?.accent);
     pipeline.composer.render(0);
   }
-  return {setPreset,setTrack:titles.setTrack,prepare,render,get preset(){return preset;},audit:()=>({visualPreset:preset,cinematic:true,cartoon:false,cartoonShapes:false,dreamPaint:false,paintStyle:null,matrix:preset===10,manga:isArtPreset(preset),mangaStyle:artPresets[preset]?.slug??null,musicReactive:true,...ink.audit(),...surfaces.audit(),...titles.audit(),highlightCurve:'open-whites',highlightKnee:highlightSettings.knee,highlightStrength:highlightSettings.strength,depthOfField:isPhotographic(preset),filmGrade:isPhotographic(preset)?filmPresets[preset].name:null,filmSaturation:filmPresets[preset]?.saturation??null,filmGrain:filmPresets[preset]?.grain??0,grainTextureBytes:pipeline?.grainTexture.image.data.byteLength??0,focusMode:'fixed',focusDistance:cinematicFocus.distance,focusHalfRange:cinematicFocus.halfRange,recorderSharpMask:false,postProcessingPixels:width*height,bloomStrength:pipeline?.bloom.strength??.085}),dispose(){ink.dispose();titles.dispose();surfaces.dispose();if(pipeline){for(const pass of pipeline.composer.passes)pass.dispose?.();pipeline.composer.dispose();pipeline.grainTexture.dispose();pipeline.glyphTexture.dispose();}pipeline=null;}};
+  return {setPreset,setTrack:titles.setTrack,prepare,render,get preset(){return preset;},audit:()=>({visualPreset:preset,cinematic:true,cartoon:false,cartoonShapes:false,dreamPaint:false,paintStyle:null,matrix:preset===10,manga:isMangaPreset(preset),mangaStyle:isMangaPreset(preset)?artPresets[preset].slug:null,musicReactive:true,...ink.audit(),...surfaces.audit(),...titles.audit(),highlightCurve:'open-whites',highlightKnee:highlightSettings.knee,highlightStrength:highlightSettings.strength,depthOfField:isPhotographic(preset),filmGrade:isPhotographic(preset)?filmPresets[preset].name:null,filmSaturation:filmPresets[preset]?.saturation??null,filmGrain:filmPresets[preset]?.grain??0,grainTextureBytes:pipeline?.grainTexture.image.data.byteLength??0,focusMode:'fixed',focusDistance:cinematicFocus.distance,focusHalfRange:cinematicFocus.halfRange,recorderSharpMask:false,postProcessingPixels:width*height,bloomStrength:pipeline?.bloom.strength??.085}),dispose(){ink.dispose();titles.dispose();surfaces.dispose();if(pipeline){for(const pass of pipeline.composer.passes)pass.dispose?.();pipeline.composer.dispose();pipeline.grainTexture.dispose();pipeline.glyphTexture.dispose();}pipeline=null;}};
 }

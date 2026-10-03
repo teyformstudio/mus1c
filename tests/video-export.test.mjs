@@ -27,8 +27,8 @@ test('canceling or a failed encoder does not download an incomplete movie, and a
   for(const fail of [true,false]){const f=fixture({fail});const pending=f.exporter.start({route:f.route,choice:30,preset:0,frameCount:4});if(!fail)f.exporter.cancel();const result=await pending;assert.equal(result,null);assert(!f.exporter.active);assert(!f.states.some(value=>value.phase==='complete'));if(fail){assert(f.calls.includes('cancel-encoder'));assert(f.calls.includes('close-capture'));assert.deepEqual(f.calls.at(-2),['restore',true]);}}
 });
 
-test('all manga palettes retain their identity in the MP4 export',async()=>{
-  for(const [preset,name]of [[1,'electric-tangerine'],[2,'ultraviolet'],[3,'acid-bloom'],[4,'cherry-wave'],[5,'peach-orbit'],[8,'rose-chrome'],[9,'neon-tokyo']]){const f=fixture(),result=await f.exporter.start({route:f.route,choice:'full',preset,frameCount:4});assert.equal(result.filename,`mus1c-manga-${name}-full.mp4`);assert(f.calls.includes('finish'));}
+test('all artistic and cinema styles retain their identity in the MP4 export',async()=>{
+  for(const [preset,name]of [[1,'manga-electric-tangerine'],[2,'cinema-neon-noir'],[3,'manga-acid-bloom'],[4,'manga-cherry-wave'],[5,'cinema-amber-thriller'],[8,'manga-rose-chrome'],[9,'manga-neon-tokyo']]){const f=fixture(),result=await f.exporter.start({route:f.route,choice:'full',preset,frameCount:4});assert.equal(result.filename,`mus1c-${name}-full.mp4`);assert(f.calls.includes('finish'));}
 });
 test('portrait export renders every frame at native 1080 × 1920 and preserves the chosen style and audio timeline',async()=>{
   const f=fixture(),result=await f.exporter.start({route:f.route,choice:'full',preset:10,frameCount:4,format:'portrait'});

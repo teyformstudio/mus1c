@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {createCinematicRenderer} from '../src/cinematic.js';
-import {artPresets,isArtPreset} from '../src/art-presets.js';
+import {artPresets,isMangaPreset,isCinemaPreset} from '../src/art-presets.js';
 import {installDOM} from './support.mjs';
 
 function recordingRenderer(scene){
@@ -50,18 +50,19 @@ test('all eleven presets respond to musical dynamics, restore their quiet view a
     model.state.musicEnergy=.25;presentation.render(now+1000/30);
     assert(presentation.audit().bloomStrength>.085&&presentation.audit().bloomStrength<.17);
     assert(renderer.musicDraws.at(-1).pulse>0,`preset ${preset} receives a musical accent`);
-    if(isArtPreset(preset)){assert(presentation.audit().manga);assert.equal(renderer.musicDraws.at(-1).style,preset);assert(!presentation.audit().depthOfField);}
+    if(isMangaPreset(preset)){assert(presentation.audit().manga);assert.equal(renderer.musicDraws.at(-1).style,preset);assert(!presentation.audit().depthOfField);}
+    if(isCinemaPreset(preset)){assert(!presentation.audit().manga);assert(presentation.audit().depthOfField);assert.equal(presentation.audit().surfaceSaturation,.5);}
     assert(camera.position.equals(position)&&camera.projectionMatrix.equals(projection));assert.equal(presentation.audit().focusDistance,.8);
   }
   model.state.musicEnergy=0;presentation.setPreset(0);presentation.render(now+2000);
   assert(!presentation.audit().manga);assert(presentation.audit().depthOfField);assert.equal(presentation.audit().bloomStrength,.085);presentation.dispose();
 });
 
-test('all artistic palettes reuse the Neon Tokyo pass and restore the main lens without moving the camera',()=>{
+test('all manga palettes reuse the Neon Tokyo pass and restore the main lens without moving the camera',()=>{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,4/3,.005,12),renderer=recordingRenderer(scene);
   const presentation=createCinematicRenderer({renderer,scene,camera}),pose=camera.position.clone();
   presentation.render(0);assert.equal(renderer.finishDraws.length,1);
-  for(const preset of [1,2,3,4,5,8,9,1,9]){
+  for(const preset of [1,3,4,8,9,1,9]){
     presentation.setPreset(preset);presentation.render(1000+preset);
     assert(presentation.audit().manga);assert.equal(presentation.audit().mangaStyle,artPresets[preset].slug);
     assert(!presentation.audit().depthOfField);assert(!presentation.audit().dreamPaint);assert(!presentation.audit().cartoonShapes);
@@ -84,10 +85,24 @@ test('photographic grades reuse the main lens and restore their own grain after 
     assert(camera.position.equals(pose));assert(camera.projectionMatrix.equals(projection));
     presentation.setPreset(1);presentation.render(1001);
     assert.equal(renderer.filmDraws.length,renderer.focusDraws.length);
-    presentation.setPreset(5);presentation.render(1002);assert.equal(renderer.musicDraws.at(-1).style,5);
+    presentation.setPreset(4);presentation.render(1002);assert.equal(renderer.musicDraws.at(-1).style,4);
   }
   assert.equal(renderer.focusDraws.length,5);assert(renderer.focusDraws.every(value=>value===.8));
   assert.equal(renderer.dreamMaterials.size,0);presentation.dispose();
+});
+
+test('cinema variants retain main depth, pigment grading, film texture and their distinct active musical animations',()=>{
+  const scene=new T.Scene(),parent=new T.Group(),lamp=new T.Group();scene.add(parent,lamp);const camera=new T.PerspectiveCamera(35,16/9),renderer=recordingRenderer(scene);
+  const model={hero:parent,state:{musicEnergy:0},musicEmitters:[{position:new T.Vector3(0,.1,0),radius:.06}],organic:{musicEmitter:{parent:lamp,position:new T.Vector3(0,.35,0),radius:.02}}};
+  const presentation=createCinematicRenderer({renderer,scene,camera,model}),pose=camera.position.clone(),projection=camera.projectionMatrix.clone();
+  for(const [preset,mode,animation]of [[2,3,'orbital-glyphs'],[5,4,'ribbon-orbit']]){
+    model.state.musicEnergy=0;presentation.setPreset(preset);presentation.render(0);
+    for(let frame=1;frame<=15;frame++){model.state.musicEnergy=frame%6===2?.25:.09;presentation.render(frame*1000/30);}
+    const state=presentation.audit();assert(!state.manga);assert(state.depthOfField);assert.equal(state.surfaceSaturation,.5);assert.equal(state.focusDistance,.8);assert(state.filmGrain>0);assert.equal(renderer.filmDraws.at(-1).mode,mode);
+    assert.equal(state.musicArtStyle,animation);assert(state.musicInkDots>0);assert(state.musicInkStrokes>0);assert(state.musicInkLavaMarks>0);assert(camera.position.equals(pose));assert(camera.projectionMatrix.equals(projection));
+    presentation.setPreset(9);presentation.render(550);assert(presentation.audit().manga);assert(!presentation.audit().depthOfField);assert.equal(presentation.audit().surfaceSaturation,1);
+  }
+  presentation.setPreset(0);presentation.render(600);assert.equal(presentation.audit().filmGrade,'main');assert(!presentation.audit().speakerInk);assert.equal(presentation.audit().surfaceSaturation,.5);presentation.dispose();
 });
 
 test('titles render after the selected style on the export clock, and Matrix restores main surface pigments',()=>{
