@@ -74,8 +74,8 @@ export const mangaShader={
     }`
 };
 
-// Loudness only controls a subtle continuous envelope. Accents come exclusively
-// from the analysed percussion timeline shared by playback and MP4 export.
+// Loudness controls only a subtle envelope. The phase-locked clock supplies the
+// musical pulse, with a separate kick-presence gate, in playback and MP4 alike.
 export function createMusicResponse(){
   let last=null,energy=0;
   return (seconds,rms,features={})=>{

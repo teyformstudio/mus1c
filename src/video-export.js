@@ -61,7 +61,7 @@ export function createVideoExporter({renderer,cameraRig,loop,sound,model,onState
           check();const seconds=index/fps,frameDuration=Math.min(1/fps,duration-seconds),frame=route.sample(seconds);
           const gain=clipFadeGain(seconds,duration,5),rms=(level.rms?.(seconds)??level(seconds)/12)*gain,vu=level.rms?Math.min(1,rms*12):level(seconds)*gain;
           const features=music?.sample(seconds);
-          cameraRig.applyFrame(frame);capture.render(seconds,vu,rms,features?{...features,pulse:features.pulse*gain,strength:features.strength*gain,impactStrength:features.impactStrength*gain}:undefined);
+          cameraRig.applyFrame(frame);capture.render(seconds,vu,rms,features?{...features,pulse:features.pulse*gain,strength:features.strength*gain,kickActivity:features.kickActivity*gain,kickPulse:features.kickPulse*gain,kickStrength:features.kickStrength*gain}:undefined);
           // Capture before yielding: WebGL's default buffer may be discarded
           // after the browser composites this task.
           const videoPromise=encoder.addVideo(seconds,frameDuration);

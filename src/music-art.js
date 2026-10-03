@@ -96,16 +96,16 @@ export function createMusicArt({parent,speakers=[],lava,extras=[]}={}){
     const mesh=new THREE.Mesh(shape,material);mesh.name='Musical drawn form';mesh.frustumCulled=false;mesh.visible=false;group.add(mesh);
     strokes.push({mesh,p,tangent,birth:-Infinity,power:0,source:0,origin:new THREE.Vector3()});
   }
-  let enabled=false,last=null,serial=0,cursor=0,strokeCursor=0,lastBeatId=0,previousPulse=0,lastBeat=-Infinity,activeDots=0,activeStrokes=0,lavaMarks=0,gain=1,kind='ink-trails',form=inkForms[kind];
+  let enabled=false,last=null,serial=0,cursor=0,strokeCursor=0,lastBeatId=0,lastActivationId=0,previousPulse=0,lastBeat=-Infinity,activeDots=0,activeStrokes=0,lavaMarks=0,gain=1,kind='ink-trails',form=inkForms[kind];
   const point=new Float64Array(3),offset=new Float64Array(3),target=new Float64Array(3);
   function reset(){
     births.fill(-Infinity);alphas.fill(0);positions.fill(0);sizes.fill(0);spins.fill(0);seeds.fill(0);geometry.attributes.inkAlpha.needsUpdate=true;
     for(const s of strokes){s.birth=-Infinity;s.mesh.visible=false;s.mesh.scale.setScalar(1);s.mesh.rotation.set(0,0,0);}
-    last=null;serial=cursor=strokeCursor=lastBeatId=previousPulse=activeDots=activeStrokes=lavaMarks=0;lastBeat=-Infinity;group.visible=false;
+    last=null;serial=cursor=strokeCursor=lastBeatId=lastActivationId=previousPulse=activeDots=activeStrokes=lavaMarks=0;lastBeat=-Infinity;group.visible=false;
   }
   function setStyle(style){
     const next=style?.animation??'ink-trails';if(next!==kind)reset();kind=next;form=inkForms[kind]??inkForms['ink-trails'];
-    enabled=!!style&&!!parent&&emitters.length>0;gain=style?.gain??1;
+    enabled=!!inkForms[next]&&!!style&&!!parent&&emitters.length>0;gain=style?.gain??1;
     if(!enabled){reset();return;}
     const accent=style.accent;
     if(kind==='ink-trails')dotsMaterial.uniforms.accentColour.value.setRGB(1.,.25+accent[1]*.10,.59+accent[2]*.12,THREE.SRGBColorSpace);
@@ -140,16 +140,17 @@ export function createMusicArt({parent,speakers=[],lava,extras=[]}={}){
       spawnDot(seconds,power,source,target);
     }
   }
-  function update(seconds,{energy=0,pulse=0,beatId=0,beatAge=0,strength=0}={},screenHeight=1080){
+  function update(seconds,{energy=0,pulse=0,beatId=0,beatAge=0,strength=0,activationId=0,activationAge=Infinity,kickStrength=0}={},screenHeight=1080){
     if(!enabled)return;
     if(last!==null&&(seconds<last||seconds-last>.5))reset();
     last=seconds;
     const beat=THREE.MathUtils.clamp(pulse*gain,0,1);
-    const fresh=beatId?beatId!==lastBeatId&&beatAge<.12:beat>.55&&beat>previousPulse+.06;
-    if(fresh&&Math.max(strength,beat)>.54&&seconds-lastBeat>.07){
-      const birth=seconds-Math.max(0,beatAge),power=Math.max(.55,strength,beat);lastBeat=seconds;lastBeatId=beatId;
-      for(let i=0;i<Math.round((12+power*22)*form.burst);i++)spawnDot(birth,power);
-      const strokeCount=['sonic-rays','ink-bloom'].includes(kind)?3:['ribbon-orbit','chrome-constellation','sun-prisms','holo-scan'].includes(kind)?1:2;
+    const kickoff=activationId!==lastActivationId&&activationAge<.12;
+    const fresh=kickoff||(beatId?beatId!==lastBeatId&&beatAge<.12:beat>.55&&beat>previousPulse+.06);
+    if(fresh&&Math.max(strength,beat,kickoff?kickStrength:0)>.015&&seconds-lastBeat>.07){
+      const birth=seconds-Math.max(0,kickoff?activationAge:beatAge),power=Math.max(.03,strength,beat,kickoff?kickStrength:0);lastBeat=seconds;lastBeatId=beatId;lastActivationId=activationId;
+      for(let i=0;i<Math.max(1,Math.round((2+power*30)*form.burst));i++)spawnDot(birth,power);
+      const strokeCount=form.strokes??(power<.3?(beatId%4===0?1:0):['sonic-rays','ink-bloom'].includes(kind)?3:['ribbon-orbit','chrome-constellation','sun-prisms','holo-scan'].includes(kind)?1:2);
       for(let i=0;i<strokeCount;i++)spawnStroke(birth,power);
     }
     previousPulse=beat;activeDots=activeStrokes=lavaMarks=0;
@@ -162,12 +163,12 @@ export function createMusicArt({parent,speakers=[],lava,extras=[]}={}){
       }
       sizes[i]=(.0038+.0047*hash(seed+7))*(.55+.45*power)*(1.-age/life*.32)*form.size;
       spins[i]=kind==='ink-trails'?0:hash(seed)*Math.PI*2+age*(kind==='ripple-hearts'?.25:.75)*(hash(seed+3)<.5?-1:1);
-      alphas[i]=smooth(age/.065)*(1.-smooth((age/life-.55)/.45))*.91;activeDots++;if(sourceIds[i]===lavaIndex)lavaMarks++;
+      alphas[i]=smooth(age/.065)*(1.-smooth((age/life-.55)/.45))*(.06+.85*power);activeDots++;if(sourceIds[i]===lavaIndex)lavaMarks++;
     }
     for(const s of strokes){
       const age=seconds-s.birth,life=(1.5+s.power*.45)*form.life;s.mesh.visible=age>=0&&age<life;if(!s.mesh.visible)continue;
       const u=s.mesh.material.uniforms;
-      u.inkStart.value=THREE.MathUtils.clamp((age-life*.43)/(life*.45),0,1);u.inkEnd.value=THREE.MathUtils.clamp(age/(.55*form.life),0,1);u.inkAlpha.value=(.52+s.power*.40)*(1.-smooth((age/life-.68)/.32));
+      u.inkStart.value=THREE.MathUtils.clamp((age-life*.43)/(life*.45),0,1);u.inkEnd.value=THREE.MathUtils.clamp(age/(.55*form.life),0,1);u.inkAlpha.value=(.06+s.power*.86)*(1.-smooth((age/life-.68)/.32));
       if(kind==='ripple-hearts'||kind==='speaker-rings'){s.mesh.scale.setScalar(1.+age*(kind==='speaker-rings'?1.6:.95));s.mesh.position.copy(s.origin);s.mesh.position.z+=age*.060;}
       else if(kind==='ink-bloom'){s.mesh.scale.setScalar(.42+.88*smooth(age/.7));s.mesh.position.copy(s.origin);s.mesh.position.y+=age*.025;s.mesh.rotation.z=age*.12;}
       else if(kind==='orbital-glyphs'||kind==='ribbon-orbit'){s.mesh.position.copy(s.origin);s.mesh.position.y+=age*.028;s.mesh.rotation.y=age*(kind==='ribbon-orbit'?.23:.60);}

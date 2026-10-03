@@ -3,6 +3,7 @@
     "@mediabunny/aac-encoder": "1.61.0",
     "esbuild": "^0.25.10",
     "mediabunny": "1.61.0",
+    "music-tempo": "1.0.3",
     "three": "^0.180.0"
   },
   "devDependencies": {

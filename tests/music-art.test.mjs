@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import * as T from 'three';
-import {createMusicArt} from '../src/music-art.js';import {artPresets,musicStyles} from '../src/art-presets.js';
+import {createMusicArt} from '../src/music-art.js';import {artPresets,musicStyles,isMangaPreset} from '../src/art-presets.js';
 
 function fixture(){const parent=new T.Group();parent.position.set(.8,.12,-.2);parent.rotation.y=-.13;const speakers=[-.207,.207].map(x=>({position:new T.Vector3(x,.078,.020),radius:.060}));const art=createMusicArt({parent,speakers});art.setStyle(artPresets[9]);return {parent,speakers,art};}
 function snapshot(art){return {dots:Array.from(art.dots.geometry.attributes.position.array),alphas:Array.from(art.dots.geometry.attributes.inkAlpha.array),strokes:art.strokes.map(s=>({visible:s.mesh.visible,positions:Array.from(s.p),start:s.mesh.material.uniforms.inkStart.value,end:s.mesh.material.uniforms.inkEnd.value})),audit:art.audit()};}
@@ -15,20 +15,19 @@ test('ink emerges from both real grilles, inherits recorder transforms and obeys
   assert(art.group.matrixWorld.equals(parent.matrixWorld));art.dispose();assert.equal(parent.children.length,0);
 });
 
-test('all eleven styles have different music forms, appear only on strong attacks and use their own real object emitters',()=>{
-  const scene=new T.Scene(),parent=new T.Group(),lamp=new T.Group(),coffee=new T.Group(),display=new T.Group(),desk=new T.Group();scene.add(parent,lamp,coffee,display,desk);
-  parent.position.x=.3;coffee.position.set(.8,0,.15);display.position.set(.8,.1,-.2);desk.position.set(.3,0,.25);
-  const extras=[{kind:'coffee',parent:coffee,position:new T.Vector3(0,.08,0),radius:.027},{kind:'display',parent:display,position:new T.Vector3(),radius:.1},{kind:'desk',parent:desk,position:new T.Vector3(),radius:.06}];
-  const art=createMusicArt({parent,speakers:[{position:new T.Vector3(-.2,.08,.02),radius:.06},{position:new T.Vector3(.2,.08,.02),radius:.06}],lava:{parent:lamp,position:new T.Vector3(0,.35,0),radius:.02},extras});
+test('manga forms stay distinct; Matrix emits smooth digits from lava with no speaker strokes; film uses physical effects',()=>{
+  const scene=new T.Scene(),parent=new T.Group(),lamp=new T.Group();scene.add(parent,lamp);
+  const art=createMusicArt({parent,speakers:[{position:new T.Vector3(-.2,.08,.02),radius:.06},{position:new T.Vector3(.2,.08,.02),radius:.06}],lava:{parent:lamp,position:new T.Vector3(0,.35,0),radius:.02}});
   const shapes=new Set(),paths=new Set();
-  for(const [id,style]of Object.entries(musicStyles)){
-    art.setStyle(style);for(let i=0;i<30;i++)art.update(i/30,{energy:1,pulse:.12});assert(!art.group.visible,'held loudness has no drawn emissions');
-    art.update(1,{energy:.8,pulse:.9,beatId:1,beatAge:.01,strength:.95});art.update(1.1,{energy:.8,pulse:.25,beatId:1,beatAge:.11,strength:.95});assert(art.group.visible,`style ${id} has a visible beat animation`);
-    const stroke=art.strokes.find(s=>s.mesh.visible);assert(stroke);shapes.add(art.dots.material.uniforms.inkShape.value);paths.add(JSON.stringify([...stroke.p]));
-    if(id==='2')assert.equal(art.emitters[stroke.source].kind,'coffee');if(id==='6')assert.equal(art.emitters[stroke.source].kind,'desk');if(id==='7')assert.equal(art.emitters[stroke.source].kind,'display');
-    art.reset();
+  for(const id of [1,3,4,8,9]){
+    art.setStyle(musicStyles[id]);art.update(0,{});art.update(.1,{pulse:.9,beatId:1,beatAge:.01,strength:1});art.update(.2,{pulse:.2,beatId:1,beatAge:.11,strength:1});
+    const stroke=art.strokes.find(s=>s.mesh.visible);assert(stroke);shapes.add(art.dots.material.uniforms.inkShape.value);paths.add(JSON.stringify([...stroke.p]));art.reset();
   }
-  assert.equal(shapes.size,11);assert.equal(paths.size,11);art.dispose();
+  assert.equal(shapes.size,5);assert.equal(paths.size,5);
+  art.setStyle(musicStyles[10]);art.update(0,{});art.update(.1,{pulse:1,beatId:1,beatAge:0,strength:1});art.update(.2,{pulse:.2,beatId:1,beatAge:.1,strength:1});
+  assert(art.audit().musicInkDots>0);assert.equal(art.audit().musicInkStrokes,0);assert.equal(art.audit().musicInkLavaMarks,art.audit().musicInkDots);
+  for(const id of [0,2,5,6,7]){art.setStyle(musicStyles[id]);art.update(.3,{pulse:1,beatId:2,beatAge:0,strength:1});assert(!art.group.visible);assert(!art.audit().speakerInk);}
+  art.dispose();
 });
 
 test('music marks replay exactly on the export timeline and remain bounded through long music',()=>{
@@ -42,16 +41,16 @@ test('quiet music clears the ink naturally and photographic styles release every
   const {art}=fixture();for(let i=0;i<10;i++)art.update(i/30,{energy:.65,pulse:i===2?.8:.06});assert(art.group.visible);
   for(let i=10;i<100;i++)art.update(i/30,{energy:0,pulse:0});assert(!art.group.visible);assert.equal(art.audit().musicInkDots,0);assert.equal(art.audit().musicInkStrokes,0);
   art.setStyle(undefined);art.update(4,{energy:1,pulse:1});assert(!art.audit().speakerInk);assert(!art.group.visible);
-  for(const style of Object.values(artPresets)){art.setStyle(style);art.update(0,{energy:.7,pulse:0});art.update(.033,{energy:.7,pulse:.8});assert(art.audit().speakerInk);assert(art.group.visible);}
+  for(const style of Object.entries(artPresets).filter(([id])=>isMangaPreset(+id)).map(([,style])=>style)){art.setStyle(style);art.update(0,{energy:.7,pulse:0});art.update(.033,{energy:.7,pulse:.8});assert(art.audit().speakerInk);assert(art.group.visible);}
   art.dispose();
 });
 
-test('seven styles have distinct mark shapes, trajectories and forms, and lamp effects follow the real cap',()=>{
+test('five manga styles have distinct mark shapes, trajectories and forms, and lamp effects follow the real cap',()=>{
   const scene=new T.Scene(),parent=new T.Group(),lamp=new T.Group();parent.position.set(.23,0,0);parent.rotation.y=.19;lamp.position.set(-.22,0,-.15);scene.add(parent,lamp);scene.updateMatrixWorld(true);
   const speakers=[-.207,.207].map(x=>({position:new T.Vector3(x,.078,.020),radius:.060})),lava={parent:lamp,position:new T.Vector3(0,.35,.005),radius:.018},art=createMusicArt({parent,speakers,lava});
   const expected=parent.worldToLocal(lamp.localToWorld(lava.position.clone()));assert(art.emitters[2].position.distanceTo(expected)<1e-12);
   const shapes=new Set(),paths=new Set();
-  for(const style of Object.values(artPresets)){
+  for(const style of Object.entries(artPresets).filter(([id])=>isMangaPreset(+id)).map(([,style])=>style)){
     art.setStyle(style);art.update(0,{energy:0,pulse:0});for(let f=1;f<=15;f++)art.update(f/30,{energy:.72,pulse:f===2?.85:.04});
     const a=art.audit();assert.equal(a.musicArtStyle,style.animation);assert(a.musicInkDots>0&&a.musicInkStrokes>0);shapes.add(art.dots.material.uniforms.inkShape.value);
     paths.add(JSON.stringify(Array.from(art.strokes.find(s=>s.mesh.visible).p).map(x=>Math.round(x*10000))));
@@ -59,6 +58,6 @@ test('seven styles have distinct mark shapes, trajectories and forms, and lamp e
     const original=Array.from(art.dots.geometry.attributes.position.array);art.update(.7,{energy:.72,pulse:.04});assert.notDeepEqual(Array.from(art.dots.geometry.attributes.position.array),original);
     assert(art.dots.geometry.attributes.position.array.every(Number.isFinite));assert(art.strokes.every(s=>s.p.every(Number.isFinite)));
   }
-  assert.equal(shapes.size,7);assert.equal(paths.size,7);
+  assert.equal(shapes.size,5);assert.equal(paths.size,5);
   art.setStyle(artPresets[9]);art.update(0,{energy:.72,pulse:0});art.update(.2,{energy:.72,pulse:.8});for(const s of art.strokes)assert.equal(s.mesh.rotation.x+s.mesh.rotation.y+s.mesh.rotation.z,0,'switching styles clears orbital transforms');art.dispose();
 });

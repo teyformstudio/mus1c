@@ -16,6 +16,7 @@ import {createLavaGlow} from '../src/lava-glow.js';
 import {lavaMaterials} from '../src/lava-materials.js';
 import {installDOM} from './support.mjs';
 import {buildRoom} from '../src/room.js';
+import {buildCoffee} from '../src/coffee.js';
 import {geometryTools} from '../src/geometry.js';
 import {createReferenceCamera} from '../src/camera.js';
 import config from '../src/calibration.json' with {type:'json'};
@@ -34,13 +35,16 @@ test('all postprocessing programs compile and link with Three.js generated decla
     ['output',{...OutputShader,defines:{ACES_FILMIC_TONE_MAPPING:1,SRGB_TRANSFER:1},fragmentShader:withFiniteHDRInput(OutputShader.fragmentShader)},{isRawShaderMaterial:true}]];
   installDOM();const materials=makeMaterials(),lacquer=installLacquerReflections(materials.wood);
   createSurfaceColour(new Scene(),[...Object.values(materials),lacquer.reflectionPassMaterial]);
-  const api=geometryTools({scene:new Scene(),refCamera:createReferenceCamera(config),config,mat:materials});api.roomYaw=config.roomYaw;buildRoom(api);
+  const api=geometryTools({scene:new Scene(),refCamera:createReferenceCamera(config),config,mat:materials});api.roomYaw=config.roomYaw;buildRoom(api);buildCoffee(api,api.V(.8,0,.2),api.assembly);
   const surfaceParameters={shaderType:'MeshPhysicalMaterial',numDirLights:1,numPointLights:2,numSpotLights:1,numRectAreaLights:1,numHemiLights:1,
     numSpotLightShadows:1,shadowMapEnabled:true,shadowMapType:PCFShadowMap,doubleSided:true,clearcoat:true};
   for(const [name,material]of [['wood',materials.wood],['mirror_wood',lacquer.reflectionPassMaterial],['deck_glass',materials.deckGlass],['case_plastic',materials.clear],['dark_right_wall',materials.wall]]){
     const shader={defines:material.defines,uniforms:{...ShaderLib.physical.uniforms},vertexShader:ShaderLib.physical.vertexShader,fragmentShader:ShaderLib.physical.fragmentShader};
     material.onBeforeCompile(shader);shaders.push([name,shader,surfaceParameters]);
   }
+  const coffee=api.all.find(o=>o.name==='Dark coffee surface recessed below the rim').material;
+  const coffeeShader={uniforms:{...ShaderLib.physical.uniforms},vertexShader:ShaderLib.physical.vertexShader,fragmentShader:ShaderLib.physical.fragmentShader};coffee.onBeforeCompile(coffeeShader);shaders.push(['coffee_ripples',coffeeShader,surfaceParameters]);
+  shaders.push(['music_steam',api.coffeeSteamMaterials[0]]);
   const lava=lavaMaterials(.1,.3,.04,materials.chrome),glow=createLavaGlow(.1,.2);
   for(const [name,material]of [['lava_wax',lava.wax],['lava_liquid',lava.liquid],['lava_pool',lava.pool],['lava_glow',glow.material]])shaders.push([name,material]);
   const metalShader={uniforms:{...ShaderLib.standard.uniforms},vertexShader:ShaderLib.standard.vertexShader,fragmentShader:ShaderLib.standard.fragmentShader};

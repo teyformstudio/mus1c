@@ -1,10 +1,11 @@
 // Read-only, local analysis. Frequency-max filtering follows the SuperFlux
-// principle (Böck / Widmer); tempo is estimated from onset autocorrelation.
-// Actual accents stay off-grid: a broken rhythm is never quantized to the BPM.
+// principle (Böck / Widmer). BeatRoot evaluates tempo and phase hypotheses;
+// the animation clock is independent from the actual, possibly off-grid kicks.
+import {trackBeatClock} from './beat-clock.js';
 const RATE=12000,FFT=1024,HOP=128;
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 const percentile=(values,q)=>{const a=Array.from(values).sort((x,y)=>x-y);return a.length?a[Math.min(a.length-1,Math.floor(q*(a.length-1)))]:0;};
-export const quietMusic=Object.freeze({pulse:0,beatId:0,beatAge:Infinity,strength:0,impactId:0,impactAge:Infinity,impactStrength:0,bpm:0,confidence:0});
+export const quietMusic=Object.freeze({pulse:0,beatId:0,beatAge:Infinity,strength:0,kickId:0,kickAge:Infinity,kickPulse:0,kickActivity:0,activationId:0,activationAge:Infinity,rhythmPhase:0,clockPulse:0,bpm:0,confidence:0});
 
 function spectrumReader(){
   const real=new Float64Array(FFT),imag=new Float64Array(FFT),window=Float64Array.from({length:FFT},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/(FFT-1)));
@@ -83,24 +84,25 @@ function* analyse(channels,sampleRate){
     // A slow swell is not an attack. Demand a steep 43 ms spectral change.
     const before=Math.max(0,i-4),lowRise=(bass[i]-bass[before])/Math.max(bass[i],.0001),midRise=(body[i]-body[before])/Math.max(body[i],.0001);
     if(kick>=snare?lowRise<.16:midRise<.20)continue;
-    const event={time:Math.max(0,(i*HOP/RATE)+.010),score:flux[i],kickScore:kick,kickPeak:bass[i],kickBandShare:bass[i]**2/Math.max(1e-12,bass[i]**2+body[i]**2),bass:kick/Math.max(kick+snare,1e-9),frame:i};
+    const event={time:Math.max(0,(i*HOP/RATE)+.010),score:flux[i],kickScore:kick,kickPeak:bass[i],kickBandShare:bass[i]**2/Math.max(1e-12,bass[i]**2+body[i]**2),lowRise,bass:kick/Math.max(kick+snare,1e-9),frame:i};
     const last=candidates.at(-1);
     if(last&&event.time-last.time<.072){if(event.score>last.score)candidates[candidates.length-1]=event;}else candidates.push(event);
   }
   const bassCandidates=candidates.filter(e=>e.bass>.55),snareCandidates=candidates.filter(e=>e.bass<=.55);
   const bands=[snareCandidates,bassCandidates].map(list=>{const scores=list.map(e=>e.score),top=percentile(scores,.90);return {top,floor:Math.max(top*.46,percentile(scores,.65)*.72)};});
-  const events=candidates.filter(e=>e.score>=bands[Number(e.bass>.55)].floor).map((e,index)=>({...e,id:index+1,strength:clamp(Math.pow(e.score/Math.max(bands[Number(e.bass>.55)].top,1e-9),.65)),impact:false}));
+  const events=candidates.filter(e=>e.score>=bands[Number(e.bass>.55)].floor).map((e,index)=>({...e,id:index+1,strength:clamp(Math.pow(e.score/Math.max(bands[Number(e.bass>.55)].top,1e-9),.65))}));
   const envelope=new Float32Array(frames);for(const e of candidates){const value=Math.sqrt(Math.min(1.5,e.score/Math.max(bands[Number(e.bass>.55)].top,1e-9)));for(let j=-1;j<=1;j++)if(envelope[e.frame+j]!==undefined)envelope[e.frame+j]+=value*(j===0?1:.45);}
-  const tempo=tempoFromOnsets(envelope),kicks=events.filter(e=>e.bass>.55&&e.kickBandShare>.20),peakFloor=percentile(kicks.map(e=>e.kickPeak),.82)*.93,kickTop=percentile(kicks.map(e=>e.kickScore),.90);
+  const tempo=tempoFromOnsets(envelope);
   // Dense, broken kick/snare patterns can have a stronger half-time correlation.
   // Keep both octave candidates; a busy two-band break favours the faster pulse.
   tempo.halfTimeBpm=tempo.bpm;
   const activeSpan=candidates.length?Math.max(1,candidates.at(-1).time-candidates[0].time):duration;
   if(tempo.bpm>=75&&tempo.bpm<100&&bassCandidates.length/activeSpan>2.2&&snareCandidates.length/activeSpan>1.05){tempo.bpm*=2;tempo.confidence*=.84;}
-  const impactFloor=percentile(kicks.map(e=>e.kickScore),.82)*.93,recovery=Math.max(1.0,tempo.confidence>.35?180/tempo.bpm:1.15);
-  let lastImpact=-Infinity;
-  for(const event of events){if(event.bass>.55&&event.kickBandShare>.20&&event.kickPeak>=peakFloor&&event.kickScore>=impactFloor&&event.time-lastImpact>=recovery){event.impact=true;event.impactStrength=clamp(event.kickScore/Math.max(kickTop,1e-9),.82,1);lastImpact=event.time;}}
-  return {duration,rate:RATE/HOP,rms,events,...tempo};
+  const clock=trackBeatClock(events,tempo,duration);
+  // A kick needs both a narrow-band attack and a fast decay. A held bass note
+  // or a loud vocal/snare cannot switch the animation to its full strength.
+  const kicks=events.filter(e=>e.lowRise>.20&&e.kickBandShare>.20&&bass[Math.min(frames-1,e.frame+10)]<e.kickPeak*.78);
+  return {duration,rate:RATE/HOP,rms,events,kicks,...tempo,clock};
 }
 
 export function analyseMusicPCM(channels,sampleRate){const generator=analyse(channels,sampleRate);let step;do{step=generator.next();}while(!step.done);return createMusicTimeline(step.value);}
@@ -110,17 +112,28 @@ export async function analyseMusicBuffer(buffer){
   return createMusicTimeline(step.value);
 }
 export function createMusicTimeline(data){
-  const {duration,rate,rms,events,bpm,confidence,halfTimeBpm}=data,impacts=events.filter(e=>e.impact);
+  const {duration,rate,rms,events,kicks=[],halfTimeBpm}=data,clock=data.clock??{beats:[],bpm:0,confidence:0,period:0};
+  const bpm=clock.bpm||data.bpm,confidence=clock.confidence,beats=clock.beats.filter(b=>b.time<duration),period=clock.period||(bpm?60/bpm:.5);
+  const activations=kicks.filter((e,i)=>!i||e.time-kicks[i-1].time>period*3.4);
   function lastBefore(list,time){let lo=0,hi=list.length;while(lo<hi){const mid=(lo+hi)>>1;if(list[mid].time<=time)lo=mid+1;else hi=mid;}return list[lo-1];}
   const readRms=seconds=>{const phase=(Math.max(0,seconds)%duration)*rate,index=Math.min(rms.length-1,Math.floor(phase)),next=Math.min(rms.length-1,index+1);return rms[index]+(rms[next]-rms[index])*(phase-Math.floor(phase));};
   const level=seconds=>Math.min(1,readRms(seconds)*12);level.rms=readRms;
-  return {events,bpm,confidence,duration,level,halfTimeBpm,
+  return {events,kicks,beats,bpm,confidence,duration,level,halfTimeBpm,
     sample(seconds){
       const time=Math.max(0,seconds),cycle=Math.floor(time/duration),phase=time%duration;
-      const event=lastBefore(events,phase),impact=lastBefore(impacts,phase),age=event?phase-event.time:Infinity,impactAge=impact?phase-impact.time:Infinity;
-      const strength=event?.strength??0;
-      return {rms:readRms(seconds),pulse:age<.40?strength*Math.exp(-age/.105)*(1-age/.40):0,beatId:event?cycle*events.length+event.id:0,beatAge:age,strength,bass:event?.bass??0,
-        impactId:impact?cycle*events.length+impact.id:0,impactAge,impactStrength:impact?.impactStrength??0,bpm,confidence};
-    },audit:()=>({musicAnalysis:'band spectral flux',strongAccents:events.length,cameraAccents:impacts.length,tempoBpm:bpm,tempoConfidence:confidence})
+      const beat=lastBefore(beats,phase),kick=lastBefore(kicks,phase),activation=lastBefore(activations,phase);
+      const age=beat?phase-beat.time:Infinity,kickAge=kick?phase-kick.time:Infinity;
+      const next=beat?clock.beats[beat.id]:null,interval=next?next.time-beat.time:period;
+      const rhythmPhase=Number.isFinite(age)?clamp(age/Math.max(.1,interval)):0;
+      const clockPulse=beat?Math.pow(.5+.5*Math.cos(2*Math.PI*rhythmPhase),3):0;
+      const kickActivity=kick?Math.min(1,kickAge/.026)*Math.exp(-Math.max(0,kickAge-period*2.2)/(period*.72)):0;
+      const audible=readRms(seconds)>.0005,quiet=audible?.07:0,strength=quiet+(1-quiet)*kickActivity;
+      const kickPulse=kick?kick.strength*Math.exp(-kickAge/.14):0;
+      const activationAge=activation?phase-activation.time:Infinity;
+      const pulse=Math.max(clockPulse*strength,activationAge<.22?kickPulse*kickActivity*.85:0);
+      return {time:phase,rms:readRms(seconds),pulse,clockPulse,beatId:beat?cycle*beats.length+beat.id:0,beatAge:age,strength,rhythmPhase,kickActivity,
+        kickId:kick?cycle*events.length+kick.id:0,kickAge,kickPulse,kickStrength:kick?.strength??0,
+        activationId:activation?cycle*events.length+activation.id:0,activationAge,bpm,confidence};
+    },audit:()=>({musicAnalysis:'BeatRoot phase-locked clock',strongAccents:events.length,kickAccents:kicks.length,clockBeats:beats.length,tempoBpm:bpm,tempoConfidence:confidence})
   };
 }

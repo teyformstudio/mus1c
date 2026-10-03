@@ -35,8 +35,8 @@ export function buildOrganic(api){
   const lavaInView=createLavaVisibility(lava,{bottom,height,radius:maxR});let waxVisible=true;
   const pool=cylinder(V(0,bottom+.002,0),maxR-.003,.003,lavaMat.pool,'Hot yellow centre and orange edge of the wax pool',lava);pool.castShadow=false;
   const halo=createLavaGlow(maxR*3.1,height*1.3);halo.position.set(0,bottom+height*.48,0);lava.add(halo);all.push(halo);
-  const lavaLight=new THREE.PointLight(0xff4b0a,.083,.72,2);lavaLight.position.copy(lavaPos).add(V(0,bottom+.01,0));scene.add(lavaLight);
-  const wallGlow=new THREE.SpotLight(0xff304b,.15,.9,.55,.85,2);wallGlow.position.copy(lavaPos).add(V(0,bottom+height*.42,-.025));wallGlow.target.position.copy(api.roomCorner).setY(bottom+height*.43);scene.add(wallGlow,wallGlow.target);
+  const lavaLight=new THREE.PointLight(0xff4b0a,.083,.72,2);lavaLight.name='Lava liquid light';lavaLight.position.copy(lavaPos).add(V(0,bottom+.01,0));scene.add(lavaLight);
+  const wallGlow=new THREE.SpotLight(0xff304b,.15,.9,.55,.85,2);wallGlow.name='Lava vessel glow';wallGlow.position.copy(lavaPos).add(V(0,bottom+height*.42,-.025));wallGlow.target.position.copy(api.roomCorner).setY(bottom+height*.43);scene.add(wallGlow,wallGlow.target);
   // Low energy diffuse fills approximate coloured bounce. Unlike a one-sided
   // rectangle they have no emitter plane cutting across the walls or tabletop.
   const purple=new THREE.PointLight(0x361aff,.052,1.5,2);purple.name='Diffuse violet bounce behind the lava lamp';purple.position.copy(lavaPos).add(V(-.020,.23,-.11));scene.add(purple);

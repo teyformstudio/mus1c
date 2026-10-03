@@ -15,11 +15,11 @@ export function createMatrixGlyphs(){
 }
 
 export const matrixShader={
-  uniforms:{tDiffuse:{value:null},matrixGlyphs:{value:null},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},matrixTime:{value:0},musicEnergy:{value:0},musicPulse:{value:0}},
+  uniforms:{tDiffuse:{value:null},matrixGlyphs:{value:null},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},matrixTime:{value:0},musicEnergy:{value:0},musicPulse:{value:0},rhythmPhase:{value:0},kickActivity:{value:0}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
     uniform sampler2D tDiffuse,matrixGlyphs;uniform vec2 resolution;
-    uniform float pixelRatio,matrixTime,musicEnergy,musicPulse;varying vec2 vUv;
+    uniform float pixelRatio,matrixTime,musicEnergy,musicPulse,rhythmPhase,kickActivity;varying vec2 vUv;
     ${displayHighlightsGLSL}
     float codeHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     float codeLuma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
@@ -42,7 +42,8 @@ export const matrixShader={
       float ink=texture2D(matrixGlyphs,(glyphCell+local)/vec2(8.,5.)).r;
       float stream=fract(cell.y*.075+travel+column),wake=1.-smoothstep(.015,.16,abs(stream-.75));
       float chosen=step(.69,codeHash(cell+vec2(8.,17.)));
-      float digital=.035+cellShade*(.65+.26*wake)+musicPulse*.30*wake;
+      float beatWave=.5+.5*cos((local.y-rhythmPhase)*6.283185);
+      float digital=.035+cellShade*(.65+.26*wake)+musicPulse*.30*wake+beatWave*kickActivity*.20*cellShade;
       vec3 code=mix(vec3(.16,.93,.28),vec3(.71,1.,.75),smoothstep(.34,.80,tone));
       matter+=code*ink*digital*chosen;
       // Fine unbroken rim geometry retains antenna, deck, handle and lamp edges.

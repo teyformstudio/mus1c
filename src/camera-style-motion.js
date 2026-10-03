@@ -9,7 +9,7 @@ export function styleCameraRoute(route,preset){
   const sample=seconds=>route.sample(seconds*speed);
   function audit(){
     const base=route.audit();
-    return {...base,duration,speed:route.speed*speed,segments:segments.map(({kind,length,duration})=>({kind,length,duration})),motionPreset:preset,motionStyle:'Constant speed',speedMultiplier:speed,minimumSpeedMultiplier:speed,maximumSpeedMultiplier:speed,cameraImpact:!!profile.impact,
+    return {...base,duration,speed:route.speed*speed,segments:segments.map(({kind,length,duration})=>({kind,length,duration})),motionPreset:preset,motionStyle:'Constant speed',speedMultiplier:speed,minimumSpeedMultiplier:speed,maximumSpeedMultiplier:speed,
       maxAngularSpeed:base.maxAngularSpeed*speed,maxAngularAcceleration:base.maxAngularAcceleration*speed*speed,maxTranslationAcceleration:base.maxTranslationAcceleration*speed*speed};
   }
   return {...route,duration,speed:route.speed*speed,segments,sample,audit};

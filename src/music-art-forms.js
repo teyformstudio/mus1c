@@ -12,7 +12,7 @@ export const inkForms=Object.freeze({
   'speaker-rings':{shape:7,source:'speakers',burst:.25,life:.58,size:1.4,width:.7,taper:0,ink:0},
   'paper-slashes':{shape:8,source:'desk',burst:.45,life:.80,size:1.7,width:1.9,taper:1,ink:.25},
   'holo-scan':{shape:9,source:'display',burst:.50,life:1.0,size:1.9,width:.8,taper:0,ink:0},
-  'code-spires':{shape:10,source:'mixed',burst:.60,life:1.1,size:1.8,width:.55,taper:0,ink:0},
+  'code-orbit':{shape:10,source:'lava',burst:.35,life:1.1,size:1.8,width:.55,taper:0,ink:0,strokes:0},
   'sun-prisms':{shape:11,source:'coffee',burst:.45,life:1.2,size:1.2,width:.8,taper:0,ink:0}
 });
 
@@ -42,8 +42,8 @@ export function inkStrokePoint(kind,seed,power,u,out){
     const a=Math.min(3,Math.floor(u*4)),v=u*4-a,r=.10+.045*power;
     const nodes=[[-r,0],[r,0],[r,.13],[-r,.13],[-r,0]];
     x=nodes[a][0]+(nodes[a+1][0]-nodes[a][0])*v;y=nodes[a][1]+(nodes[a+1][1]-nodes[a][1])*v;z=.020;
-  }else if(kind==='code-spires'){
-    const column=Math.floor(u*8),rise=u*8-column;x=(column-3.5)*.021;y=rise*(.08+hashHeight(column,seed)*.16);z=.012+column*.004;
+  }else if(kind==='code-orbit'){
+    const r=.045+power*.018;x=Math.cos(angle)*r;y=.015+u*.11;z=.012+Math.sin(angle)*r;
   }else if(kind==='sun-prisms'){
     x=Math.cos(angle)*(.031+.012*power);y=.045+Math.sin(angle)*.041;z=.015+Math.sin(angle*2)*.023;
   }else if(kind==='chrome-constellation'){
@@ -59,8 +59,9 @@ export function inkStrokePoint(kind,seed,power,u,out){
 
 export function inkParticleOffset(kind,seed,age,power,out){
   const a=inkHash(seed+5)*Math.PI*2,sway=Math.sin(age*2.8+seed)*age;
-  if(kind==='code-spires'){
-    out[0]=Math.round(Math.cos(a)*3)*.015;out[1]=age*(.12+.05*power);out[2]=age*.018;
+  if(kind==='code-orbit'){
+    const theta=a+age*1.5,r=.014+age*.024;
+    out[0]=Math.cos(theta)*r;out[1]=age*(.10+.05*power);out[2]=Math.sin(theta)*r;
   }else if(kind==='paper-slashes'){
     out[0]=age*Math.cos(a)*.060;out[1]=.006+age*.024;out[2]=age*Math.sin(a)*.09;
   }else if(kind==='holo-scan'){
@@ -83,4 +84,3 @@ export function inkParticleOffset(kind,seed,age,power,out){
   }
   return out;
 }
-const hashHeight=(n,seed)=>inkHash(n*31+seed);

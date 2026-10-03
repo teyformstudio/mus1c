@@ -124,8 +124,9 @@ export function createTrackTitles({createCanvas=()=>document.createElement('canv
   function update(uniforms,seconds,size,ratio,preset,accent,response={},headlineStyle){
     if(lastTime!==null&&(seconds<lastTime||seconds-lastTime>.5)||lastStyle!==headlineStyle){headlineBirth=lastHeadline=-Infinity;lastBeat=0;}
     lastTime=seconds;lastStyle=headlineStyle;
-    const ready=headlineStyle&&response.beatId&&response.beatId!==lastBeat&&response.beatAge<.12&&response.strength>.78;
-    if(ready&&seconds-lastHeadline>=10.){headlineBirth=seconds-response.beatAge;lastHeadline=seconds;lastBeat=response.beatId;}
+    const accentId=response.kickId??response.beatId,accentAge=response.kickAge??response.beatAge,accentStrength=response.kickStrength??response.strength;
+    const ready=headlineStyle&&accentId&&accentId!==lastBeat&&accentAge<.12&&accentStrength>.78;
+    if(ready&&seconds-lastHeadline>=10.){headlineBirth=seconds-accentAge;lastHeadline=seconds;lastBeat=accentId;}
     const phase=titlePhase(seconds);uniforms.titleTime.value=phase.phase;uniforms.titleVariation.value=phase.variation;
     const atlas=title?rasterize(size.y>size.x):null;
     uniforms.titleAtlas.value=atlas?.texture??empty;uniforms.titleAspect.value=atlas?.aspect??.1875;

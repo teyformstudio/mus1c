@@ -28,8 +28,8 @@ export function buildRadio(api){
     cylinder(V(x,speakerY,.005),.075,.005,mat.rubber,'Speaker recess',hero,'z');
     torus(V(x,speakerY,.010),.0737,.0025,mat.chrome,'Chromed speaker surround');
     torus(V(x,speakerY,.011),.0697,.0012,mat.metal,'Speaker retaining ring');
-    const cone=mesh(new THREE.SphereGeometry(.066,36,20),V(x,speakerY,.003),mat.rubber,'Loudspeaker cone behind grille');cone.scale.z=.09;
-    const dust=mesh(new THREE.SphereGeometry(.013,24,16),V(x,speakerY,.008),mat.black,'Central dust cap');dust.scale.z=.25;
+    const cone=mesh(new THREE.SphereGeometry(.066,36,20),V(x,speakerY,.003),mat.rubber,'Loudspeaker cone behind grille');cone.scale.z=.09;cone.userData.dynamic=true;
+    const dust=mesh(new THREE.SphereGeometry(.013,24,16),V(x,speakerY,.008),mat.black,'Central dust cap');dust.scale.z=.25;dust.userData.dynamic=true;
     mesh(grilleGeo,V(x,speakerY,.008),mat.grille,'Convex metal grille with actual holes');
     for(const a of [Math.PI*.25,Math.PI*.75,Math.PI*1.25,Math.PI*1.75])screw(V(x+Math.cos(a)*.077,speakerY+Math.sin(a)*.077,.007));
     box(V(x,RH-.019,.003),[.045,.022,.004],mat.chrome,'Tweeter metal frame');
@@ -110,8 +110,8 @@ export function buildRadio(api){
   ])statusIndicator(V(x,RH+.0014,-.024),.0018,color,name,active,hero,'y');
   label('STEREO',V(-.063,RH+.0006,-.032),.025,.003,{color:'#9e9d98'},hero,'y');
   label('REC',V(.063,RH+.0006,-.032),.013,.003,{color:'#b4a399'},hero,'y');
-  const dialLight=new THREE.RectAreaLight(0xffa51c,1.1,.239,.019);dialLight.position.set(0,dy,.011);dialLight.rotation.y=Math.PI;hero.add(dialLight);
-  const redDialLight=new THREE.RectAreaLight(0xff3018,2.5,.027,.009);redDialLight.position.set(-.086,dy,.011);redDialLight.rotation.y=Math.PI;hero.add(redDialLight);
+  const dialLight=new THREE.RectAreaLight(0xffa51c,1.1,.239,.019);dialLight.name='Amber tuner light';dialLight.position.set(0,dy,.011);dialLight.rotation.y=Math.PI;hero.add(dialLight);
+  const redDialLight=new THREE.RectAreaLight(0xff3018,2.5,.027,.009);redDialLight.name='Red tuner light';redDialLight.position.set(-.086,dy,.011);redDialLight.rotation.y=Math.PI;hero.add(redDialLight);
   solids.push({name:'recorder',center:hero.localToWorld(V(0,RH/2,-D/2)),half:V(W/2,RH/2,D/2),yaw:config.heroYaw});
   let lastTime=0;
   const doorVelocities=[0,0],doorResponse=6.5;

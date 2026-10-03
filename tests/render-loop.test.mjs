@@ -1,6 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import * as T from 'three';
 import {Element,installDOM} from './support.mjs';import {createViewerLoop} from '../src/viewer-loop.js';import {freezeStaticTransforms} from '../src/batching.js';
-import {createCameraImpact} from '../src/camera-impact.js';
 
 test('one world update supplies current transforms to reflection and main rendering',()=>{
   installDOM();const scene=new T.Scene(),group=new T.Group(),mesh=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial());
@@ -52,12 +51,13 @@ test('portrait capture uses a true perspective camera and restores the live proj
   capture.close();assert(camera.projectionMatrix.equals(original));assert.equal(seen.at(-1),16/9);
 });
 
-test('the same temporary impact reaches reflection and exported frames, then restores the saved camera even after a render failure',()=>{
-  installDOM();const impact=createCameraImpact();impact.setEnabled(true);const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,16/9),renderer={domElement:new Element(),shadowMap:{}},seen=[],model={state:{musicEnergy:.035},setCamera(){},update(){return false;}};
+test('strong music never offsets the saved camera in playback, reflection or export, including a failed draw',()=>{
+  installDOM();const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,16/9),renderer={domElement:new Element(),shadowMap:{}},seen=[],model={state:{},setCamera(){},update(){return false;}};
   camera.position.set(.4,.3,1);camera.lookAt(0,.1,0);const pose=camera.position.clone(),rotation=camera.quaternion.clone();let fail=false;
-  const cinematic={prepare:now=>impact.update(now/1000,model.state.musicFeatures),applyCameraImpact:()=>impact.apply(camera),restoreCameraImpact:impact.restore,render(){seen.push(['main',camera.position.toArray(),camera.quaternion.toArray()]);if(fail)throw new Error('draw failed');}};
+  const cinematic={prepare(){},render(){seen.push(['main',camera.position.toArray(),camera.quaternion.toArray()]);if(fail)throw new Error('draw failed');}};
   const loop=createViewerLoop({renderer,scene,model,cameraRig:{camera,fly:{stop(){}}},cinematic,status:new Element(),reflections:{reset(){},update(){seen.push(['mirror',camera.position.toArray(),camera.quaternion.toArray()]);}},resolution:{beginCapture(){},endCapture(){}}});
-  const capture=loop.beginCapture(1080,1920);capture.render(0,.2,.035);capture.render(1/30,1,.28,{impactId:1,impactAge:.015,impactStrength:1});capture.render(2/30,1,.28,{impactId:1,impactAge:.048,impactStrength:1});
-  assert.notDeepEqual(seen.at(-1)[1],pose.toArray());assert.deepEqual(seen.at(-1).slice(1),seen.at(-2).slice(1));assert(camera.position.equals(pose));assert(camera.quaternion.equals(rotation));
-  fail=true;assert.throws(()=>capture.render(3/30,1,.28),/draw failed/);assert(camera.position.equals(pose));assert(camera.quaternion.equals(rotation));fail=false;capture.close();assert.equal(camera.aspect,16/9);
+  const capture=loop.beginCapture(1080,1920);
+  for(let f=0;f<60;f++)capture.render(f/30,1,.3,{pulse:1,kickActivity:1,kickPulse:1,beatId:f+1,beatAge:0});
+  assert(seen.every(([,p,q])=>JSON.stringify(p)===JSON.stringify(pose.toArray())&&JSON.stringify(q)===JSON.stringify(rotation.toArray())));
+  fail=true;assert.throws(()=>capture.render(2,1,.3),/draw failed/);assert(camera.position.equals(pose));assert(camera.quaternion.equals(rotation));fail=false;capture.close();assert.equal(camera.aspect,16/9);
 });

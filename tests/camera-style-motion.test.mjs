@@ -10,7 +10,7 @@ test('only Dynamic styles use a modest twenty-percent speed increase; every othe
   const base=buildCameraRoute(keys,{room,loop:true,pace:CAMERA_TOUR_PACE});
   for(const preset of [0,2,4,5,6,7,8,9,10])assert.equal(styleCameraRoute(base,preset),base);
   for(const [preset,speed]of [[1,1.2],[3,1.2]]){
-    const route=styleCameraRoute(base,preset);assert.equal(route.duration,base.duration/speed);assert.equal(route.audit().speedMultiplier,speed);assert(route.audit().constantTranslationSpeed);assert(route.audit().cameraImpact);
+    const route=styleCameraRoute(base,preset);assert.equal(route.duration,base.duration/speed);assert.equal(route.audit().speedMultiplier,speed);assert(route.audit().constantTranslationSpeed);assert(!Object.hasOwn(route.audit(),'cameraImpact'));
     for(let i=0;i<route.segments.length;i++){const s=route.segments[i];assert(vec(route.sample(s.start).position).distanceTo(vec(keys[i].position))<1e-8);}
     assert(vec(route.sample(route.duration).position).distanceTo(vec(keys[0].position))<1e-8);
     assert(vec(route.sample(-.2).position).distanceTo(vec(route.sample(route.duration-.2).position))<1e-10);

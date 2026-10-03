@@ -8,12 +8,9 @@ export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolutio
     if(locked)return;
     if(!capturing&&model.state&&sound?.musicFeatures)model.state.musicFeatures=sound.musicFeatures();
     cinematic?.prepare?.(now);
-    try{
-      cinematic?.applyCameraImpact?.();
-      model.setView?.(camera);model.setCamera(camera.position);scene.updateMatrixWorld();camera.updateMatrixWorld();
-      try{reflections?.update(camera,now);}catch(error){recordRenderError(renderer,'Planar reflection',error);reflections?.reset();}
-      if(cinematic)cinematic.render(now);else renderer.render(scene,camera);
-    }finally{cinematic?.restoreCameraImpact?.();}
+    model.setView?.(camera);model.setCamera(camera.position);scene.updateMatrixWorld();camera.updateMatrixWorld();
+    try{reflections?.update(camera,now);}catch(error){recordRenderError(renderer,'Planar reflection',error);reflections?.reset();}
+    if(cinematic)cinematic.render(now);else renderer.render(scene,camera);
   }
   function tick(now){
     frame=requestAnimationFrame(tick);

@@ -16,14 +16,14 @@ test('low-band attack detection rejects held bass, volume swells and weak kicks 
   const data=recording(7,{kicks:[...strong.map(t=>[t,.70]),...weak.map(t=>[t,.08])]}),before=data.slice(),timeline=analyseMusicPCM([data],sr);
   for(const at of strong)assert(timeline.events.some(e=>Math.abs(e.time-at)<.028),`strong hit ${at} is timed accurately`);
   for(const at of weak)assert(!timeline.events.some(e=>Math.abs(e.time-at)<.06),`weak hit ${at} cannot trigger an effect`);
-  assert(timeline.events.filter(e=>e.impact).length>0);assert(timeline.events.filter(e=>e.impact).length<strong.length);assert.deepEqual(data,before);
+  assert.equal(timeline.kicks.length,strong.length);assert.deepEqual(data,before);
   const steady=Float32Array.from({length:sr*9},(_,i)=>{const t=i/sr;return (.2+.015*Math.sin(t*1.5))*Math.sin(2*Math.PI*92*t);});
   assert.equal(analyseMusicPCM([steady],sr).events.filter(e=>e.time>.2).length,0);
 });
-test('very loud snares and midrange notes cannot start a camera quake without a strong 60–120 Hz peak',()=>{
+test('very loud snares and midrange notes cannot activate full rhythmic animation without a 60–120 Hz kick',()=>{
   const data=recording(8,{tones:false,kicks:[[1,.80,450],[3,.9,800],[5,.8,300]],snares:[[2,.8],[4,.8],[6,.8]]}),timeline=analyseMusicPCM([data],sr);
   assert(timeline.events.length>=3,'other percussion remains available for visual art');
-  assert.equal(timeline.events.filter(e=>e.impact).length,0);
+  assert.equal(timeline.kicks.length,0);for(let t=0;t<8;t+=.03)assert(timeline.sample(t).kickActivity===0);
 });
 test('a syncopated 174 BPM drum-and-bass break retains kick and snare accents and finds its fast tempo',()=>{
   const beat=60/174,kicks=[],snares=[];
@@ -32,13 +32,16 @@ test('a syncopated 174 BPM drum-and-bass break retains kick and snare accents an
   assert(Math.abs(timeline.bpm-174)<2);assert(timeline.confidence>.35);
   for(const [at]of kicks)assert(timeline.events.some(e=>Math.abs(e.time-at)<.035),`syncopated kick ${at} survives`);
   for(const [at]of snares)assert(timeline.events.some(e=>Math.abs(e.time-at)<.035),`snare ${at} survives`);
-  const impacts=timeline.events.filter(e=>e.impact);assert(impacts.length>=2&&impacts.length<kicks.length/3);
-  for(let i=1;i<impacts.length;i++)assert(impacts[i].time-impacts[i-1].time>=1.);
+  assert(timeline.kicks.length>=kicks.length*.95);
+  const intervals=timeline.beats.slice(1).map((b,i)=>b.time-timeline.beats[i].time);assert(Math.max(...intervals)-Math.min(...intervals)<1e-9);
+  // An absent kick on a grid beat does not stop the predicted rhythm.
+  const beatWithoutKick=timeline.beats.find(b=>b.time>1&&b.time<4&&!timeline.kicks.some(k=>Math.abs(k.time-b.time)<.10));
+  assert(beatWithoutKick);assert(timeline.sample(beatWithoutKick.time+.001).pulse>.5);
 });
 test('asynchronous live analysis and deterministic export sampling share one timeline and ignore stereo polarity cancellation',async()=>{
   const left=recording(5,{kicks:[[.5],[1.2],[2.5],[3.8]]}),right=left.map(v=>-v),buffer={numberOfChannels:2,sampleRate:sr,getChannelData:i=>i?right:left};
   const live=await analyseMusicBuffer(buffer),exported=analyseMusicPCM([left,right],sr);
   assert.deepEqual(live.events,exported.events);
   for(let i=0;i<300;i++){const t=i/30;assert.deepEqual(live.sample(t),exported.sample(t));}
-  assert.equal(live.sample(5.55).beatId,live.sample(.55).beatId+live.events.length);assert(live.sample(.55).pulse>0);
+  assert.equal(live.sample(5.55).kickId,live.sample(.55).kickId+live.events.length);assert(live.sample(.55).pulse>0);
 });
