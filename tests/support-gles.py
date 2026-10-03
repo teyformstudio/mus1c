@@ -78,14 +78,18 @@ def raster(program, spec):
                 elif kind=='m3':gl('glUniformMatrix3fv',None,I,I,U,P)(location,1,0,data)
                 elif kind=='m4':gl('glUniformMatrix4fv',None,I,I,U,P)(location,1,0,data)
         gl('glClearColor',None,C.c_float,C.c_float,C.c_float,C.c_float)(0,0,0,0);gl('glClear',None,U)(0x4000)
-        gl('glDrawArrays',None,U,I,I)(0x0004,0,spec['count']);read(0,0,width,height,0x1908,0x1406,pixels)
+        gl('glDrawArrays',None,U,I,I)(spec.get('mode',0x0004),0,spec['count']);read(0,0,width,height,0x1908,0x1406,pixels)
         assert gl('glGetError',U)()==0
         assert all(math.isfinite(value) for value in pixels), 'non-finite HDR pixel during a close edge view'
         coverage+=sum(pixels[i+3]>0 for i in range(0,len(pixels),4))
         if spec.get('outputs'):
             from PIL import Image
             rgba=bytes(round(max(0,min(1,value))*255) for value in pixels)
-            Image.frombytes('RGBA',(width,height),rgba).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(spec['outputs'][frame_index])
+            from io import BytesIO
+            from pathlib import Path
+            encoded=BytesIO()
+            Image.frombytes('RGBA',(width,height),rgba).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(encoded,format='PNG')
+            Path(spec['outputs'][frame_index]).write_bytes(encoded.getvalue())
         if spec.get('check_contrast'):
             light=[sum(pixels[i:i+3])/3 for i in range(0,len(pixels),4)]
             mean=sum(light)/len(light);variance=sum((value-mean)**2 for value in light)/len(light)
@@ -94,7 +98,7 @@ def raster(program, spec):
     for buffer in buffers:gl('glDeleteBuffers',None,I,C.POINTER(U))(1,C.byref(buffer))
     gl('glDeleteFramebuffers',None,I,C.POINTER(U))(1,C.byref(fbo));gl('glDeleteTextures',None,I,C.POINTER(U))(1,C.byref(texture))
     for sampler,unit in samplers.values():gl('glDeleteTextures',None,I,C.POINTER(U))(1,C.byref(sampler))
-    print('FINITE:',spec['name'],len(spec['frames']),coverage)
+    print('FINITE:',spec.get('name','raster'),len(spec['frames']),coverage)
 for item in json.load(sys.stdin):
     program=create_program();shaders=[]
     for stage,kind in [('vertex',0x8b31),('fragment',0x8b30)]:

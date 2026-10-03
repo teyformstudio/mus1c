@@ -1,13 +1,15 @@
 import * as THREE from 'three';
+import {artPresets} from './art-presets.js';
 
 // Printed tones, cel fills and ink contours share one display-space pass.
 // The patterns stay fixed on the page; only musical accents breathe.
 export const mangaShader={
-  uniforms:{tDiffuse:{value:null},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},mangaStyle:{value:0},musicTime:{value:0},musicEnergy:{value:0},musicPulse:{value:0},subject:{value:new THREE.Vector2(.5,.5)}},
+  uniforms:{tDiffuse:{value:null},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},mangaStyle:{value:9},musicTime:{value:0},musicEnergy:{value:0},musicPulse:{value:0},subject:{value:new THREE.Vector2(.5,.5)},coolPlates:{value:artPresets[9].cool.map(p=>new THREE.Vector3(...p))},warmPlates:{value:artPresets[9].warm.map(p=>new THREE.Vector3(...p))},accentColour:{value:new THREE.Vector3(...artPresets[9].accent)},screenSpacing:{value:6.8},hatchAngle:{value:.64},motionGain:{value:1}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
     uniform sampler2D tDiffuse;uniform vec2 resolution,subject;
-    uniform float pixelRatio,mangaStyle,musicTime,musicEnergy,musicPulse;varying vec2 vUv;
+    uniform float pixelRatio,mangaStyle,musicTime,musicEnergy,musicPulse,screenSpacing,hatchAngle,motionGain;
+    uniform vec3 coolPlates[4],warmPlates[4],accentColour;varying vec2 vUv;
     float mangaLuma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
     float mangaHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     vec3 printSample(vec2 uv){return texture2D(tDiffuse,clamp(uv,vec2(.001),vec2(.999))).rgb;}
@@ -34,50 +36,36 @@ export const mangaShader={
       float light=mangaLuma(colourField),tone=clamp(pow(max(light,0.),.65)*1.08,0.,1.);
       float warm=smoothstep(.025,.20,colourField.r-colourField.b);
       float edge=length(right-left)+length(up-down);
-      float ink=smoothstep(.12-musicPulse*.010,.42-musicPulse*.045,edge);
+      float pulse=clamp(musicPulse*motionGain,0.,1.);
+      float ink=smoothstep(.12-pulse*.010,.42-pulse*.045,edge);
       float paperGrain=mangaHash(floor(page*.72));
-      vec3 paper=vec3(.975,.953,.903)*(1.-paperGrain*.014),inkColour=vec3(.055,.043,.085),colour;
-      float midtone=smoothstep(.18,.40,tone)*(1.-smoothstep(.72,.88,tone));
-      float dots=screenDots(page,5.6,clamp((1.-tone)*.55+musicPulse*.035*midtone,0.,.65),.785398);
-      float stroke=hatch(page,.64,7.2)*(1.-smoothstep(.24,.49,tone));
-      if(mangaStyle<.5){
-        // Screentone carries midtones; solid black carries the deepest shadows.
-        float solid=1.-smoothstep(.11,.20,tone);
-        float pigment=max(solid,max(dots*.77*(1.-smoothstep(.66,.87,tone)),stroke*.72));
-        colour=mix(paper,inkColour,pigment);
-        float accent=warm*smoothstep(.46,.83,max(centre.r,max(centre.g,centre.b)));
-        vec3 vermilion=vec3(.92,.12,.30);
-        colour=mix(colour,mix(vermilion,paper,tone*.42),accent*.88);
-        colour=mix(colour,inkColour,ink*.94);
-        float whiteMark=smoothstep(.60,.84,tone)*smoothstep(.24,.55,edge);
-        colour=mix(colour,paper,whiteMark*.62);
-      }else{
-        // Four pigment plates make hard cel shadows rather than a blue filter.
-        vec3 cool=celPalette(tone,vec3(.045,.066,.16),vec3(.11,.32,.48),vec3(.31,.76,.78),vec3(.83,.98,.93));
-        vec3 rose=celPalette(tone,vec3(.12,.038,.20),vec3(.43,.12,.40),vec3(.97,.27,.50),vec3(1.,.79,.64));
+      vec3 paper=vec3(.975,.953,.903)*(1.-paperGrain*.014),colour;
+      float stroke=hatch(page,hatchAngle,7.2)*(1.-smoothstep(.24,.49,tone));
+        // Four pigment plates make hard cel shadows in every artistic variant.
+        vec3 cool=celPalette(tone,coolPlates[0],coolPlates[1],coolPlates[2],coolPlates[3]);
+        vec3 rose=celPalette(tone,warmPlates[0],warmPlates[1],warmPlates[2],warmPlates[3]);
         colour=mix(cool,rose,warm);
         float neutralWhite=smoothstep(.62,.84,min(centre.r,min(centre.g,centre.b)))*(1.-smoothstep(.12,.30,max(centre.r,max(centre.g,centre.b))-min(centre.r,min(centre.g,centre.b))));
         colour=mix(colour,paper,neutralWhite);
-        float plate=screenDots(page+vec2(2.1,-1.4),6.8,(1.-tone)*.36,-.26);
+        float plate=screenDots(page+vec2(2.1,-1.4),screenSpacing,(1.-tone)*(.36+.025*pulse),-.26);
         colour=mix(colour,colour*vec3(.52,.40,.66),plate*.37*(1.-smoothstep(.72,.89,tone)));
         colour=mix(colour,vec3(.024,.025,.095),ink*.91);
         // A narrow cyan / pink registration lip follows actual drawn edges.
         float lip=smoothstep(.13,.44,length(printSample(vUv+texel*vec2(2.6,-.8))-centre))*(1.-ink);
-        colour=mix(colour,mix(vec3(.30,.98,.94),vec3(1.,.37,.64),warm),lip*(.23+.12*musicEnergy));
+        colour=mix(colour,mix(coolPlates[2]*1.22,accentColour,warm),lip*(.23+.12*musicEnergy+.07*pulse));
         colour=mix(colour,paper,smoothstep(.73,.91,tone)*smoothstep(.26,.57,edge)*.65);
         colour=mix(colour,colour*vec3(.67,.64,.85),stroke*.14);
-      }
       vec2 radial=(vUv-subject)*vec2(resolution.x/resolution.y,1.);
       float radius=length(radial),angle=dot(radial,radial)>1.e-10?atan(radial.y,radial.x):0.;
       float ray=angle*72.,sector=floor(ray),random=mangaHash(vec2(sector,19.));
       float rayDistance=abs(fract(ray)-.5),rayAA=max(fwidth(rayDistance),.008);
-      float rayWidth=.014+.028*musicPulse;
+      float rayWidth=.014+.028*pulse;
       float rayLine=1.-smoothstep(rayWidth-rayAA,rayWidth+rayAA,rayDistance);
       float border=smoothstep(.24,.66,radius),travel=.68+.32*sin(radius*22.-musicTime*2.2+random*6.);
-      float lines=rayLine*step(.67,random)*border*travel*musicPulse*(1.-smoothstep(.66,.89,tone));
-      colour=mix(colour,mangaStyle<.5?inkColour:vec3(.97,.32,.64),lines*.40);
+      float lines=rayLine*step(.67,random)*border*travel*pulse*(1.-smoothstep(.66,.89,tone));
+      colour=mix(colour,accentColour,lines*.48);
       // A beat changes ink weight and the local neon plate, never full-screen exposure.
-      if(mangaStyle>.5)colour+=vec3(.035,-.006,.023)*musicPulse*warm*(1.-ink);
+      colour+=(accentColour-.35)*.055*pulse*warm*(1.-ink);
       gl_FragColor=vec4(clamp(colour,0.,1.),1.);
     }`
 };

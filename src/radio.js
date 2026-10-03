@@ -22,8 +22,9 @@ export function buildRadio(api){
   const keyMaterial=new THREE.MeshStandardMaterial({color:0xa9aba5,metalness:.48,roughness:.35});
   const cabinet=buildRecorderCabinet(api);
   for(const x of [-.201,.201]){box(V(x,.004,-.050),[.041,.008,.037],mat.rubber,'Rubber supporting foot');const q=hero.localToWorld(V(x,0,-.050));contact(q,.037,.03,.26);}
-  const grilleGeo=perforatedGrille(.069),speakerY=.078;
+  const grilleGeo=perforatedGrille(.069),speakerY=.078,speakers=[];
   for(const x of [-.207,.207]){
+    speakers.push({position:V(x,speakerY,.020),radius:.060});
     cylinder(V(x,speakerY,.005),.075,.005,mat.rubber,'Speaker recess',hero,'z');
     torus(V(x,speakerY,.010),.0737,.0025,mat.chrome,'Chromed speaker surround');
     torus(V(x,speakerY,.011),.0697,.0012,mat.metal,'Speaker retaining ring');
@@ -163,5 +164,5 @@ export function buildRadio(api){
     return shadowsChanged;
   }
   function audit(){return {...cabinet,reelAngles:reels.map(r=>r.wheel.rotation.z),doorAngles:doors.map(d=>d.rotation.x),doorMaximumAngleDegrees:THREE.MathUtils.radToDeg(.72),looseDoorLatch:false,internalCassetteThickness:.0127,cassetteBehindGlassGap:.0053,cassetteBackInsideDoor:.010,transportButtonProjection:.0065,transportButtonPressedDepth:keyDepth,transportRows,deckTransportStates:deckTransports.map(d=>({...d})),radioWidth:W,radioHeight:RH,topIndicatorLights:4,antennaLeansBack:true,deckLightType:'paired internal area',deckLightIntensity,deckEmitterArea:.084*.004,deckRearLightIntensity:8,tunerLightIntensity:dialLight.intensity,tunerRedLightIntensity:redDialLight.intensity,recorderExternalLightSpots:0,reelHubSolidDepth:.0094,reelHubSolidSectors:3,reelHubPerforations:0,reelHubDriveTeeth:6};}
-  return {state,update,transport,reels,doors,audit};
+  return {state,update,transport,reels,doors,speakers,audit};
 }

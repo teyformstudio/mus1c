@@ -25,8 +25,8 @@ test('canceling or a failed encoder does not download an incomplete movie, and a
   for(const fail of [true,false]){const f=fixture({fail});const pending=f.exporter.start({route:f.route,choice:30,preset:0,frameCount:4});if(!fail)f.exporter.cancel();const result=await pending;assert.equal(result,null);assert(!f.exporter.active);assert(!f.states.some(value=>value.phase==='complete'));if(fail){assert(f.calls.includes('cancel-encoder'));assert(f.calls.includes('close-capture'));assert.deepEqual(f.calls.at(-2),['restore',true]);}}
 });
 
-test('both manga styles retain their identity in the MP4 export',async()=>{
-  for(const [preset,name]of [[8,'ink-pulse'],[9,'neon-tokyo']]){const f=fixture(),result=await f.exporter.start({route:f.route,choice:'full',preset,frameCount:4});assert.equal(result.filename,`mus1c-manga-${name}-full.mp4`);assert(f.calls.includes('finish'));}
+test('all manga palettes retain their identity in the MP4 export',async()=>{
+  for(const [preset,name]of [[1,'electric-tangerine'],[2,'ultraviolet'],[3,'acid-bloom'],[4,'cherry-wave'],[5,'peach-orbit'],[8,'rose-chrome'],[9,'neon-tokyo']]){const f=fixture(),result=await f.exporter.start({route:f.route,choice:'full',preset,frameCount:4});assert.equal(result.filename,`mus1c-manga-${name}-full.mp4`);assert(f.calls.includes('finish'));}
 });
 test('export menu requires all four slots plus local audio and passes the current style and chosen duration',async()=>{
   installDOM();const camera=new THREE.PerspectiveCamera(35,16/9);camera.position.set(.4,.3,1);camera.lookAt(0,.1,0);const rig=createCameraController(camera,new Element());

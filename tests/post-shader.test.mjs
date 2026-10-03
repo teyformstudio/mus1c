@@ -21,10 +21,11 @@ import {createReferenceCamera} from '../src/camera.js';
 import config from '../src/calibration.json' with {type:'json'};
 import {Scene} from 'three';
 import {mangaShader} from '../src/manga.js';
+import {musicDotsShader,musicStrokeShader} from '../src/music-art.js';
 
 test('all postprocessing programs compile and link with Three.js generated declarations',t=>{
   if(process.platform!=='linux'){t.skip('native EGL verifier requires Linux');return;}
-  const shaders=[['manga',mangaShader],['dream_paint',dreamPaintShader],['cartoon',cartoonShader],['film',cinematicFinishShader],
+  const shaders=[['speaker_dots',musicDotsShader],['speaker_strokes',musicStrokeShader],['manga',mangaShader],['dream_paint',dreamPaintShader],['cartoon',cartoonShader],['film',cinematicFinishShader],
     ['focus',{vertexShader:cinematicFinishShader.vertexShader,fragmentShader:cinematicBokehFragment}],
     ['bloom_input',{...LuminosityHighPassShader,fragmentShader:withFiniteHDRInput(LuminosityHighPassShader.fragmentShader)}],
     ['output',{...OutputShader,defines:{ACES_FILMIC_TONE_MAPPING:1,SRGB_TRANSFER:1},fragmentShader:withFiniteHDRInput(OutputShader.fragmentShader)},{isRawShaderMaterial:true}]];

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {createCinematicRenderer} from '../src/cinematic.js';
+import {artPresets,isArtPreset} from '../src/art-presets.js';
 
 function recordingRenderer(scene){
   let target=null,color=new T.Color(0x090709),alpha=1;
@@ -47,31 +48,26 @@ test('all ten presets respond to original musical dynamics, restore their quiet 
     model.state.musicEnergy=.25;presentation.render(now+1000/30);
     assert(presentation.audit().bloomStrength>.085&&presentation.audit().bloomStrength<.17);
     assert(renderer.musicDraws.at(-1).pulse>0,`preset ${preset} receives a musical accent`);
-    if(preset>=8){assert(presentation.audit().manga);assert.equal(renderer.musicDraws.at(-1).style,preset-8);assert(!presentation.audit().depthOfField);}
+    if(isArtPreset(preset)){assert(presentation.audit().manga);assert.equal(renderer.musicDraws.at(-1).style,preset);assert(!presentation.audit().depthOfField);}
     assert(camera.position.equals(position)&&camera.projectionMatrix.equals(projection));assert.equal(presentation.audit().focusDistance,.8);
   }
   model.state.musicEnergy=0;presentation.setPreset(0);presentation.render(now+2000);
   assert(!presentation.audit().manga);assert(presentation.audit().depthOfField);assert.equal(presentation.audit().bloomStrength,.085);presentation.dispose();
 });
 
-test('art presets use independent passes and restore the main fixed lens without moving the camera',()=>{
+test('all artistic palettes reuse the Neon Tokyo pass and restore the main lens without moving the camera',()=>{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,4/3,.005,12),renderer=recordingRenderer(scene);
   const presentation=createCinematicRenderer({renderer,scene,camera}),pose=camera.position.clone();
-  presentation.render(0);assert.equal(presentation.preset,0);assert(presentation.audit().cinematic);
-  assert.equal(presentation.audit().postProcessingPixels,900*675);assert.equal(renderer.paintDraws.length,0);
-  presentation.setPreset(1);presentation.render(10);assert(presentation.audit().cartoon);assert.deepEqual(renderer.paintDraws,[true]);
-  presentation.setPreset(2);presentation.render(1000);assert(presentation.audit().dreamPaint);assert(!presentation.audit().cartoon);assert(!presentation.audit().depthOfField);assert(!presentation.audit().cartoonShapes);
-  presentation.render(2000);assert.deepEqual(renderer.dreamDraws,[{time:1,size:[900,675],ratio:1,style:0},{time:2,size:[900,675],ratio:1,style:0}]);assert.equal(renderer.finishDraws.length,2);
-  for(const preset of [3,4,5,2,5,4,3]){
-    presentation.setPreset(preset);presentation.render(2200);
-    assert.equal(renderer.dreamDraws.at(-1).style,preset-2);
-    assert.equal(presentation.audit().paintStyle,preset-2);assert(!presentation.audit().depthOfField);assert(!presentation.audit().cartoonShapes);
-    assert(camera.position.equals(pose));assert.equal(renderer.finishDraws.length,2);
+  presentation.render(0);assert.equal(renderer.finishDraws.length,1);
+  for(const preset of [1,2,3,4,5,8,9,1,9]){
+    presentation.setPreset(preset);presentation.render(1000+preset);
+    assert(presentation.audit().manga);assert.equal(presentation.audit().mangaStyle,artPresets[preset].slug);
+    assert(!presentation.audit().depthOfField);assert(!presentation.audit().dreamPaint);assert(!presentation.audit().cartoonShapes);
+    assert.equal(renderer.musicDraws.at(-1).style,preset);assert(camera.position.equals(pose));
+    assert.equal(renderer.finishDraws.length,1);assert.equal(renderer.dreamDraws.length,0);assert.equal(renderer.paintDraws.length,0);
   }
-  assert.equal(renderer.dreamMaterials.size,1,'all paint variants reuse the same material and pass');
-  presentation.setPreset(0);presentation.render(3000);assert(!presentation.audit().cartoon);assert(!presentation.audit().dreamPaint);assert.equal(renderer.finishDraws.length,3);assert.deepEqual(renderer.paintDraws,[true]);
-  assert.deepEqual(renderer.focusDraws,[.8,.8]);assert(presentation.audit().depthOfField);assert(camera.position.equals(pose));assert.equal(presentation.audit().bloomStrength,.085);
-  presentation.dispose();
+  presentation.setPreset(0);presentation.render(3000);assert(!presentation.audit().manga);assert.equal(renderer.finishDraws.length,2);
+  assert.deepEqual(renderer.focusDraws,[.8,.8]);assert(presentation.audit().depthOfField);presentation.dispose();
 });
 
 test('photographic grades reuse the main lens and restore their own grain after art switches',()=>{
@@ -85,9 +81,9 @@ test('photographic grades reuse the main lens and restore their own grain after 
     assert.equal(presentation.audit().focusDistance,.8);assert.equal(presentation.audit().bloomStrength,.085);
     assert(camera.position.equals(pose));assert(camera.projectionMatrix.equals(projection));
     presentation.setPreset(1);presentation.render(1001);
-    assert.deepEqual(renderer.filmDraws.at(-1),{mode:0,saturation:1,grain:.021,grainPixel:1.1,vignette:.055});
-    presentation.setPreset(5);presentation.render(1002);assert.equal(renderer.dreamDraws.at(-1).style,3);
+    assert.equal(renderer.filmDraws.length,renderer.focusDraws.length);
+    presentation.setPreset(5);presentation.render(1002);assert.equal(renderer.musicDraws.at(-1).style,5);
   }
   assert.equal(renderer.focusDraws.length,5);assert(renderer.focusDraws.every(value=>value===.8));
-  assert.equal(renderer.dreamMaterials.size,1);presentation.dispose();
+  assert.equal(renderer.dreamMaterials.size,0);presentation.dispose();
 });

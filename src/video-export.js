@@ -1,3 +1,4 @@
+import {presetSlug} from './art-presets.js';
 // Every video frame and audio sample uses the same timeline. Encoding is local;
 // a slow renderer can take longer without dropping frames or stretching sound.
 export {audioSlice} from './audio-samples.js';
@@ -13,7 +14,6 @@ export function videoDimensions(aspect){
   return {width:Math.max(2,Math.round(width/2)*2),height:Math.max(2,Math.round(height/2)*2)};
 }
 const yieldFrame=()=>new Promise(resolve=>setTimeout(resolve,0));
-const presetNames=['main','blue-orange','after-midnight','neon-drips','moon-collage','venus-dream','black-white','sci-fi','manga-ink-pulse','manga-neon-tokyo'];
 export function createVideoExporter({renderer,cameraRig,loop,sound,model,onState=()=>{},loadBackend=()=>import('./video-encoder.js'),savePicker=globalThis.showSaveFilePicker?.bind(globalThis),urls=URL}){
   let active=false,cancelled=false,downloadUrl=null;
   const emit=value=>onState({active,...value});
@@ -30,7 +30,7 @@ export function createVideoExporter({renderer,cameraRig,loop,sound,model,onState
       active=true;cancelled=false;emit({phase:'preparing',progress:0});
       let encoder=null,capture=null,writable=null,restoring=false;const snapshot=cameraRig.snapshot();
       try{
-        const filename=`mus1c-${presetNames[preset]??'main'}-${choice==='full'?'full':choice+'s'}.mp4`;
+        const filename=`mus1c-${presetSlug(preset)}-${choice==='full'?'full':choice+'s'}.mp4`;
         let handle=null;
         if(savePicker)handle=await savePicker({suggestedName:filename,types:[{description:'MP4 video',accept:{'video/mp4':['.mp4']}}]});
         check();const backend=await loadBackend();check();

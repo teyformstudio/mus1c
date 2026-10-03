@@ -16,6 +16,14 @@ test('one world update supplies current transforms to reflection and main render
   assert.equal(renderer.shadowMap.needsUpdate,true);delete globalThis.requestAnimationFrame;
 });
 
+test('musical scene art is prepared once before the world walk and planar reflection',()=>{
+  installDOM();const scene=new T.Scene(),camera=new T.PerspectiveCamera(),events=[],renderer={domElement:new Element(),shadowMap:{}};
+  scene.updateMatrixWorld=()=>events.push('world');camera.updateMatrixWorld=()=>events.push('camera');
+  const loop=createViewerLoop({renderer,scene,model:{setCamera(){}},cameraRig:{camera,fly:{stop(){}}},status:new Element(),
+    cinematic:{prepare(now){events.push(`ink:${now}`);},render(now){events.push(`style:${now}`);}},reflections:{update(){events.push('reflection');}}});
+  loop.render(200);assert.deepEqual(events,['ink:200','world','camera','reflection','style:200']);
+});
+
 test('a failed optional reflection still renders the main frame and records a bounded fault',()=>{
   installDOM();let drawn=0,resets=0;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(),renderer={domElement:new Element(),shadowMap:{},render(){drawn++;}};
