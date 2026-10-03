@@ -6,11 +6,11 @@ function frame(position){const c=new T.PerspectiveCamera(38);c.position.fromArra
 const keys=[[.65,.27,.9],[.8,.42,.16],[.12,.25,.7],[-.25,.34,.35]].map(frame);
 const vec=x=>new T.Vector3().fromArray(x);
 
-test('only two artistic styles accelerate the route; every other style retains the original motion',()=>{
+test('only Dynamic styles use a modest twenty-percent speed increase; every other style retains the original motion',()=>{
   const base=buildCameraRoute(keys,{room,loop:true,pace:CAMERA_TOUR_PACE});
   for(const preset of [0,2,4,5,6,7,8,9,10])assert.equal(styleCameraRoute(base,preset),base);
-  for(const [preset,speed]of [[1,12.6],[3,14.4]]){
-    const route=styleCameraRoute(base,preset);assert.equal(route.duration,base.duration/speed);assert.equal(route.audit().speedMultiplier,speed);assert(!route.audit().constantTranslationSpeed);
+  for(const [preset,speed]of [[1,1.2],[3,1.2]]){
+    const route=styleCameraRoute(base,preset);assert.equal(route.duration,base.duration/speed);assert.equal(route.audit().speedMultiplier,speed);assert(route.audit().constantTranslationSpeed);assert(route.audit().cameraImpact);
     for(let i=0;i<route.segments.length;i++){const s=route.segments[i];assert(vec(route.sample(s.start).position).distanceTo(vec(keys[i].position))<1e-8);}
     assert(vec(route.sample(route.duration).position).distanceTo(vec(keys[0].position))<1e-8);
     assert(vec(route.sample(-.2).position).distanceTo(vec(route.sample(route.duration-.2).position))<1e-10);
@@ -18,7 +18,7 @@ test('only two artistic styles accelerate the route; every other style retains t
   }
 });
 
-test('eased camera accelerates through each leg and has continuous velocity and acceleration at all joins',()=>{
+test('Dynamic camera keeps the base route at one speed and retains continuous velocity and acceleration at every join',()=>{
   const base=buildCameraRoute(keys,{room,loop:true,pace:CAMERA_TOUR_PACE}),h=.0001;
   for(const preset of [1,3]){
     const route=styleCameraRoute(base,preset),position=t=>vec(route.sample(t).position);
@@ -28,8 +28,9 @@ test('eased camera accelerates through each leg and has continuous velocity and 
       const al=position(at).addScaledVector(position(at-h),-2).add(position(at-2*h)).divideScalar(h*h);
       const ar=position(at+2*h).addScaledVector(position(at+h),-2).add(position(at)).divideScalar(h*h);
       assert(al.distanceTo(ar)<.025,`acceleration joins in preset ${preset}`);
-      const start=position(at+s.duration*.05+h).sub(position(at+s.duration*.05-h)).length()/(2*h),middle=position(at+s.duration*.5+h).sub(position(at+s.duration*.5-h)).length()/(2*h);
-      assert(middle>start*3,'the leg has a visible ease in / out');
+      for(const fraction of [.05,.25,.5,.75,.95]){const t=at+s.duration*fraction;assert.deepEqual(route.sample(t),base.sample(t*1.2));}
     }
+    const speeds=Array.from({length:600},(_,i)=>{const t=(i+.5)*route.duration/600;return position(t+h).sub(position(t-h)).length()/(2*h);});
+    const mean=speeds.reduce((a,b)=>a+b,0)/speeds.length;assert(Math.max(...speeds)/mean<1.08);assert(Math.min(...speeds)/mean>.92,'there are no eased slowdowns beside saved points');
   }
 });

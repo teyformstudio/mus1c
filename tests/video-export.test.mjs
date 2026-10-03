@@ -49,7 +49,7 @@ test('export menu requires all four slots plus local audio and passes the curren
   document.getElementById('export-landscape').onclick();assert.equal(previews.at(-1),16/9);assert(document.getElementById('export-details').textContent.includes('1920 × 1080'));rig.dispose();
 });
 
-test('root Camera motion and MP4 export use the same eased route for both fast styles',async()=>{
+test('root Camera motion and MP4 export use the same constant-speed route for both Dynamic styles',async()=>{
   for(const preset of [1,3]){
     installDOM();const camera=new THREE.PerspectiveCamera(35,16/9);camera.position.set(.4,.3,1);camera.lookAt(0,.1,0);const rig=createCameraController(camera,new Element());
     const sound={trackInfo:{duration:83}},model={state:{deck:1,lids:[false,false]},focus:new THREE.Vector3(0,.1,0),interactive:[]};let exported=null;
@@ -57,9 +57,9 @@ test('root Camera motion and MP4 export use the same eased route for both fast s
     window.dispatch('keydown',{code:'Escape'});document.getElementById('frames-menu').onclick();
     for(let slot=0;slot<4;slot++){rig.inspect([.25+slot*.14,.3+slot*.01,1-slot*.06],[0,.1,0]);document.getElementById(`frame-${slot}-save`).onclick();}
     document.getElementById('menu-back').onclick();document.getElementById('motion-menu').onclick();await document.getElementById('tour-play').onclick();const live=rig.tour.route;
-    assert.equal(live.audit().motionPreset,preset);assert(document.getElementById('tour-summary').textContent.includes('Ease in / out'));
+    assert.equal(live.audit().motionPreset,preset);assert.equal(live.audit().speedMultiplier,1.2);assert(document.getElementById('tour-summary').textContent.includes('Constant speed'));assert(document.getElementById('tour-summary').textContent.includes('Strong-beat shake'));
     window.dispatch('keydown',{code:'Escape'});document.getElementById('menu-back').onclick();document.getElementById('export-menu').onclick();await document.getElementById('export-start').onclick();
-    assert.equal(exported.preset,preset);assert.equal(exported.route.duration,live.duration);assert.equal(exported.route.audit().motionStyle,'Ease in / out');
+    assert.equal(exported.preset,preset);assert.equal(exported.route.duration,live.duration);assert.equal(exported.route.audit().motionStyle,'Constant speed');assert(exported.route.audit().cameraImpact);
     for(const t of [0,.2,1.1,4.2])assert.deepEqual(exported.route.sample(t),live.sample(t));rig.dispose();
   }
 });

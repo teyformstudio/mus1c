@@ -7,9 +7,12 @@ export function createViewerLoop({renderer,scene,model,cameraRig,sound,resolutio
   function render(now=performance.now()){
     if(locked)return;
     cinematic?.prepare?.(now);
-    model.setView?.(camera);model.setCamera(camera.position);scene.updateMatrixWorld();camera.updateMatrixWorld();
-    try{reflections?.update(camera,now);}catch(error){recordRenderError(renderer,'Planar reflection',error);reflections?.reset();}
-    if(cinematic)cinematic.render(now);else renderer.render(scene,camera);
+    try{
+      cinematic?.applyCameraImpact?.();
+      model.setView?.(camera);model.setCamera(camera.position);scene.updateMatrixWorld();camera.updateMatrixWorld();
+      try{reflections?.update(camera,now);}catch(error){recordRenderError(renderer,'Planar reflection',error);reflections?.reset();}
+      if(cinematic)cinematic.render(now);else renderer.render(scene,camera);
+    }finally{cinematic?.restoreCameraImpact?.();}
   }
   function tick(now){
     frame=requestAnimationFrame(tick);

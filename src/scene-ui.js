@@ -113,7 +113,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     try{
       preparedRoute=styleCameraRoute(cameraRig.createRoute(frames.export(),settings),cinematic?.preset??0);
       const details=preparedRoute.audit(),moves=[...new Set(details.segments.map(segment=>segment.kind))].join(' · ');
-      ui['tour-summary'].textContent=`${moves} · ${details.duration.toFixed(1)} s loop${details.speedMultiplier?` · Ease in / out · ${details.speedMultiplier}×`:""}`;
+      ui['tour-summary'].textContent=`${moves} · ${details.duration.toFixed(1)} s loop${details.speedMultiplier?` · ${details.motionStyle} · ${details.speedMultiplier}×${details.cameraImpact?' · Strong-beat shake':''}`:""}`;
       ui['tour-error'].hidden=true;ui['tour-play'].disabled=false;
     }catch(error){preparedRoute=null;ui['tour-summary'].textContent='';ui['tour-error'].textContent=error.message;ui['tour-error'].hidden=false;ui['tour-play'].disabled=true;}
   }

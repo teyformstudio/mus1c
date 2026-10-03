@@ -1,11 +1,11 @@
 // Preset IDs stay stable when a style is reworked; film styles keep their ink.
 const plates=(cool,warm,accent,spacing=6.8,angle=.64,gain=1)=>({cool,warm,accent,spacing,angle,gain});
 export const artPresets=Object.freeze({
-  1:{name:'Dynamic · Electric Tangerine',slug:'manga-electric-tangerine',animation:'sonic-rays',camera:{speed:12.6,easing:.80},...plates(
+  1:{name:'Dynamic · Electric Tangerine',slug:'manga-electric-tangerine',animation:'sonic-rays',camera:{speed:1.2,impact:true},...plates(
     [[.024,.040,.15],[.10,.23,.58],[.26,.56,.98],[.77,.90,1.]],
     [[.13,.045,.06],[.52,.18,.12],[1.,.47,.12],[1.,.86,.62]],[1.,.36,.14],6.2,.40,1.10)},
   2:{name:'Cinema · Neon Noir',slug:'cinema-neon-noir',render:'film',animation:'orbital-glyphs',accent:[.32,.82,1.],gain:1.18},
-  3:{name:'Dynamic · Acid Bloom',slug:'manga-acid-bloom',animation:'ink-bloom',camera:{speed:14.4,easing:.84},...plates(
+  3:{name:'Dynamic · Acid Bloom',slug:'manga-acid-bloom',animation:'ink-bloom',camera:{speed:1.2,impact:true},...plates(
     [[.023,.087,.088],[.10,.34,.24],[.42,.91,.53],[.84,1.,.72]],
     [[.15,.026,.16],[.49,.12,.36],[1.,.32,.72],[1.,.79,.91]],[1.,.26,.66],6.4,-.35,1.25)},
   4:{name:'Manga · Cherry Wave',slug:'manga-cherry-wave',animation:'ripple-hearts',...plates(

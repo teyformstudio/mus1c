@@ -125,3 +125,13 @@ test('all styles and titles resize their full postprocessing pipeline for native
   for(let preset=0;preset<11;preset++){presentation.setPreset(preset);presentation.render(preset*1000);assert.equal(presentation.audit().postProcessingPixels,1080*1920);assert.deepEqual(draws.at(-1),{kind:'titles',size:[1080,1920],aspect:.1875});assert.equal(camera.aspect,9/16);}
   assert.equal(presentation.audit().titleRasterizations,2);presentation.dispose();
 });
+
+test('only Dynamic presets apply a strong-beat camera impact and leaving them immediately restores a clean camera',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,9/16),renderer=recordingRenderer(scene),model={state:{musicEnergy:.035},focus:new T.Vector3(0,.1,0)},presentation=createCinematicRenderer({renderer,scene,camera,model}),pose=camera.position.clone(),rotation=camera.quaternion.clone();
+  for(const preset of [1,3]){
+    presentation.setPreset(preset);model.state.musicEnergy=.035;presentation.prepare(0);model.state.musicEnergy=.28;presentation.prepare(1000/30);presentation.prepare(2000/30);
+    assert(presentation.audit().cameraImpact);assert(presentation.applyCameraImpact());assert(!camera.position.equals(pose)||!camera.quaternion.equals(rotation));presentation.restoreCameraImpact();assert(camera.position.equals(pose));assert(camera.quaternion.equals(rotation));
+    presentation.applyCameraImpact();presentation.setPreset(0);assert(camera.position.equals(pose));assert(camera.quaternion.equals(rotation));assert(!presentation.audit().cameraImpact);assert.equal(presentation.applyCameraImpact(),false);
+  }
+  for(const preset of [0,2,4,5,6,7,8,9,10]){presentation.setPreset(preset);assert(!presentation.audit().cameraImpact);}presentation.dispose();
+});
