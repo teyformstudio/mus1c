@@ -98,7 +98,7 @@ export const cinematicBokehFragment=`
 
 export function createCinematicRenderer({renderer,scene,camera,model,config,onStyleChange}){
   const size=new THREE.Vector2();
-  const ink=createMusicArt({parent:model?.hero,speakers:model?.musicEmitters});
+  const ink=createMusicArt({parent:model?.hero,speakers:model?.musicEmitters,lava:model?.organic?.musicEmitter});
   const musicResponse=createMusicResponse(),subject=new THREE.Vector3();
   let preset=0,pipeline=null,width=0,height=0,preparedNow=null,preparedRms=null,response={energy:0,pulse:0};
   function makePipeline(){

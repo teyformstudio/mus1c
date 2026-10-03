@@ -29,3 +29,20 @@ test('quiet music clears the ink naturally and photographic styles release every
   for(const style of Object.values(artPresets)){art.setStyle(style);art.update(0,{energy:.7,pulse:0});art.update(.033,{energy:.7,pulse:.8});assert(art.audit().speakerInk);assert(art.group.visible);}
   art.dispose();
 });
+
+test('seven styles have distinct mark shapes, trajectories and forms, and lamp effects follow the real cap',()=>{
+  const scene=new T.Scene(),parent=new T.Group(),lamp=new T.Group();parent.position.set(.23,0,0);parent.rotation.y=.19;lamp.position.set(-.22,0,-.15);scene.add(parent,lamp);scene.updateMatrixWorld(true);
+  const speakers=[-.207,.207].map(x=>({position:new T.Vector3(x,.078,.020),radius:.060})),lava={parent:lamp,position:new T.Vector3(0,.35,.005),radius:.018},art=createMusicArt({parent,speakers,lava});
+  const expected=parent.worldToLocal(lamp.localToWorld(lava.position.clone()));assert(art.emitters[2].position.distanceTo(expected)<1e-12);
+  const shapes=new Set(),paths=new Set();
+  for(const style of Object.values(artPresets)){
+    art.setStyle(style);art.update(0,{energy:0,pulse:0});for(let f=1;f<=15;f++)art.update(f/30,{energy:.72,pulse:f===2?.85:.04});
+    const a=art.audit();assert.equal(a.musicArtStyle,style.animation);assert(a.musicInkDots>0&&a.musicInkStrokes>0);shapes.add(art.dots.material.uniforms.inkShape.value);
+    paths.add(JSON.stringify(Array.from(art.strokes.find(s=>s.mesh.visible).p).map(x=>Math.round(x*10000))));
+    if([2,3,4,5,8].includes(Number(Object.keys(artPresets).find(id=>artPresets[id]===style))))assert(a.musicInkLavaMarks>0);
+    const original=Array.from(art.dots.geometry.attributes.position.array);art.update(.7,{energy:.72,pulse:.04});assert.notDeepEqual(Array.from(art.dots.geometry.attributes.position.array),original);
+    assert(art.dots.geometry.attributes.position.array.every(Number.isFinite));assert(art.strokes.every(s=>s.p.every(Number.isFinite)));
+  }
+  assert.equal(shapes.size,7);assert.equal(paths.size,7);
+  art.setStyle(artPresets[9]);art.update(0,{energy:.72,pulse:0});art.update(.2,{energy:.72,pulse:.8});for(const s of art.strokes)assert.equal(s.mesh.rotation.x+s.mesh.rotation.y+s.mesh.rotation.z,0,'switching styles clears orbital transforms');art.dispose();
+});

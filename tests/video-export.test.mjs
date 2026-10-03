@@ -37,3 +37,18 @@ test('export menu requires all four slots plus local audio and passes the curren
   assert(document.getElementById('export-menu').disabled);sound.trackInfo={duration:83};sound.onTrackChange();assert(!document.getElementById('export-menu').disabled);
   document.getElementById('menu-back').onclick();document.getElementById('export-menu').onclick();assert.equal(ui.getState().menuPage,'export');assert(document.getElementById('frames-page').hidden);document.getElementById('export-90').onclick();await document.getElementById('export-start').onclick();assert.equal(argumentsPassed.choice,90);assert.equal(argumentsPassed.preset,7);assert.equal(argumentsPassed.frameCount,4);assert(argumentsPassed.route.loop);rig.dispose();
 });
+
+test('root Camera motion and MP4 export use the same eased route for both fast styles',async()=>{
+  for(const preset of [1,3]){
+    installDOM();const camera=new THREE.PerspectiveCamera(35,16/9);camera.position.set(.4,.3,1);camera.lookAt(0,.1,0);const rig=createCameraController(camera,new Element());
+    const sound={trackInfo:{duration:83}},model={state:{deck:1,lids:[false,false]},focus:new THREE.Vector3(0,.1,0),interactive:[]};let exported=null;
+    bindSceneUI({renderer:{domElement:rig.controls.domElement},cameraRig:rig,refCamera:camera,model,sound,cinematic:{preset},render(){},viewerLoop:{},exportFactory:()=>({active:false,start:async value=>{exported=value;}})});
+    window.dispatch('keydown',{code:'Escape'});document.getElementById('frames-menu').onclick();
+    for(let slot=0;slot<4;slot++){rig.inspect([.25+slot*.14,.3+slot*.01,1-slot*.06],[0,.1,0]);document.getElementById(`frame-${slot}-save`).onclick();}
+    document.getElementById('menu-back').onclick();document.getElementById('motion-menu').onclick();await document.getElementById('tour-play').onclick();const live=rig.tour.route;
+    assert.equal(live.audit().motionPreset,preset);assert(document.getElementById('tour-summary').textContent.includes('Ease in / out'));
+    window.dispatch('keydown',{code:'Escape'});document.getElementById('menu-back').onclick();document.getElementById('export-menu').onclick();await document.getElementById('export-start').onclick();
+    assert.equal(exported.preset,preset);assert.equal(exported.route.duration,live.duration);assert.equal(exported.route.audit().motionStyle,'Ease in / out');
+    for(const t of [0,.2,1.1,4.2])assert.deepEqual(exported.route.sample(t),live.sample(t));rig.dispose();
+  }
+});

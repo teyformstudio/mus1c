@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import {bindProjectInfo} from './project-info.js';
 import {createVideoExporter} from './video-export.js';
 import {CAMERA_TOUR_PACE} from './camera-route.js';
+import {styleCameraRoute} from './camera-style-motion.js';
 
 export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,render,viewerLoop,exportFactory=createVideoExporter}){
   const {camera,controls,fly,initialPosition,originalTarget}=cameraRig;
   const presets=[0,1,2,3,4,5,6,7,8,9];
-  const ids=['scene-menu','menu-backdrop','menu-panel','menu-title','menu-back','menu-home','presets-menu','presets-page','info-page','audio-menu','audio-page','audio-choose','audio-file','audio-name','audio-details','audio-error','frames-menu','frames-page','frame-status','frames-motion','tour-page','tour-summary','tour-play','tour-error','export-menu','export-page','export-details','export-start','export-status','export-progress','export-cancel','export-download',...[30,60,90,'full'].map(value=>`export-${value}`),'interaction-cursor','resume','camera-reticle','camera-status','camera-status-text','camera-open-tab','interface','info',...presets.map(preset=>`preset-${preset}`),...[0,1,2,3].flatMap(slot=>['save','recall','clear','state'].map(action=>`frame-${slot}-${action}`))];
+  const ids=['scene-menu','menu-backdrop','menu-panel','menu-title','menu-back','menu-home','presets-menu','presets-page','info-page','audio-menu','audio-page','audio-choose','audio-file','audio-name','audio-details','audio-error','frames-menu','frames-page','frame-status','motion-menu','tour-page','tour-summary','tour-play','tour-error','export-menu','export-page','export-details','export-start','export-status','export-progress','export-cancel','export-download',...[30,60,90,'full'].map(value=>`export-${value}`),'interaction-cursor','resume','camera-reticle','camera-status','camera-status-text','camera-open-tab','interface','info',...presets.map(preset=>`preset-${preset}`),...[0,1,2,3].flatMap(slot=>['save','recall','clear','state'].map(action=>`frame-${slot}-${action}`))];
   const ui=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
   const information=bindProjectInfo(),frames=createCameraFrames(cameraRig);
   let preparedRoute=null,returnPage='tour',menuOpen=false,page='home',unlockTime=-Infinity,durationChoice=30,loopAudio=false,startingLoop=false;
@@ -61,10 +62,10 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
   ui['audio-menu'].onclick=()=>{if(menuOpen)setPage('audio');};
   ui['frames-menu'].onclick=()=>{if(menuOpen){syncFrames();setPage('frames');}};
   ui.info.onclick=()=>{if(menuOpen&&!fly.active&&!fly.pending)setPage('info');};
-  ui['menu-back'].onclick=()=>{if(menuOpen&&!exporter?.active)setPage(page==='tour'?'frames':'home');};
+  ui['menu-back'].onclick=()=>{if(menuOpen&&!exporter?.active)setPage('home');};
   for(const preset of presets)ui[`preset-${preset}`].onclick=()=>{
     if(!menuOpen||page!=='presets'||fly.active||fly.pending)return;
-    cinematic?.setPreset(preset);
+    cinematic?.setPreset(preset);preparedRoute=null;
     for(const selected of presets)ui[`preset-${selected}`].setAttribute('aria-pressed',String(selected===preset));
     render();
   };
@@ -108,13 +109,13 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
   function prepareRoute(){
     const settings={mode:'auto',loop:true,speed:.08,pace:CAMERA_TOUR_PACE,target:model.focus?.toArray()??[0,.1,0]};
     try{
-      preparedRoute=cameraRig.createRoute(frames.export(),settings);
+      preparedRoute=styleCameraRoute(cameraRig.createRoute(frames.export(),settings),cinematic?.preset??0);
       const details=preparedRoute.audit(),moves=[...new Set(details.segments.map(segment=>segment.kind))].join(' · ');
-      ui['tour-summary'].textContent=`${moves} · ${details.duration.toFixed(1)} s loop`;
+      ui['tour-summary'].textContent=`${moves} · ${details.duration.toFixed(1)} s loop${details.speedMultiplier?` · Ease in / out · ${details.speedMultiplier}×`:""}`;
       ui['tour-error'].hidden=true;ui['tour-play'].disabled=false;
     }catch(error){preparedRoute=null;ui['tour-summary'].textContent='';ui['tour-error'].textContent=error.message;ui['tour-error'].hidden=false;ui['tour-play'].disabled=true;}
   }
-  ui['frames-motion'].onclick=()=>{if(!menuOpen||page!=='frames')return;prepareRoute();setPage('tour');};
+  ui['motion-menu'].onclick=()=>{if(!menuOpen||page!=='home')return;prepareRoute();setPage('tour');};
   function stopLoopAudio(){if(!loopAudio)return;loopAudio=false;sound.stopLoop?.();model.transport?.('stop',sound.activeDeck??model.state.deck??1);}
   ui['tour-play'].onclick=async()=>{
     if(!menuOpen||page!=='tour'||!preparedRoute||startingLoop)return;
@@ -170,7 +171,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
       if(event.repeat||menuOpen&&performance.now()-unlockTime<220)return;
       if(exporter?.active){exporter.cancel();return;}
       if(cameraRig.tour?.playing){cameraRig.cancel();stopLoopAudio();setMenu(true);setPage(returnPage);return;}
-      if(menuOpen&&page!=='home')setPage(page==='tour'?'frames':'home');else setMenu(!menuOpen);return;
+      if(menuOpen&&page!=='home')setPage('home');else setMenu(!menuOpen);return;
     }
     if(menuOpen&&event.code==='Tab'){
       const targets=Array.from(ui['menu-panel'].querySelectorAll?.('button,a[href]')??[]).filter(node=>!node.hidden&&!node.disabled&&node.getClientRects().length);

@@ -1,0 +1,60 @@
+export const inkHash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x);};
+export const inkEase=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n);};
+const constellationNodes=[[-.07,0,.02],[-.11,.10,.08],[.035,.06,.15],[.10,.18,.085],[-.025,.235,.12],[-.11,.10,.08]];
+export const inkForms=Object.freeze({
+  'ink-trails':{shape:0,source:'speakers',rate:1,burst:1,life:1,size:1,width:1,taper:1},
+  'sonic-rays':{shape:1,source:'speakers',rate:.65,burst:.8,life:.70,size:1.25,width:1.05,taper:1},
+  'orbital-glyphs':{shape:2,source:'lava',rate:.55,burst:.55,life:1.6,size:1.45,width:.72,taper:0},
+  'ink-bloom':{shape:3,source:'mixed',rate:.45,burst:.85,life:1.5,size:1.6,width:.95,taper:0},
+  'ripple-hearts':{shape:4,source:'lava',rate:.38,burst:.45,life:1.6,size:1.25,width:.8,taper:0},
+  'ribbon-orbit':{shape:5,source:'lava',rate:.28,burst:.30,life:1.8,size:1.1,width:2.5,taper:1},
+  'chrome-constellation':{shape:6,source:'lava',rate:0,burst:0,life:1.6,size:1.2,width:.65,taper:0}
+});
+
+// Coordinates are local to an emitter. No texture or scene-sized overlay is used.
+export function inkStrokePoint(kind,seed,power,u,out){
+  const phase=inkHash(seed+1)*Math.PI*2,angle=u*Math.PI*2,hand=inkHash(seed+2)<.5?-1:1;
+  let x=0,y=0,z=0;
+  if(kind==='sonic-rays'){
+    const a=phase,reach=.16+.12*power,zig=Math.sin(u*Math.PI*8)*.013*Math.sin(u*Math.PI);
+    x=Math.cos(a)*u*reach-Math.sin(a)*zig;y=Math.sin(a)*u*reach+Math.cos(a)*zig;z=.008+u*(.11+.16*power);
+  }else if(kind==='orbital-glyphs'){
+    const theta=phase+u*Math.PI*3.6,r=.030+u*(.060+.025*power);
+    x=Math.cos(theta)*r;y=.006+u*(.11+.10*power);z=.014+Math.sin(theta)*r+u*.045;
+  }else if(kind==='ink-bloom'){
+    const radius=(.057+.025*power)*(1.+.42*Math.cos(angle*5.+phase));
+    x=Math.cos(angle)*radius;y=Math.sin(angle)*radius+.028;z=.018+Math.sin(angle*3.+phase)*.014;
+  }else if(kind==='ripple-hearts'){
+    const radius=.055+.030*power;x=Math.cos(angle)*radius;y=Math.sin(angle)*radius;z=.010;
+  }else if(kind==='ribbon-orbit'){
+    const theta=phase+u*Math.PI*5.2,r=.036+.048*Math.sin(u*Math.PI)+power*.014;
+    x=Math.cos(theta)*r;y=u*(.18+.075*power);z=.020+Math.sin(theta)*r+u*.045;
+  }else if(kind==='chrome-constellation'){
+    // A faceted constellation is drawn node by node; particles share these nodes.
+    const at=Math.min(4,Math.floor(u*5)),blend=Math.min(1,u*5-at),a=constellationNodes[at],b=constellationNodes[at+1],mirror=hand;
+    x=(a[0]+(b[0]-a[0])*blend)*mirror;y=a[1]+(b[1]-a[1])*blend;z=a[2]+(b[2]-a[2])*blend;
+  }else{
+    const bend=(inkHash(seed)+.35)*hand,spiral=u*Math.PI*(2.4+inkHash(seed+3)*1.7),radius=(.016+.045*power)*Math.sin(u*Math.PI);
+    x=bend*u*.19+Math.sin(spiral+phase)*radius;y=.035+u*(.11+.13*power)+Math.cos(spiral+phase)*radius;z=.013+u*(.13+.11*power)+Math.sin(u*Math.PI*2+phase)*.012;
+  }
+  out[0]=x;out[1]=y;out[2]=z;return out;
+}
+
+export function inkParticleOffset(kind,seed,age,power,out){
+  const a=inkHash(seed+5)*Math.PI*2,sway=Math.sin(age*2.8+seed)*age;
+  if(kind==='sonic-rays'){
+    out[0]=Math.cos(a)*age*(.10+.12*power);out[1]=Math.sin(a)*age*(.07+.09*power)+age*.035;out[2]=age*(.17+.15*inkHash(seed+6));
+  }else if(kind==='orbital-glyphs'||kind==='ribbon-orbit'){
+    const theta=a+age*(kind==='orbital-glyphs'?2.1:.8),radius=age*(kind==='orbital-glyphs'?.040:.030);
+    out[0]=Math.cos(theta)*radius;out[1]=age*(kind==='orbital-glyphs'?.080:.055);out[2]=Math.sin(theta)*radius+age*.045;
+  }else if(kind==='ink-bloom'){
+    const spread=.13*inkEase(age/.9);out[0]=Math.cos(a)*spread;out[1]=Math.sin(a)*spread+age*.073;out[2]=age*.068+.022*Math.sin(age*1.8+a);
+  }else if(kind==='ripple-hearts'){
+    out[0]=Math.sin(age*1.6+a)*age*.028;out[1]=age*(.075+.035*power);out[2]=age*.052;
+  }else if(kind==='chrome-constellation'){
+    out[0]=0;out[1]=age*.034;out[2]=0;
+  }else{
+    out[0]=Math.cos(a)*age*(.026+.050*power)+sway*.013;out[1]=age*(.052+.072*power)+age*age*.019;out[2]=age*(.065+.11*inkHash(seed+6))+.011*sway;
+  }
+  return out;
+}

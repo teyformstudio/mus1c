@@ -22,11 +22,12 @@ test('the hosted page is complete and its runtime and images are present without
   for(const [id,label]of [[2,'Manga · Ultraviolet'],[3,'Manga · Acid Bloom'],[4,'Manga · Cherry Wave'],[5,'Manga · Peach Orbit'],[6,'Black &amp; White'],[7,'Sci-Fi · Teal &amp; Orange'],[8,'Manga · Rose Chrome'],[9,'Manga · Neon Tokyo']])assert(choices.includes(`id="preset-${id}"`)&&choices.includes(label));
   assert(!html.includes('id="entry-hint"'));assert(!html.includes('id="capture-status"'));assert(!html.includes('Click to explore'));
   assert(/id="presets-page" hidden/.test(html));assert(/id="info-page" hidden/.test(html));
-  const home=html.match(/<nav id="menu-home"[^>]*>([\s\S]*?)<\/nav>/)[1];assert.equal((home.match(/<button /g)||[]).length,5);assert(home.includes('Presets')&&home.includes('Information')&&home.includes('Load audio')&&home.includes('Frames')&&home.includes('Export video'));
+  const home=html.match(/<nav id="menu-home"[^>]*>([\s\S]*?)<\/nav>/)[1];assert.equal((home.match(/<button /g)||[]).length,6);assert(home.includes('Presets')&&home.includes('Information')&&home.includes('Load audio')&&home.includes('Frames')&&home.includes('Export video'));
   for(const value of [30,60,90,'full'])assert(html.includes(`id="export-${value}"`));assert(/id="export-menu"[^>]* disabled/.test(html));
   assert(html.includes('<title>mus1c</title>'));assert(html.includes('type="file" accept=".wav,.mp3'));
   for(let slot=0;slot<4;slot++)for(const action of ['save','recall','clear'])assert(html.includes(`id="frame-${slot}-${action}"`));
-  assert(html.includes('id="frames-motion"')&&html.includes('id="tour-play"')&&html.includes('Play loop'));assert(/id="tour-page" hidden/.test(html));
+  assert(home.includes('id="motion-menu"'));assert(!html.includes('frames-motion'));
+  assert(html.includes('id="motion-menu"')&&html.includes('id="tour-play"')&&html.includes('Play loop'));assert(/id="tour-page" hidden/.test(html));
   assert(!html.includes('id="tour-style"')&&!html.includes('id="tour-speed"'),'camera movement and speed are calculated automatically');
   for(const id of ['camera-menu','camera-panel','reset','focus','compare','sound','fullscreen','photo-texture','wireframe','motion','volume'])assert(!html.includes(`id="${id}"`));
   const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];assert.equal(scripts.length,2);

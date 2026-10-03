@@ -124,5 +124,5 @@ export function buildOrganic(api){
     waxAnimation.update(lavaTime,waxVisible);
   }
   function audit(){const pos=wax.geometry.attributes.position;let overflow=0;for(let i=0;i<wax.geometry.drawRange.count;i++){const y=(pos.getY(i)+1)/2,r=(maxR+(topR-maxR)*y-.001)/(maxR-.002);overflow=Math.max(overflow,Math.hypot(pos.getX(i),pos.getZ(i))-r);}return {waxVertices:wax.geometry.drawRange.count,waxOverflow:overflow,lavaGlassHeight:height,smallLavaBubbles:bubbleCount,dustParticles:0,dustGpuAnimation:false,dustOverlayDraws:0,wallLightWashes:wallLights.map(l=>({name:l.name,intensity:l.intensity})),maxLeafAttachmentGap,lampWallClearances:{baseBack:api.wallNormal.dot(lampPos.clone().sub(api.roomCorner))-.049,baseLeft:api.wallRight.dot(lampPos.clone().sub(api.roomCorner))-.049,shadeBack:api.wallNormal.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR,shadeLeft:api.wallRight.dot(shadeWorld.clone().sub(api.roomCorner))-shadeR}};}
-  return {update,audit,leafCount:anchors.length,wax,lava,lamp,setView:camera=>{waxVisible=lavaInView(camera);}};
+  return {update,audit,leafCount:anchors.length,wax,lava,lamp,musicEmitter:{parent:lava,position:V(0,cap.at(-1)[1]+.006,.005),radius:topR*.7},setView:camera=>{waxVisible=lavaInView(camera);}};
 }
