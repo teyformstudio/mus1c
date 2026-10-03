@@ -8,11 +8,11 @@ export const artPresets=Object.freeze({
   3:{name:'Dynamic · Acid Bloom',slug:'manga-acid-bloom',animation:'ink-bloom',camera:{speed:1.2},...plates(
     [[.09,.21,.16],[.18,.54,.33],[.50,1.,.60],[.92,1.,.77]],
     [[.24,.06,.25],[.65,.23,.54],[1.,.46,.78],[1.,.88,.95]],[1.,.34,.74],8.4,-.35,1.25)},
-  4:{name:'Manga · Coral Daydream',slug:'manga-coral-daydream',animation:'ripple-hearts',typography:'split',...plates(
+  4:{name:'Manga · Coral Daydream',slug:'manga-coral-daydream',animation:'ripple-hearts',typography:'film-strip',...plates(
     [[.10,.28,.30],[.12,.53,.59],[.46,.87,.88],[.86,1.,.96]],
     [[.27,.10,.09],[.80,.30,.25],[1.,.64,.47],[1.,.93,.78]],[1.,.34,.31],10.0,.78,1.13)},
   5:{name:'Cinema · Golden Hour',slug:'cinema-golden-hour',render:'film',animation:'golden-caustics',accent:[1.,.74,.43],gain:1.10},
-  8:{name:'Manga · Violet Starlight',slug:'manga-violet-starlight',animation:'chrome-constellation',typography:'echo',...plates(
+  8:{name:'Manga · Violet Starlight',slug:'manga-violet-starlight',animation:'chrome-constellation',typography:'type-stack',...plates(
     [[.18,.10,.36],[.38,.26,.63],[.69,.57,.95],[.94,.90,1.]],
     [[.26,.12,.07],[.74,.42,.15],[1.,.79,.33],[1.,.96,.78]],[1.,.81,.32],8.8,1.12,1.07)},
   9:{name:'Manga · Neon Tokyo',slug:'manga-neon-tokyo',animation:'ink-trails',...plates(

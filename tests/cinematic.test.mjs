@@ -123,7 +123,7 @@ test('all styles and titles resize their full postprocessing pipeline for native
   renderer.render=object=>{original(object);const u=object.material?.uniforms;if(u?.titleAtlas)draws.push({kind:'titles',size:u.resolution.value.toArray(),aspect:u.titleAspect.value});else if(u?.tColor&&u?.aspect)assert.equal(u.aspect.value,9/16);else if(u?.matrixTime||u?.mangaStyle)assert.deepEqual(u.resolution.value.toArray(),[1080,1920]);};
   const presentation=createCinematicRenderer({renderer,scene,camera});presentation.setTrack({artist:'ARTIST',title:'TRACK'});
   for(let preset=0;preset<11;preset++){presentation.setPreset(preset);presentation.render(preset*1000);assert.equal(presentation.audit().postProcessingPixels,1080*1920);assert.deepEqual(draws.at(-1),{kind:'titles',size:[1080,1920],aspect:.1875});assert.equal(camera.aspect,9/16);}
-  assert.equal(presentation.audit().titleRasterizations,3);presentation.dispose();
+  assert.equal(presentation.audit().titleRasterizations,2,'quiet art presets do not allocate a headline atlas');presentation.dispose();
 });
 
 test('camera shake is absent from every preset, including Dynamic styles and strong kick inputs',()=>{
@@ -133,4 +133,14 @@ test('camera shake is absent from every preset, including Dynamic styles and str
     assert(camera.position.equals(pose));assert(camera.quaternion.equals(rotation));assert(!Object.hasOwn(presentation.audit(),'cameraImpact'));
   }
   assert.equal(presentation.applyCameraImpact,undefined);assert.equal(presentation.restoreCameraImpact,undefined);presentation.dispose();
+});
+
+test('Matrix reconstructs real depth once per frame, follows camera transforms, and restores transparent geometry and render state',()=>{
+  installDOM();const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,16/9,.005,12),renderer=recordingRenderer(scene),opaque=new T.Mesh(new T.BoxGeometry(.4,.2,.1),new T.MeshStandardMaterial()),glass=new T.Mesh(new T.PlaneGeometry(.2,.1),new T.MeshBasicMaterial({transparent:true,depthWrite:false}));scene.add(opaque,glass);
+  const model={focus:new T.Vector3(.12,.08,-.2),state:{musicFeatures:{time:1.03,rhythmPhase:.37,kickActivity:1,pulse:.7},musicEnergy:.2}},presentation=createCinematicRenderer({renderer,scene,camera,model}),depths=[],matrices=[],render=renderer.render;
+  renderer.render=object=>{if(object===scene&&scene.overrideMaterial)depths.push({glass:glass.visible,opaque:opaque.visible,target:renderer.getRenderTarget()});const u=object.material?.uniforms;if(u?.sceneDepth)matrices.push({world:u.cameraWorld.value.clone(),projection:u.inverseProjection.value.clone(),origin:u.codeOrigin.value.clone(),phase:u.rhythmPhase.value,depth:u.sceneDepth.value,time:u.matrixTime.value});render(object);};
+  presentation.setPreset(10);
+  for(const position of [[.1,.2,1.1],[.9,.6,.3]]){camera.position.fromArray(position);camera.lookAt(model.focus);camera.updateMatrixWorld();presentation.render(performance.now());assert(matrices.at(-1).world.equals(camera.matrixWorld));assert(matrices.at(-1).projection.equals(camera.projectionMatrixInverse));assert(matrices.at(-1).origin.equals(model.focus));assert.equal(matrices.at(-1).time,1.03);assert.equal(matrices.at(-1).phase,.37);assert(glass.visible);assert.equal(scene.overrideMaterial,null);assert.equal(renderer.getRenderTarget(),null);}
+  assert.equal(depths.length,2);assert(depths.every(d=>!d.glass&&d.opaque));assert.equal(depths[0].target,depths[1].target);assert.equal(matrices[0].depth,matrices[1].depth);
+  presentation.setPreset(9);presentation.render(5000);assert.equal(depths.length,2,'the extra depth draw is exclusive to Matrix or the photographic lens');presentation.dispose();for(const object of [opaque,glass]){object.geometry.dispose();object.material.dispose();}
 });

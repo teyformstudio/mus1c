@@ -26,21 +26,28 @@ test('portrait titles wrap full track names into balanced lines, use safe margin
   titles.update(uniforms,21,new THREE.Vector2(1080,1920),1,0);assert.equal(uniforms.titleAtlas.value,portraitAtlas);assert.equal(uniforms.titleTime.value,1);assert.equal(canvases.length,2);titles.dispose();
 });
 
-test('two headline styles appear briefly on strong accents, keep ten-second gaps and reuse the portrait and landscape atlases',()=>{
-  const context={clearRect(){},measureText:text=>({width:text.length*42}),fillText(){}},titles=createTrackTitles({createCanvas:()=>({getContext:()=>context})}),u=THREE.UniformsUtils.clone(trackTitleShader.uniforms);
-  titles.setTrack({artist:'ASTRA',title:'Midnight Signals Across The Sky'});
-  for(const [style,mode,size]of [['split',1,new THREE.Vector2(1920,1080)],['echo',2,new THREE.Vector2(1080,1920)]]){
-    let visible=0,starts=0,wasVisible=false;
+test('kinetic type uses one metadata field, alternates artist and track, and leaves the normal caption clear between appearances',()=>{
+  const draws=[],context={clearRect(){},measureText:text=>({width:text.length*125}),fillText(value){draws.push(value);}},titles=createTrackTitles({createCanvas:()=>({getContext:()=>context})}),u=THREE.UniformsUtils.clone(trackTitleShader.uniforms);
+  titles.setTrack({artist:'ASTRA',title:'Midnight Signals'});
+  for(const [style,mode,size]of [['film-strip',1,new THREE.Vector2(1920,1080)],['type-stack',2,new THREE.Vector2(1080,1920)]]){
+    let visible=0,starts=0,wasVisible=false,firstText=null,secondText=null,typed=false,previousWord=false;
     for(let i=0;i<900;i++){
-      const t=i/30,beat=Math.floor(t*2),age=t-beat*.5,response={beatId:beat+1,beatAge:age,strength:.95};
-      titles.update(u,t,size,1,style==='split'?4:8,[1,.7,.3],response,style);
-      const active=u.headlineAge.value<2.65;if(active)visible++;if(active&&!wasVisible)starts++;wasVisible=active;
+      const t=i/30,beat=Math.floor(t*2),age=t-beat*.5;
+      titles.update(u,t,size,1,mode===1?4:8,[1,.7,.3],{beatId:beat+1,beatAge:age,strength:.95},style);
+      const active=u.headlineAge.value<u.headlineDuration.value;
+      if(active)visible++;if(active&&!wasVisible){starts++;if(starts===1)firstText=titles.audit().headlineText;else secondText=titles.audit().headlineText;}wasVisible=active;
       assert.equal(u.headlineMode.value,mode);assert(Number.isFinite(u.headlineAge.value));
+      if(active){assert(['artist','track'].includes(titles.audit().headlineField));assert(!u.headlineAtlas.value.name.includes('Music video titles'));
+        typed ||= u.headlineReveal.value<.85;previousWord ||= u.previousHeadlineAtlas.value.name.includes('MIDNIGHT');}
     }
-    assert.equal(starts,3);assert(visible/900<.29,'large typography leaves most of the clip clear');
+    assert.equal(starts,2);assert(visible/900<.42,'kinetic typography remains occasional');assert.equal(firstText,'Midnight Signals');assert.equal(secondText,'ASTRA');
+    if(mode===2){assert(typed,'a word is typed letter by letter');assert(previousWord,'the next word pushes the previous word away');}
   }
-  assert.equal(titles.audit().titleRasterizations,4,'two orientations of each cached text size');
-  const previous=titles.audit().titleRasterizations;titles.update(u,31,new THREE.Vector2(1080,1920),1,9);assert.equal(u.headlineMode.value,0);assert.equal(titles.audit().titleRasterizations,previous);titles.dispose();
+  const before=titles.audit().titleRasterizations;
+  for(let t=30;t<48;t+=1/30)titles.update(u,t,new THREE.Vector2(1920,1080),1,8,[1,.7,.3],{beatId:1,beatAge:1,strength:1},'type-stack');
+  assert.equal(titles.audit().titleRasterizations,before,'animation updates never repaint text');
+  titles.update(u,48,new THREE.Vector2(1080,1920),1,9);assert.equal(u.headlineMode.value,0);titles.dispose();
+  assert(draws.includes('MIDNIGHT SIGNALS'));assert(draws.includes('ASTRA'));assert(draws.includes('MIDNIGHT'));assert(draws.includes('SIGNALS'));
 });
 
 test('MP3 ID3 artist and title override the filename locally, while malformed tags fall back safely',async()=>{

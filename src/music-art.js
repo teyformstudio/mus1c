@@ -162,7 +162,7 @@ export function createMusicArt({parent,speakers=[],lava,extras=[]}={}){
         positions[i*3+axis]=origin+travel+offset[axis];
       }
       sizes[i]=(.0038+.0047*hash(seed+7))*(.55+.45*power)*(1.-age/life*.32)*form.size;
-      spins[i]=kind==='ink-trails'?0:hash(seed)*Math.PI*2+age*(kind==='ripple-hearts'?.25:.75)*(hash(seed+3)<.5?-1:1);
+      spins[i]=['ink-trails','code-orbit'].includes(kind)?0:hash(seed)*Math.PI*2+age*(kind==='ripple-hearts'?.25:.75)*(hash(seed+3)<.5?-1:1);
       alphas[i]=smooth(age/.065)*(1.-smooth((age/life-.55)/.45))*(.06+.85*power);activeDots++;if(sourceIds[i]===lavaIndex)lavaMarks++;
     }
     for(const s of strokes){

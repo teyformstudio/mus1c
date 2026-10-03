@@ -56,3 +56,22 @@ test('both real deck states control one copy of the track, while volume and bala
   assert.equal(sound.getCaptureStream(),stream);assert.equal(f.track.source.connections.filter(n=>n===sound.captureDestination).length,1);
   state.transports[1].paused=true;sound.syncTransport(state,'pause',1);assert.equal(f.track.mode,'pause');sound.localTrack.dispose();
 });
+
+const emptyDecoded=()=>({numberOfChannels:1,sampleRate:12000,getChannelData:()=>new Float32Array(36000)});
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+test('loading awaits the single offline analysis; deck Play waits and an intervening Pause cancels deferred playback',async()=>{
+  const {track,context}=fixture();let resolveDecode,decodes=0;
+  context.decodeAudioData=()=>{decodes++;return new Promise(resolve=>{resolveDecode=resolve;});};
+  let ready=false;const loading=track.load({...file('Pending.wav'),arrayBuffer:async()=>new ArrayBuffer(16)}).then(value=>{ready=true;return value;});
+  await flush();assert(!ready);assert(track.info.analysing);assert(track.media.paused);
+  track.setMode('play');assert(track.media.paused,'no playback before BPM/phase are available');track.setMode('pause');
+  resolveDecode(emptyDecoded());assert(await loading);assert.equal(track.info.analysing,false);assert(track.media.paused,'cancelled Play cannot run later');
+  await track.startLoop();track.stopLoop();await track.startLoop();assert.equal(decodes,1,'loops and deck actions reuse the same precomputed clock');assert(!track.media.paused);track.dispose();
+});
+test('replacing a track during analysis cancels both its pending load and camera-loop playback without starting the replacement',async()=>{
+  const {track,context,revoked}=fixture();let resolveDecode;
+  context.decodeAudioData=()=>new Promise(resolve=>{resolveDecode=resolve;});
+  const loading=track.load({...file('Old.wav'),arrayBuffer:async()=>new ArrayBuffer(16)});await flush();
+  const old=track.media,looping=track.startLoop();await track.load(file('New.mp3'));assert(track.media.paused);
+  resolveDecode(emptyDecoded());assert.equal(await loading,false);assert.equal(await looping,false);assert(track.media.paused);assert(!track.media.loop);assert(old.paused);assert.equal(revoked.filter(u=>u==='blob:Old.wav').length,1);track.dispose();
+});

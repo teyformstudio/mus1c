@@ -21,7 +21,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     for(const value of Object.keys(VIDEO_FORMATS))ui[`export-${value}`].disabled=state.active;
     if(state.phase==='complete'&&state.url){ui['export-download'].href=state.url;ui['export-download'].download=state.filename;ui['export-download'].hidden=false;ui['export-download'].click?.();}
   }}):null;
-  const canExport=()=>!!sound.trackInfo&&frames.export().length===4;
+  const canExport=()=>!!sound.trackInfo&&!sound.trackInfo.analysing&&frames.export().length===4;
   function syncInterface(){
     ui.interface.classList.toggle('fly-mode',fly.active);document.body?.classList.toggle('fly-mode',fly.active);
     ui['scene-menu'].hidden=!menuOpen;ui['menu-panel'].inert=fly.active||fly.pending;
@@ -150,7 +150,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
   function syncAudio(){
     const track=sound.trackInfo;ui['audio-name'].textContent=track?.name??'No audio selected';
     cinematic?.setTrack?.(track?sound.currentTrack:null);
-    ui['audio-details'].textContent=track?`${Math.floor(track.duration/60)}:${String(Math.floor(track.duration%60)).padStart(2,'0')} · Local file`:'WAV or MP3 · Stays on your device';
+    ui['audio-details'].textContent=track?(track.analysing?'Analysing rhythm…':`${Math.floor(track.duration/60)}:${String(Math.floor(track.duration%60)).padStart(2,'0')}${track.bpm?` · ${track.bpm.toFixed(2)} BPM`:''} · Local file`):'WAV or MP3 · Stays on your device';
     ui['audio-error'].textContent=track?.error??'';ui['audio-error'].hidden=!track?.error;
     ui['export-menu'].disabled=!canExport();
   }

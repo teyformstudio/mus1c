@@ -12,7 +12,7 @@ export const inkForms=Object.freeze({
   'speaker-rings':{shape:7,source:'speakers',burst:.25,life:.58,size:1.4,width:.7,taper:0,ink:0},
   'paper-slashes':{shape:8,source:'desk',burst:.45,life:.80,size:1.7,width:1.9,taper:1,ink:.25},
   'holo-scan':{shape:9,source:'display',burst:.50,life:1.0,size:1.9,width:.8,taper:0,ink:0},
-  'code-orbit':{shape:10,source:'lava',burst:.35,life:1.1,size:1.8,width:.55,taper:0,ink:0,strokes:0},
+  'code-orbit':{shape:10,source:'lava',burst:.60,life:1.55,size:2.4,width:.55,taper:0,ink:0,strokes:0},
   'sun-prisms':{shape:11,source:'coffee',burst:.45,life:1.2,size:1.2,width:.8,taper:0,ink:0}
 });
 

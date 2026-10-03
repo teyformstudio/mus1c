@@ -98,10 +98,10 @@ function* analyse(channels,sampleRate){
   tempo.halfTimeBpm=tempo.bpm;
   const activeSpan=candidates.length?Math.max(1,candidates.at(-1).time-candidates[0].time):duration;
   if(tempo.bpm>=75&&tempo.bpm<100&&bassCandidates.length/activeSpan>2.2&&snareCandidates.length/activeSpan>1.05){tempo.bpm*=2;tempo.confidence*=.84;}
-  const clock=trackBeatClock(events,tempo,duration);
   // A kick needs both a narrow-band attack and a fast decay. A held bass note
   // or a loud vocal/snare cannot switch the animation to its full strength.
   const kicks=events.filter(e=>e.lowRise>.20&&e.kickBandShare>.20&&bass[Math.min(frames-1,e.frame+10)]<e.kickPeak*.78);
+  const clock=trackBeatClock(events,{...tempo,anchor:kicks[0]?.time},duration);
   return {duration,rate:RATE/HOP,rms,events,kicks,...tempo,clock};
 }
 
@@ -114,7 +114,8 @@ export async function analyseMusicBuffer(buffer){
 export function createMusicTimeline(data){
   const {duration,rate,rms,events,kicks=[],halfTimeBpm}=data,clock=data.clock??{beats:[],bpm:0,confidence:0,period:0};
   const bpm=clock.bpm||data.bpm,confidence=clock.confidence,beats=clock.beats.filter(b=>b.time<duration),period=clock.period||(bpm?60/bpm:.5);
-  const activations=kicks.filter((e,i)=>!i||e.time-kicks[i-1].time>period*3.4);
+  // The first kick activates the visual intensity, never a new phase clock.
+  const activations=kicks.slice(0,1);
   function lastBefore(list,time){let lo=0,hi=list.length;while(lo<hi){const mid=(lo+hi)>>1;if(list[mid].time<=time)lo=mid+1;else hi=mid;}return list[lo-1];}
   const readRms=seconds=>{const phase=(Math.max(0,seconds)%duration)*rate,index=Math.min(rms.length-1,Math.floor(phase)),next=Math.min(rms.length-1,index+1);return rms[index]+(rms[next]-rms[index])*(phase-Math.floor(phase));};
   const level=seconds=>Math.min(1,readRms(seconds)*12);level.rms=readRms;
@@ -123,17 +124,16 @@ export function createMusicTimeline(data){
       const time=Math.max(0,seconds),cycle=Math.floor(time/duration),phase=time%duration;
       const beat=lastBefore(beats,phase),kick=lastBefore(kicks,phase),activation=lastBefore(activations,phase);
       const age=beat?phase-beat.time:Infinity,kickAge=kick?phase-kick.time:Infinity;
-      const next=beat?clock.beats[beat.id]:null,interval=next?next.time-beat.time:period;
-      const rhythmPhase=Number.isFinite(age)?clamp(age/Math.max(.1,interval)):0;
+      const rhythmPhase=Number.isFinite(age)?clamp(age/period):0;
       const clockPulse=beat?Math.pow(.5+.5*Math.cos(2*Math.PI*rhythmPhase),3):0;
       const kickActivity=kick?Math.min(1,kickAge/.026)*Math.exp(-Math.max(0,kickAge-period*2.2)/(period*.72)):0;
       const audible=readRms(seconds)>.0005,quiet=audible?.07:0,strength=quiet+(1-quiet)*kickActivity;
       const kickPulse=kick?kick.strength*Math.exp(-kickAge/.14):0;
       const activationAge=activation?phase-activation.time:Infinity;
-      const pulse=Math.max(clockPulse*strength,activationAge<.22?kickPulse*kickActivity*.85:0);
+      const pulse=beats.length?clockPulse*strength:kickPulse*kickActivity;
       return {time:phase,rms:readRms(seconds),pulse,clockPulse,beatId:beat?cycle*beats.length+beat.id:0,beatAge:age,strength,rhythmPhase,kickActivity,
         kickId:kick?cycle*events.length+kick.id:0,kickAge,kickPulse,kickStrength:kick?.strength??0,
         activationId:activation?cycle*events.length+activation.id:0,activationAge,bpm,confidence};
-    },audit:()=>({musicAnalysis:'BeatRoot phase-locked clock',strongAccents:events.length,kickAccents:kicks.length,clockBeats:beats.length,tempoBpm:bpm,tempoConfidence:confidence})
+    },audit:()=>({musicAnalysis:'BeatRoot fixed clock',strongAccents:events.length,kickAccents:kicks.length,clockBeats:beats.length,tempoBpm:bpm,tempoConfidence:confidence,tempoAnchor:clock.anchor??clock.phase,tempoFixed:true})
   };
 }
