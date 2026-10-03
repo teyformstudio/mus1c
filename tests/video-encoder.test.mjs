@@ -3,6 +3,25 @@ import {Input,BufferSource,MP4,EncodedPacketSink,EncodedVideoPacketSource,Encode
 import {createMp4Encoder} from '../src/video-encoder.js';
 import {audioSlice} from '../src/video-export.js';
 
+test('the production MP4 container stores native portrait HD H.264 with synchronized stereo audio', {timeout:15000},async()=>{
+  const temporary=new URL('../.sites-runtime/export-tests/',import.meta.url);fs.mkdirSync(temporary,{recursive:true});const directory=fs.mkdtempSync(path.join(temporary.pathname,'portrait-'));let input;
+  try{
+    const fixture=path.join(directory,'source.mp4'),filename=path.join(directory,'portrait.mp4');
+    execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=size=1080x1920:rate=30:duration=0.2','-an','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-bf','0','-g','1','-y',fixture]);
+    input=new Input({source:new BufferSource(fs.readFileSync(fixture)),formats:[MP4]});const track=await input.getPrimaryVideoTrack(),config=await track.getDecoderConfig(),packets=[];
+    for await(const packet of new EncodedPacketSink(track).packets())packets.push(packet);
+    class PortraitCanvas extends EncodedVideoPacketSource{constructor(){super('avc');this.index=0;}add(time,duration){const packet=packets[this.index++];return super.add(new EncodedPacket(packet.data,packet.type,time,duration),{decoderConfig:config});}}
+    const encoder=await createMp4Encoder({canvas:{width:1080,height:1920},width:1080,height:1920,fps:30,duration:.2,sampleRate:48000,channels:2},{Canvas:PortraitCanvas,canVideo:async(codec,options)=>{assert.equal(options.width,1080);assert.equal(options.height,1920);return true;}});
+    const data=[440,660].map(hz=>Float32Array.from({length:9600},(_,i)=>.1*Math.sin(2*Math.PI*hz*i/48000))),buffer={sampleRate:48000,numberOfChannels:2,length:9600,getChannelData:c=>data[c]};
+    for(let i=0;i<6;i++)await encoder.addVideo(i/30,1/30);for(let i=0;i<9600;i+=1024)await encoder.addAudio(audioSlice(buffer,i,Math.min(1024,9600-i)));await encoder.finish();
+    fs.writeFileSync(filename,new Uint8Array(await encoder.blob().arrayBuffer()));const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',filename],{encoding:'utf8'}));
+    const video=probe.streams.find(s=>s.codec_type==='video'),audio=probe.streams.find(s=>s.codec_type==='audio');assert.equal(video.codec_name,'h264');assert.equal(video.width,1080);assert.equal(video.height,1920);assert.equal(Number(video.nb_frames),6);assert.equal(video.avg_frame_rate,'30/1');assert.equal(audio.channels,2);assert.equal(Number(video.start_time),0);assert.equal(Number(audio.start_time),0);assert.equal(Number(video.duration),.2);
+    // AAC final padding is bounded by two codec frames, even for a six-frame clip.
+    assert(Math.abs(Number(probe.format.duration)-.2)<=2048/48000);
+    execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-i',filename,'-f','null','-']);
+  }finally{input?.dispose();fs.rmSync(directory,{recursive:true,force:true});}
+});
+
 test('the production MP4 writer and real AAC encoder maintain synchronized tracks and stereo levels through 90 seconds', {timeout:30000},async()=>{
   const temporary=new URL('../.sites-runtime/export-tests/',import.meta.url);fs.mkdirSync(temporary,{recursive:true});
   const directory=fs.mkdtempSync(path.join(temporary.pathname,'take-')),fixture=path.join(directory,'video.mp4');

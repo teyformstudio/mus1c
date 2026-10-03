@@ -40,3 +40,13 @@ test('export owns the render timeline and postprocessed canvas without competing
   const loop=createViewerLoop({renderer,scene,model:{state:{},setCamera(){},update(time){times.push(time);levels.push(this.state.audioLevel);rms.push(this.state.musicEnergy);return true;}},cameraRig:{camera,fly:{stop(){}},update(){cameraUpdates++;}},sound:{level:()=>.2,visualLevel:()=>.09},resolution:{update(){resizes++;},beginCapture(){captured++;},endCapture(){closed++;}},cinematic:{render(){draws++;}},status:new Element()});
   loop.start();const capture=loop.beginCapture(1920,1080);tick(performance.now());assert.equal(cameraUpdates,0);assert.equal(resizes,0);capture.render(0,.3,.10);capture.render(1/30,.7,.28);assert.equal(draws,2);assert.deepEqual(levels,[.3,.7]);assert.deepEqual(rms,[.10,.28]);assert(Math.abs(times[1]-times[0]-1/30)<1e-10);capture.close();assert.equal(closed,1);assert.equal(captured,1);tick(performance.now()+16);assert.equal(rms.at(-1),.09);assert.equal(cameraUpdates,1);delete globalThis.requestAnimationFrame;
 });
+
+test('portrait capture uses a true perspective camera and restores the live projection after closing',()=>{
+  installDOM();const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,16/9),renderer={domElement:new Element(),shadowMap:{}},seen=[];
+  camera.position.set(.4,.3,1);camera.lookAt(0,.1,0);camera.updateMatrixWorld();const original=camera.projectionMatrix.clone(),pose=camera.position.clone(),rotation=camera.quaternion.clone();
+  const loop=createViewerLoop({renderer,scene,model:{state:{},setCamera(){},update(){return false;}},cameraRig:{camera,fly:{stop(){}}},resolution:{beginCapture(){},endCapture(){}},cinematic:{render(){seen.push(camera.aspect);}},status:new Element()});
+  const capture=loop.beginCapture(1080,1920);assert.equal(camera.aspect,9/16);assert(!camera.projectionMatrix.equals(original));
+  const ray=new T.Vector3(1,0,.5).unproject(camera).sub(camera.position).applyQuaternion(camera.quaternion.clone().invert());assert(Math.abs(ray.x/-ray.z-Math.tan(camera.fov*Math.PI/360)*9/16)<1e-10);
+  capture.render(0,.3);capture.render(1/30,.3);assert.deepEqual(seen,[9/16,9/16]);assert(camera.position.equals(pose));assert(camera.quaternion.equals(rotation));assert.equal(camera.fov,35);
+  capture.close();assert(camera.projectionMatrix.equals(original));assert.equal(seen.at(-1),16/9);
+});

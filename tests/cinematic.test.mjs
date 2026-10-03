@@ -101,3 +101,12 @@ test('titles render after the selected style on the export clock, and Matrix res
   presentation.setPreset(0);presentation.render(20000);assert.equal(presentation.audit().surfaceSaturation,.5);assert(presentation.audit().colouredLightPreserved);assert.equal(material.emissive.getHex(),0x0044ff);
   presentation.setTrack(null);presentation.render(20100);assert(!presentation.audit().trackTitles);presentation.dispose();hero.geometry.dispose();material.dispose();
 });
+
+test('all styles and titles resize their full postprocessing pipeline for native portrait HD',()=>{
+  installDOM();const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,9/16),renderer=recordingRenderer(scene),draws=[],original=renderer.render;
+  renderer.getSize=v=>v.set(1080,1920);renderer.getDrawingBufferSize=v=>v.set(1080,1920);
+  renderer.render=object=>{original(object);const u=object.material?.uniforms;if(u?.titleAtlas)draws.push({kind:'titles',size:u.resolution.value.toArray(),aspect:u.titleAspect.value});else if(u?.tColor&&u?.aspect)assert.equal(u.aspect.value,9/16);else if(u?.matrixTime||u?.mangaStyle)assert.deepEqual(u.resolution.value.toArray(),[1080,1920]);};
+  const presentation=createCinematicRenderer({renderer,scene,camera});presentation.setTrack({artist:'ARTIST',title:'TRACK'});
+  for(let preset=0;preset<11;preset++){presentation.setPreset(preset);presentation.render(preset*1000);assert.equal(presentation.audit().postProcessingPixels,1080*1920);assert.deepEqual(draws.at(-1),{kind:'titles',size:[1080,1920],aspect:.1875});assert.equal(camera.aspect,9/16);}
+  assert.equal(presentation.audit().titleRasterizations,2);presentation.dispose();
+});

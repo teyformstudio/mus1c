@@ -25,6 +25,7 @@ test('the hosted page is complete and its runtime and images are present without
   assert(/id="presets-page" hidden/.test(html));assert(/id="info-page" hidden/.test(html));
   const home=html.match(/<nav id="menu-home"[^>]*>([\s\S]*?)<\/nav>/)[1];assert.equal((home.match(/<button /g)||[]).length,6);assert(home.includes('Presets')&&home.includes('Information')&&home.includes('Load audio')&&home.includes('Frames')&&home.includes('Export video'));
   for(const value of [30,60,90,'full'])assert(html.includes(`id="export-${value}"`));assert(/id="export-menu"[^>]* disabled/.test(html));
+  for(const format of ['landscape','portrait'])assert(html.includes(`id="export-${format}"`));assert(html.includes('aria-label="Video format"'));assert(html.includes('Portrait<small>9:16'));
   assert(html.includes('<title>mus1c</title>'));assert(html.includes('type="file" accept=".wav,.mp3'));
   for(let slot=0;slot<4;slot++)for(const action of ['save','recall','clear'])assert(html.includes(`id="frame-${slot}-${action}"`));
   assert(home.includes('id="motion-menu"'));assert(!html.includes('frames-motion'));

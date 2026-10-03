@@ -1,7 +1,7 @@
 import {createCameraFrames} from './camera-frames.js';
 import * as THREE from 'three';
 import {bindProjectInfo} from './project-info.js';
-import {createVideoExporter} from './video-export.js';
+import {createVideoExporter,VIDEO_FORMATS} from './video-export.js';
 import {CAMERA_TOUR_PACE} from './camera-route.js';
 import {styleCameraRoute} from './camera-style-motion.js';
 import {PRESET_IDS} from './art-presets.js';
@@ -9,15 +9,16 @@ import {PRESET_IDS} from './art-presets.js';
 export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,render,viewerLoop,exportFactory=createVideoExporter}){
   const {camera,controls,fly,initialPosition,originalTarget}=cameraRig;
   const presets=PRESET_IDS;
-  const ids=['scene-menu','menu-backdrop','menu-panel','menu-title','menu-back','menu-home','presets-menu','presets-page','info-page','audio-menu','audio-page','audio-choose','audio-file','audio-name','audio-details','audio-error','frames-menu','frames-page','frame-status','motion-menu','tour-page','tour-summary','tour-play','tour-error','export-menu','export-page','export-details','export-start','export-status','export-progress','export-cancel','export-download',...[30,60,90,'full'].map(value=>`export-${value}`),'interaction-cursor','resume','camera-reticle','camera-status','camera-status-text','camera-open-tab','interface','info',...presets.map(preset=>`preset-${preset}`),...[0,1,2,3].flatMap(slot=>['save','recall','clear','state'].map(action=>`frame-${slot}-${action}`))];
+  const ids=['scene-menu','menu-backdrop','menu-panel','menu-title','menu-back','menu-home','presets-menu','presets-page','info-page','audio-menu','audio-page','audio-choose','audio-file','audio-name','audio-details','audio-error','frames-menu','frames-page','frame-status','motion-menu','tour-page','tour-summary','tour-play','tour-error','export-menu','export-page','export-details','export-start','export-status','export-progress','export-cancel','export-download',...Object.keys(VIDEO_FORMATS).map(value=>`export-${value}`),...[30,60,90,'full'].map(value=>`export-${value}`),'interaction-cursor','resume','camera-reticle','camera-status','camera-status-text','camera-open-tab','interface','info',...presets.map(preset=>`preset-${preset}`),...[0,1,2,3].flatMap(slot=>['save','recall','clear','state'].map(action=>`frame-${slot}-${action}`))];
   const ui=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
   const information=bindProjectInfo(),frames=createCameraFrames(cameraRig);
-  let preparedRoute=null,returnPage='tour',menuOpen=false,page='home',unlockTime=-Infinity,durationChoice=30,loopAudio=false,startingLoop=false;
+  let preparedRoute=null,returnPage='tour',menuOpen=false,page='home',unlockTime=-Infinity,durationChoice=30,formatChoice='landscape',loopAudio=false,startingLoop=false;
   const exporter=viewerLoop?exportFactory({renderer,cameraRig,loop:viewerLoop,sound,model,onState:state=>{
     if(state.phase!=='idle')ui['export-status'].textContent=({preparing:state.progress>0?`Preparing audio · ${Math.round(state.progress*100)}%`:'Preparing video…',encoding:`Exporting · ${Math.round(state.progress*100)}%`,finalizing:'Finishing MP4…',complete:state.saved?'Video saved.':'Video ready.',canceled:'Export canceled.',error:state.error})[state.phase];
     ui['export-progress'].hidden=!state.active||state.phase==='preparing';ui['export-progress'].value=state.progress??1;
     ui['export-cancel'].hidden=!state.active;ui['export-start'].hidden=state.active;ui['menu-back'].disabled=state.active;ui.resume.disabled=state.active;
     for(const value of [30,60,90,'full'])ui[`export-${value}`].disabled=state.active;
+    for(const value of Object.keys(VIDEO_FORMATS))ui[`export-${value}`].disabled=state.active;
     if(state.phase==='complete'&&state.url){ui['export-download'].href=state.url;ui['export-download'].download=state.filename;ui['export-download'].hidden=false;ui['export-download'].click?.();}
   }}):null;
   const canExport=()=>!!sound.trackInfo&&frames.export().length===4;
@@ -127,12 +128,20 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     }catch(error){ui['tour-error'].hidden=false;ui['tour-error'].textContent=error.message;}
     finally{startingLoop=false;ui['tour-play'].disabled=!preparedRoute;}
   };
-  ui['export-menu'].onclick=()=>{if(!menuOpen||!canExport()||exporter?.active)return;ui['export-details'].textContent=`MP4 · 1080p · 30 fps · ${ui[`preset-${cinematic?.preset??0}`].textContent?.trim()??'Selected preset'}`;setPage('export');};
+  function previewFormat(){
+    const {width,height,aspect}=VIDEO_FORMATS[formatChoice];
+    ui['export-details'].textContent=`MP4 · ${width} × ${height} · 30 fps · ${ui[`preset-${cinematic?.preset??0}`].textContent?.trim()||'Selected style'}`;
+    for(const value of Object.keys(VIDEO_FORMATS))ui[`export-${value}`].setAttribute('aria-pressed',String(value===formatChoice));
+    if(viewerLoop?.setPreviewAspect)viewerLoop.setPreviewAspect(aspect);
+    else{camera.aspect=aspect;camera.updateProjectionMatrix();render();}
+  }
+  ui['export-menu'].onclick=()=>{if(!menuOpen||!canExport()||exporter?.active)return;setPage('export');previewFormat();};
+  for(const format of Object.keys(VIDEO_FORMATS))ui[`export-${format}`].onclick=()=>{if(!menuOpen||page!=='export'||exporter?.active)return;formatChoice=format;previewFormat();};
   for(const value of [30,60,90,'full'])ui[`export-${value}`].onclick=()=>{if(!menuOpen||page!=='export'||exporter?.active)return;durationChoice=value;for(const candidate of [30,60,90,'full'])ui[`export-${candidate}`].setAttribute('aria-pressed',String(value===candidate));};
   ui['export-start'].onclick=async()=>{
     if(!menuOpen||page!=='export'||!canExport()||exporter?.active)return;
     ui['export-download'].hidden=true;
-    try{prepareRoute();if(!preparedRoute)throw new Error(ui['tour-error'].textContent);await exporter.start({route:preparedRoute,choice:durationChoice,preset:cinematic?.preset??0,frameCount:frames.export().length});render();}
+    try{prepareRoute();if(!preparedRoute)throw new Error(ui['tour-error'].textContent);await exporter.start({route:preparedRoute,choice:durationChoice,preset:cinematic?.preset??0,frameCount:frames.export().length,format:formatChoice});render();}
     catch(error){ui['export-status'].textContent=error.message;}
   };
   ui['export-cancel'].onclick=()=>exporter?.cancel();
@@ -184,5 +193,5 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     }
   });
   syncInterface();
-  return {reset,focus,syncTransport,getCapturePlan:()=>({version:1,style:{preset:cinematic?.preset??0,...cinematic?.audit()},camera:cameraRig.snapshot(),frames:frames.export(),motion:preparedRoute?.audit()??null,audio:sound.trackInfo,renderSource:'postprocessed-canvas'}),getState:()=>({comparing:false,photoEnabled:true,wireframe:false,infoVisible:menuOpen&&information.visible,menu:menuOpen?'scene':null,menuPage:menuOpen?page:null,visualPreset:cinematic?.preset??0,cameraMode:cameraRig.tour?.playing?'tour':fly.active?(fly.interacting?'interact':'fly'):menuOpen?'menu':'ready',mouseInput:fly.inputMode})};
+  return {reset,focus,syncTransport,getCapturePlan:()=>({version:1,video:{format:formatChoice,...VIDEO_FORMATS[formatChoice]},style:{preset:cinematic?.preset??0,...cinematic?.audit()},camera:cameraRig.snapshot(),frames:frames.export(),motion:preparedRoute?.audit()??null,audio:sound.trackInfo,renderSource:'postprocessed-canvas'}),getState:()=>({comparing:false,photoEnabled:true,wireframe:false,infoVisible:menuOpen&&information.visible,menu:menuOpen?'scene':null,menuPage:menuOpen?page:null,visualPreset:cinematic?.preset??0,videoFormat:formatChoice,cameraMode:cameraRig.tour?.playing?'tour':fly.active?(fly.interacting?'interact':'fly'):menuOpen?'menu':'ready',mouseInput:fly.inputMode})};
 }

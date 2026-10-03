@@ -4,13 +4,22 @@ import {presetSlug} from './art-presets.js';
 export {audioSlice} from './audio-samples.js';
 import {createAudioMeter,clipFadeGain} from './audio-samples.js';
 export const VIDEO_DURATIONS=Object.freeze([30,60,90,'full']);
+export const VIDEO_FORMATS=Object.freeze({
+  landscape:Object.freeze({label:'Landscape',width:1920,height:1080,aspect:16/9}),
+  portrait:Object.freeze({label:'Portrait',width:1080,height:1920,aspect:9/16})
+});
 export function exportDuration(choice,track){
   if(!track||!Number.isFinite(track.duration)||track.duration<=0)throw new Error('Load audio first.');
   if(!VIDEO_DURATIONS.includes(choice))throw new Error('Choose a video duration.');
   return choice==='full'?track.duration:choice;
 }
-export function videoDimensions(aspect){
-  const width=Math.min(1920,1080*aspect),height=width/aspect;
+export function videoDimensions(format='landscape'){
+  if(typeof format==='string'){
+    const dimensions=VIDEO_FORMATS[format];if(!dimensions)throw new Error('Choose a video format.');
+    return {width:dimensions.width,height:dimensions.height};
+  }
+  const aspect=format;if(!Number.isFinite(aspect)||aspect<=0)throw new Error('Choose a video format.');
+  const width=aspect>=1?Math.min(1920,1080*aspect):Math.min(1080,1920*aspect),height=width/aspect;
   return {width:Math.max(2,Math.round(width/2)*2),height:Math.max(2,Math.round(height/2)*2)};
 }
 const yieldFrame=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -20,17 +29,17 @@ export function createVideoExporter({renderer,cameraRig,loop,sound,model,onState
   const check=()=>{if(cancelled)throw new DOMException('Export canceled.','AbortError');};
   return {
     get active(){return active;},cancel(){cancelled=true;},
-    async start({route,choice,preset=0,frameCount}){
+    async start({route,choice,preset=0,frameCount,format='landscape'}){
       if(active)throw new Error('An export is already running.');
       if(frameCount!==4)throw new Error('Save all four frames first.');
-      const duration=exportDuration(choice,sound.trackInfo),{width,height}=videoDimensions(cameraRig.camera.aspect),fps=30;
+      const duration=exportDuration(choice,sound.trackInfo),{width,height}=videoDimensions(format),fps=30;
       const file=sound.trackFile;
       // Unlock Web Audio inside the original export click, before file picking.
       void sound.context?.resume()?.catch(()=>{});
       active=true;cancelled=false;emit({phase:'preparing',progress:0});
       let encoder=null,capture=null,writable=null,restoring=false;const snapshot=cameraRig.snapshot();
       try{
-        const filename=`mus1c-${presetSlug(preset)}-${choice==='full'?'full':choice+'s'}.mp4`;
+        const filename=`mus1c-${presetSlug(preset)}-${choice==='full'?'full':choice+'s'}${format==='portrait'?'-portrait':''}.mp4`;
         let handle=null;
         if(savePicker)handle=await savePicker({suggestedName:filename,types:[{description:'MP4 video',accept:{'video/mp4':['.mp4']}}]});
         check();const backend=await loadBackend();check();
@@ -63,8 +72,8 @@ export function createVideoExporter({renderer,cameraRig,loop,sound,model,onState
         emit({phase:'finalizing',progress:1});await encoder.finish();check();
         if(downloadUrl)urls.revokeObjectURL(downloadUrl);downloadUrl=null;
         if(!writable)downloadUrl=urls.createObjectURL(encoder.blob());
-        emit({phase:'complete',progress:1,url:downloadUrl,filename,saved:!!writable,duration,width,height});
-        return {url:downloadUrl,filename,duration,width,height};
+        emit({phase:'complete',progress:1,url:downloadUrl,filename,saved:!!writable,duration,width,height,format});
+        return {url:downloadUrl,filename,duration,width,height,format};
       }catch(error){
         try{await encoder?.cancel();}catch{}
         try{await writable?.abort();}catch{}

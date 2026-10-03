@@ -22,7 +22,8 @@ export function createRenderer(){
 }
 
 export function createResolutionController(renderer,viewport,camera){
-  let width=0,height=0,ratio=0,lastMovement=-Infinity,capturing=false;
+  let width=0,height=0,ratio=0,lastMovement=-Infinity,capturing=false,previewAspect=null;
+  function project(aspect){if(camera.aspect!==aspect){camera.aspect=aspect;camera.updateProjectionMatrix();}}
   function apply(now,moving){
     if(capturing)return;
     if(moving)lastMovement=now;
@@ -32,11 +33,19 @@ export function createResolutionController(renderer,viewport,camera){
   }
   function resize(){
     if(capturing)return;
-    width=Math.max(1,window.innerWidth);height=Math.max(1,window.innerHeight);
+    const windowWidth=Math.max(1,window.innerWidth),windowHeight=Math.max(1,window.innerHeight);
+    width=windowWidth;height=windowHeight;
+    if(previewAspect!==null){width=Math.min(windowWidth,windowHeight*previewAspect);height=width/previewAspect;}
     viewport.style.width=width+'px';viewport.style.height=height+'px';
+    viewport.style.left=(windowWidth-width)/2+'px';viewport.style.top=(windowHeight-height)/2+'px';
+    viewport.style.right=viewport.style.bottom='auto';viewport.classList?.toggle('export-framing',previewAspect!==null);
     apply(performance.now(),false);renderer.setSize(Math.round(width),Math.round(height));
-    camera.aspect=width/height;camera.updateProjectionMatrix();
+    project(previewAspect??width/height);
   }
   window.addEventListener('resize',resize);resize();
-  return {update:apply,beginCapture(w,h){capturing=true;renderer.setPixelRatio(1);renderer.setSize(w,h,false);},endCapture(){capturing=false;ratio=-1;resize();},get pixelRatio(){return capturing?1:ratio;},get pixels(){return Math.round(width*height*ratio*ratio);}};
+  return {update:apply,setPreviewAspect(aspect){
+    if(capturing)return false;
+    if(aspect!==null&&(!Number.isFinite(aspect)||aspect<=0))throw new Error('Choose a video format.');
+    previewAspect=aspect;resize();return true;
+  },beginCapture(w,h){capturing=true;renderer.setPixelRatio(1);renderer.setSize(w,h,false);project(w/h);},endCapture(){capturing=false;ratio=-1;resize();},get previewAspect(){return previewAspect;},get pixelRatio(){return capturing?1:ratio;},get pixels(){return Math.round(width*height*ratio*ratio);}};
 }

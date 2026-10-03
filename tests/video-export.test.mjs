@@ -5,7 +5,9 @@ const buffer={numberOfChannels:2,length:8,sampleRate:8,getChannelData:c=>Float32
 test('duration presets preserve full audio length, sample copying preserves levels and channels across loops, and dimensions stay even',()=>{
   for(const value of [30,60,90])assert.equal(exportDuration(value,{duration:12}),value);assert.equal(exportDuration('full',{duration:83.137}),83.137);assert.throws(()=>exportDuration(10,{duration:12}));assert.throws(()=>exportDuration(30,null));
   const slice=audioSlice(buffer,6,5);assert.deepEqual([...slice.data],[6,7,0,1,2].flatMap(index=>[buffer.getChannelData(0)[index],buffer.getChannelData(1)[index]]));assert.equal(slice.format,'f32');assert.equal(slice.timestamp,.75);
-  for(const aspect of [16/9,4/3,9/16,32/9]){const {width,height}=videoDimensions(aspect);assert(width<=1920&&height<=1080);assert.equal(width%2,0);assert.equal(height%2,0);assert(Math.abs(width/height-aspect)<.004);}
+  for(const aspect of [16/9,4/3,9/16,32/9]){const {width,height}=videoDimensions(aspect);assert(Math.max(width,height)<=1920&&Math.min(width,height)<=1080);assert.equal(width%2,0);assert.equal(height%2,0);assert(Math.abs(width/height-aspect)<.004);}
+  assert.deepEqual(videoDimensions('landscape'),{width:1920,height:1080});assert.deepEqual(videoDimensions('portrait'),{width:1080,height:1920});assert.deepEqual(videoDimensions(9/16),{width:1080,height:1920});
+  for(const invalid of ['square',0,-1,NaN,Infinity])assert.throws(()=>videoDimensions(invalid));
 });
 function fixture({fail=false}={}){
   const calls=[],states=[],cameraRig={camera:{aspect:16/9},snapshot:()=>({saved:true}),cancel:()=>calls.push('cancel-camera'),applyFrame:value=>calls.push(['pose',value.time]),restore:value=>calls.push(['restore',value.saved])};
@@ -28,14 +30,23 @@ test('canceling or a failed encoder does not download an incomplete movie, and a
 test('all manga palettes retain their identity in the MP4 export',async()=>{
   for(const [preset,name]of [[1,'electric-tangerine'],[2,'ultraviolet'],[3,'acid-bloom'],[4,'cherry-wave'],[5,'peach-orbit'],[8,'rose-chrome'],[9,'neon-tokyo']]){const f=fixture(),result=await f.exporter.start({route:f.route,choice:'full',preset,frameCount:4});assert.equal(result.filename,`mus1c-manga-${name}-full.mp4`);assert(f.calls.includes('finish'));}
 });
+test('portrait export renders every frame at native 1080 × 1920 and preserves the chosen style and audio timeline',async()=>{
+  const f=fixture(),result=await f.exporter.start({route:f.route,choice:'full',preset:10,frameCount:4,format:'portrait'});
+  assert.equal(result.filename,'mus1c-matrix-full-portrait.mp4');assert.equal(result.format,'portrait');
+  assert.deepEqual([result.width,result.height],[1080,1920]);assert.deepEqual(f.calls.find(c=>Array.isArray(c)&&c[0]==='capture'),['capture',1080,1920]);
+  assert.deepEqual(f.calls.filter(c=>Array.isArray(c)&&c[0]==='render').map(c=>c[1]),[0,1/30,2/30,3/30]);assert(f.calls.includes('prepare-original'));assert(f.calls.includes('finish'));
+});
 test('export menu requires all four slots plus local audio and passes the current style and chosen duration',async()=>{
   installDOM();const camera=new THREE.PerspectiveCamera(35,16/9);camera.position.set(.4,.3,1);camera.lookAt(0,.1,0);const rig=createCameraController(camera,new Element());
-  const sound={trackInfo:null},model={state:{deck:1,lids:[false,false]},focus:new THREE.Vector3(0,.1,0),interactive:[]};let argumentsPassed=null;
-  const ui=bindSceneUI({renderer:{domElement:rig.controls.domElement},cameraRig:rig,refCamera:camera,model,sound,cinematic:{preset:7},render(){},viewerLoop:{},exportFactory:()=>({active:false,start:async value=>{argumentsPassed=value;}})});
+  const sound={trackInfo:null},model={state:{deck:1,lids:[false,false]},focus:new THREE.Vector3(0,.1,0),interactive:[]};let argumentsPassed=null;const previews=[];
+  const ui=bindSceneUI({renderer:{domElement:rig.controls.domElement},cameraRig:rig,refCamera:camera,model,sound,cinematic:{preset:7,audit:()=>({})},render(){},viewerLoop:{setPreviewAspect:aspect=>previews.push(aspect)},exportFactory:()=>({active:false,start:async value=>{argumentsPassed=value;}})});
   window.dispatch('keydown',{code:'Escape'});assert(document.getElementById('export-menu').disabled);document.getElementById('frames-menu').onclick();
   for(let slot=0;slot<4;slot++){rig.inspect([.3+slot*.1,.3,1],[0,.1,0]);document.getElementById(`frame-${slot}-save`).onclick();}
   assert(document.getElementById('export-menu').disabled);sound.trackInfo={duration:83};sound.onTrackChange();assert(!document.getElementById('export-menu').disabled);
-  document.getElementById('menu-back').onclick();document.getElementById('export-menu').onclick();assert.equal(ui.getState().menuPage,'export');assert(document.getElementById('frames-page').hidden);document.getElementById('export-90').onclick();await document.getElementById('export-start').onclick();assert.equal(argumentsPassed.choice,90);assert.equal(argumentsPassed.preset,7);assert.equal(argumentsPassed.frameCount,4);assert(argumentsPassed.route.loop);rig.dispose();
+  document.getElementById('menu-back').onclick();document.getElementById('export-menu').onclick();assert.equal(ui.getState().menuPage,'export');assert(document.getElementById('frames-page').hidden);
+  const saved=ui.getCapturePlan().frames;document.getElementById('export-portrait').onclick();assert.equal(previews.at(-1),9/16);assert.equal(ui.getState().videoFormat,'portrait');assert.equal(ui.getCapturePlan().video.height,1920);assert.deepEqual(ui.getCapturePlan().frames,saved);assert(document.getElementById('export-details').textContent.includes('1080 × 1920'));
+  document.getElementById('export-90').onclick();await document.getElementById('export-start').onclick();assert.equal(argumentsPassed.choice,90);assert.equal(argumentsPassed.preset,7);assert.equal(argumentsPassed.frameCount,4);assert.equal(argumentsPassed.format,'portrait');assert(argumentsPassed.route.loop);
+  document.getElementById('export-landscape').onclick();assert.equal(previews.at(-1),16/9);assert(document.getElementById('export-details').textContent.includes('1920 × 1080'));rig.dispose();
 });
 
 test('root Camera motion and MP4 export use the same eased route for both fast styles',async()=>{

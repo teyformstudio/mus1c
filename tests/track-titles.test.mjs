@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createTrackTitles,titlePhase} from '../src/track-titles.js';
+import * as THREE from 'three';
+import {createTrackTitles,titlePhase,trackTitleShader} from '../src/track-titles.js';
 import {readTrackMetadata} from '../src/track-metadata.js';
 import {exportAudioSlice,clipFadeGain} from '../src/audio-samples.js';
 
@@ -12,6 +13,17 @@ test('a cached title atlas accepts real names safely, refreshes only for a new t
   for(const time of [0,4.999,5,10,15,30,90]){const p=titlePhase(time);assert(p.phase>=0&&p.phase<5);assert.equal(p.variation,Math.floor(time/5)%3);}
   assert.deepEqual(titlePhase(5),{phase:0,variation:1});assert.deepEqual(titlePhase(15),{phase:0,variation:0});
   titles.setTrack(null);assert(!titles.active);titles.dispose();
+});
+
+test('portrait titles wrap full track names into balanced lines, use safe margins and reuse both cached orientations',()=>{
+  const canvases=[],draws=[],context={clearRect(){},measureText:text=>({width:text.length*36}),fillText(...args){draws.push(args);}};
+  const titles=createTrackTitles({createCanvas(){const canvas={getContext:()=>context};canvases.push(canvas);return canvas;}}),uniforms=THREE.UniformsUtils.clone(trackTitleShader.uniforms),name='A slow journey through the stars at midnight';
+  titles.setTrack({artist:'Real Artist',title:name});titles.update(uniforms,1,new THREE.Vector2(1080,1920),1,10);
+  assert.equal(canvases.length,2);assert.equal(canvases[1].width,1024);assert.equal(canvases[1].height,256);assert.equal(uniforms.titleAspect.value,.25);
+  assert.equal(draws.slice(3).map(c=>c[0]).join(' '),name);assert.equal(titles.audit().titlePortraitLines,2);
+  const portraitAtlas=uniforms.titleAtlas.value;for(let t=2;t<20;t++)titles.update(uniforms,t,new THREE.Vector2(600,1067),2,10);assert.equal(canvases.length,2);assert.equal(uniforms.titleAtlas.value,portraitAtlas);
+  titles.update(uniforms,20,new THREE.Vector2(1920,1080),1,0);assert.equal(uniforms.titleAspect.value,192/1024);assert.equal(uniforms.titleAtlas.value.image,canvases[0]);
+  titles.update(uniforms,21,new THREE.Vector2(1080,1920),1,0);assert.equal(uniforms.titleAtlas.value,portraitAtlas);assert.equal(uniforms.titleTime.value,1);assert.equal(canvases.length,2);titles.dispose();
 });
 
 test('MP3 ID3 artist and title override the filename locally, while malformed tags fall back safely',async()=>{

@@ -150,6 +150,23 @@ test('the scene fills the entire wide or portrait window and overlays do not cha
   }
 });
 
+test('the export preview fits the selected projection in any window and capture restores its framing without changing the lens or pose',()=>{
+  installDOM();const viewport=new Element(),camera=new THREE.PerspectiveCamera(35),renderer={setPixelRatio(value){this.ratio=value;},setSize(w,h){this.size=[w,h];}};
+  camera.position.set(.7,.3,1.1);camera.lookAt(0,.1,0);camera.updateMatrixWorld();const pose=camera.position.clone(),rotation=camera.quaternion.clone();
+  const resolution=createResolutionController(renderer,viewport,camera);
+  resolution.setPreviewAspect(9/16);
+  for(const [w,h]of [[1920,1080],[390,844],[844,390]]){
+    window.innerWidth=w;window.innerHeight=h;window.dispatch('resize');
+    const width=Math.min(w,h*9/16),height=width*16/9;assert.deepEqual(renderer.size,[Math.round(width),Math.round(height)]);
+    assert.equal(camera.aspect,9/16);assert.equal(viewport.style.left,(w-width)/2+'px');assert.equal(viewport.style.top,(h-height)/2+'px');assert(viewport.classList.contains('export-framing'));
+    const projection=camera.projectionMatrix.clone();resolution.beginCapture(1080,1920);assert.deepEqual(renderer.size,[1080,1920]);assert.equal(renderer.ratio,1);assert(camera.projectionMatrix.equals(projection));
+    assert.equal(resolution.setPreviewAspect(16/9),false);resolution.endCapture();assert.equal(camera.aspect,9/16);assert.deepEqual(renderer.size,[Math.round(width),Math.round(height)]);
+    assert(camera.position.equals(pose));assert(camera.quaternion.equals(rotation));assert.equal(camera.fov,35);
+  }
+  resolution.setPreviewAspect(16/9);assert.equal(camera.aspect,16/9);
+  resolution.setPreviewAspect(null);assert.equal(camera.aspect,844/390);assert.deepEqual(renderer.size,[844,390]);assert(!viewport.classList.contains('export-framing'));
+});
+
 test('the viewer loop never re-enables orbit during pointer-lock flight',()=>{
   installDOM();const element=pointerLockElement(),rig=createCameraController(createReferenceCamera(config),element),scene=new THREE.Scene();
   let next,rendered=0;globalThis.requestAnimationFrame=callback=>{next=callback;return 1;};globalThis.cancelAnimationFrame=()=>{};

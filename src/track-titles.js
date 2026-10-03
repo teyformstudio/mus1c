@@ -7,20 +7,22 @@ export function titlePhase(seconds){
   return {phase:time-cycle*TITLE_CYCLE,variation:cycle%3};
 }
 
-// A single cached text atlas; the GPU animates the ink, slices and underline.
+// Cached atlases for each orientation; the GPU animates the ink and underline.
 // The pass is last in the camera canvas, so the same titles enter every MP4.
 export const trackTitleShader={
-  uniforms:{tDiffuse:{value:null},titleAtlas:{value:null},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},titleTime:{value:0},titleVariation:{value:0},titleAccent:{value:new THREE.Vector3(1,.45,.63)}},
+  uniforms:{tDiffuse:{value:null},titleAtlas:{value:null},titleAspect:{value:.1875},resolution:{value:new THREE.Vector2(1,1)},pixelRatio:{value:1},titleTime:{value:0},titleVariation:{value:0},titleAccent:{value:new THREE.Vector3(1,.45,.63)}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
     uniform sampler2D tDiffuse,titleAtlas;uniform vec2 resolution;
-    uniform float pixelRatio,titleTime,titleVariation;uniform vec3 titleAccent;varying vec2 vUv;
+    uniform float pixelRatio,titleTime,titleVariation,titleAspect;uniform vec3 titleAccent;varying vec2 vUv;
     float titleEase(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
     void main(){
       vec3 scene=texture2D(tDiffuse,vUv).rgb;
       vec2 screen=resolution/pixelRatio,point=gl_FragCoord.xy/pixelRatio;
-      float scale=clamp(screen.y/1080.,.65,1.3),width=min(640.*scale,screen.x*.78),height=width*.1875;
-      vec2 origin=vec2(max(22.,screen.x*.028),max(22.,screen.y*.048)),p=(point-origin)/vec2(width,height);
+      bool portrait=screen.y>screen.x;
+      float scale=clamp(screen.y/1080.,.65,1.3),width=portrait?screen.x*.82:min(640.*scale,screen.x*.78),height=width*titleAspect;
+      vec2 origin=portrait?screen*vec2(.06,.09):vec2(max(22.,screen.x*.028),max(22.,screen.y*.048));
+      vec2 p=(point-origin)/vec2(width,height);
       float entrance=titleEase(titleTime/.62),exit=titleEase((titleTime-4.10)/.68),opacity=entrance*(1.-exit);
       if(p.x<-.15||p.x>1.2||p.y<-.25||p.y>1.4||opacity<.001){gl_FragColor=vec4(scene,1.);return;}
       float row=step(.56,p.y),stagger=row*.12,slice=floor(p.y*11.);
@@ -53,27 +55,44 @@ export const trackTitleShader={
 
 export function createTrackTitles({createCanvas=()=>document.createElement('canvas')}={}){
   const empty=new THREE.DataTexture(new Uint8Array(4),1,1);empty.needsUpdate=true;
-  let texture=empty,artist='',title='',rasterizations=0;
-  function setTrack(track){
-    const nextArtist=track?(clean(track.artist)||'LOCAL AUDIO'):'',nextTitle=track?(clean(track.title)||'UNTITLED'):'';
-    if(nextArtist===artist&&nextTitle===title)return false;
-    artist=nextArtist;title=nextTitle;if(texture!==empty)texture.dispose();texture=empty;
-    if(!track)return true;
-    const canvas=createCanvas();canvas.width=1024;canvas.height=192;const c=canvas.getContext('2d');
-    c.clearRect(0,0,1024,192);c.fillStyle='#fff';c.textBaseline='alphabetic';c.textAlign='left';
+  const atlases=new Map();let artist='',title='',rasterizations=0;
+  function rasterize(portrait){
+    const key=portrait?'portrait':'landscape';if(atlases.has(key))return atlases.get(key);
+    const canvas=createCanvas(),c=canvas.getContext('2d');canvas.width=1024;
+    c.font='700 64px Arial, sans-serif';let lines=[title];
+    if(portrait&&c.measureText(title).width>1000){
+      const words=title.split(' ');let best=Infinity;
+      for(let i=1;i<words.length;i++){
+        const candidate=[words.slice(0,i).join(' '),words.slice(i).join(' ')],widths=candidate.map(line=>c.measureText(line).width);
+        const score=Math.max(...widths)+Math.abs(widths[0]-widths[1])*.2;
+        if(score<best){best=score;lines=candidate;}
+      }
+    }
+    canvas.height=lines.length===2?256:192;
+    c.clearRect(0,0,1024,canvas.height);c.fillStyle='#fff';c.textBaseline='alphabetic';c.textAlign='left';
     function text(value,fontSize,weight,y){
       c.font=`${weight} ${fontSize}px Arial, sans-serif`;const measured=c.measureText(value).width;
       if(measured>1000)c.font=`${weight} ${Math.max(fontSize*.56,fontSize*1000/measured)}px Arial, sans-serif`;
       c.fillText(value,2,y,1000);
     }
-    text(artist,32,600,44);text(title,64,700,124);
-    texture=new THREE.CanvasTexture(canvas);texture.minFilter=texture.magFilter=THREE.LinearFilter;
-    texture.generateMipmaps=false;texture.name='Music video titles';rasterizations++;return true;
+    text(artist,32,600,44);lines.forEach((line,i)=>text(line,64,700,lines.length===2?130+i*75:124));
+    const texture=new THREE.CanvasTexture(canvas);texture.minFilter=texture.magFilter=THREE.LinearFilter;
+    texture.generateMipmaps=false;texture.name=`Music video titles · ${key}`;
+    const atlas={texture,aspect:canvas.height/1024,lines:lines.length};atlases.set(key,atlas);rasterizations++;return atlas;
+  }
+  function setTrack(track){
+    const nextArtist=track?(clean(track.artist)||'LOCAL AUDIO'):'',nextTitle=track?(clean(track.title)||'UNTITLED'):'';
+    if(nextArtist===artist&&nextTitle===title)return false;
+    artist=nextArtist;title=nextTitle;for(const atlas of atlases.values())atlas.texture.dispose();atlases.clear();
+    if(!track)return true;
+    rasterize(false);return true;
   }
   function update(uniforms,seconds,size,ratio,preset,accent){
     const phase=titlePhase(seconds);uniforms.titleTime.value=phase.phase;uniforms.titleVariation.value=phase.variation;
-    uniforms.titleAtlas.value=texture;uniforms.resolution.value.copy(size);uniforms.pixelRatio.value=ratio;
+    const atlas=title?rasterize(size.y>size.x):null;
+    uniforms.titleAtlas.value=atlas?.texture??empty;uniforms.titleAspect.value=atlas?.aspect??.1875;
+    uniforms.resolution.value.copy(size);uniforms.pixelRatio.value=ratio;
     uniforms.titleAccent.value.fromArray(preset===6?[.82,.85,.84]:preset===10?[.36,.83,.58]:accent??[1,.45,.63]);
   }
-  return {setTrack,update,get active(){return !!title;},audit:()=>({trackTitles:!!title,titleArtist:artist,titleTrack:title,titleCycleSeconds:TITLE_CYCLE,titleRasterizations:rasterizations}),dispose(){if(texture!==empty)texture.dispose();empty.dispose();}};
+  return {setTrack,update,get active(){return !!title;},audit:()=>({trackTitles:!!title,titleArtist:artist,titleTrack:title,titleCycleSeconds:TITLE_CYCLE,titleRasterizations:rasterizations,titlePortraitLines:atlases.get('portrait')?.lines??0}),dispose(){for(const atlas of atlases.values())atlas.texture.dispose();atlases.clear();empty.dispose();}};
 }
