@@ -5,12 +5,15 @@ import {createVideoExporter,VIDEO_FORMATS} from './video-export.js';
 import {CAMERA_TOUR_PACE} from './camera-route.js';
 import {styleCameraRoute} from './camera-style-motion.js';
 import {PRESET_IDS} from './art-presets.js';
+import {createSupportPrompt} from './support-prompt.js';
 
-export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,render,viewerLoop,exportFactory=createVideoExporter}){
+export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,render,viewerLoop,exportFactory=createVideoExporter,supportPrompt=false}){
   const {camera,controls,fly,initialPosition,originalTarget}=cameraRig;
   const presets=PRESET_IDS;
   const ids=['scene-menu','menu-backdrop','menu-panel','menu-title','menu-back','menu-home','presets-menu','presets-page','info-page','audio-menu','audio-page','audio-choose','audio-file','audio-name','audio-details','audio-error','frames-menu','frames-page','frame-status','motion-menu','tour-page','tour-summary','tour-play','tour-error','export-menu','export-page','export-details','export-start','export-status','export-progress','export-cancel','export-download',...Object.keys(VIDEO_FORMATS).map(value=>`export-${value}`),...[30,60,90,'full'].map(value=>`export-${value}`),'interaction-cursor','resume','camera-reticle','camera-status','camera-status-text','camera-open-tab','interface','info',...presets.map(preset=>`preset-${preset}`),...[0,1,2,3].flatMap(slot=>['save','recall','clear','state'].map(action=>`frame-${slot}-${action}`))];
   const ui=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
+  for(const id of ['support-page','support-follow','support-continue','controls-hint'])ui[id]=document.getElementById(id);
+  const support=supportPrompt?createSupportPrompt():null;
   const information=bindProjectInfo(),frames=createCameraFrames(cameraRig);
   let preparedRoute=null,returnPage='tour',menuOpen=false,page='home',unlockTime=-Infinity,durationChoice=30,formatChoice='landscape',loopAudio=false,startingLoop=false;
   const exporter=viewerLoop?exportFactory({renderer,cameraRig,loop:viewerLoop,sound,model,onState:state=>{
@@ -25,10 +28,11 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
   function syncInterface(){
     ui.interface.classList.toggle('fly-mode',fly.active);document.body?.classList.toggle('fly-mode',fly.active);
     ui['scene-menu'].hidden=!menuOpen;ui['menu-panel'].inert=fly.active||fly.pending;
+    ui['support-page'].hidden=page!=='support';ui['controls-hint'].hidden=menuOpen;
     ui['menu-home'].hidden=page!=='home';ui['presets-page'].hidden=page!=='presets';ui['info-page'].hidden=page!=='info';ui['audio-page'].hidden=page!=='audio';ui['frames-page'].hidden=page!=='frames';ui['tour-page'].hidden=page!=='tour';ui['export-page'].hidden=page!=='export';
     ui['export-menu'].disabled=!canExport();ui['export-menu'].title=canExport()?'':'Save four frames and load audio';
-    ui['menu-title'].textContent=page==='home'?'mus1c':({presets:'Presets',info:'Information',audio:'Load audio',frames:'Frames',tour:'Camera motion',export:'Export video'})[page];
-    ui['menu-back'].hidden=page==='home';ui['presets-menu'].setAttribute('aria-expanded',String(menuOpen&&page==='presets'));
+    ui['menu-title'].textContent=page==='home'?'mus1c':({support:'Support mus1c',presets:'Presets',info:'Information',audio:'Load audio',frames:'Frames',tour:'Camera motion',export:'Export video'})[page];
+    ui['menu-back'].hidden=page==='home'||page==='support';ui['presets-menu'].setAttribute('aria-expanded',String(menuOpen&&page==='presets'));
     ui['camera-reticle'].hidden=!fly.active||fly.interacting;ui['interaction-cursor'].hidden=!fly.active||!fly.interacting;
     ui['camera-status-text'].textContent=fly.errorReason==='sandbox'?'Mouse capture is blocked in this view.':fly.errorReason==='unsupported'?'Mouse capture is unavailable in this browser.':fly.errorReason==='timeout'?'Mouse capture timed out. Click to retry.':'Mouse capture was denied. Click to retry.';
     ui['camera-status'].hidden=!fly.error||fly.active||fly.pending||menuOpen;
@@ -39,7 +43,8 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
   function setPage(next){
     page=next;information.close();if(next==='info')information.open();syncInterface();
     if(!menuOpen)return;
-    if(next==='presets')ui[`preset-${cinematic?.preset??0}`].focus?.({preventScroll:true});
+    if(next==='support')ui['support-follow'].focus?.({preventScroll:true});
+    else if(next==='presets')ui[`preset-${cinematic?.preset??0}`].focus?.({preventScroll:true});
     else if(next==='audio')ui['audio-choose'].focus?.({preventScroll:true});
     else if(next==='frames')ui['frame-0-save'].focus?.({preventScroll:true});
     else if(next==='tour')ui['tour-play'].focus?.({preventScroll:true});
@@ -48,11 +53,15 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
     else ui['presets-menu'].focus?.({preventScroll:true});
   }
   function setMenu(open){
-    menuOpen=open;setPage('home');cameraRig.cancel();syncInterface();
-    if(open)ui.resume.focus?.({preventScroll:true});
+    menuOpen=open;setPage(open&&support?.pending?'support':'home');cameraRig.cancel();syncInterface();
+    if(open&&page!=='support')ui.resume.focus?.({preventScroll:true});
   }
+  function dismissSupport(){support?.dismiss();setPage('home');}
+  ui['support-continue'].onclick=dismissSupport;
+  ui['support-follow'].onclick=dismissSupport;
   function capture(){
     if(exporter?.active)return;
+    if(menuOpen&&page==='support')support?.dismiss();
     // Native capture stays in the original click stack; no menu or awaited work.
     setMenu(false);fly.start();
   }
@@ -180,6 +189,7 @@ export function bindSceneUI({renderer,cameraRig,refCamera,model,sound,cinematic,
       event.preventDefault();
       // Native Esc can unlock before delivering its key event; keep that first menu open.
       if(event.repeat||menuOpen&&performance.now()-unlockTime<220)return;
+      if(menuOpen&&page==='support'){dismissSupport();return;}
       if(exporter?.active){exporter.cancel();return;}
       if(cameraRig.tour?.playing){cameraRig.cancel();stopLoopAudio();setMenu(true);setPage(returnPage);return;}
       if(menuOpen&&page!=='home')setPage('home');else setMenu(!menuOpen);return;

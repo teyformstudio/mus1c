@@ -7,7 +7,8 @@ import {collectProjectMetrics,directoryMetrics} from './tools/project-metrics.mj
 import {writeHostedHtml,validateHostedHtml} from './tools/hosted-html.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const projectMetrics=collectProjectMetrics(root);
-await build({entryPoints:[path.join(root,'src/main.js')],bundle:true,format:'iife',target:'es2022',outfile:path.join(root,'bundle.js'),minify:true});
+const production={minify:true,treeShaking:true,sourcemap:false,keepNames:false,legalComments:'eof'};
+await build({entryPoints:[path.join(root,'src/main.js')],bundle:true,format:'iife',target:'es2022',outfile:path.join(root,'bundle.js'),...production});
 const posters=['fsol-poster','after-hours-poster','jungle-poster'],inserts=['turbo-porsche','turbo-ferrari','turbo-carrera','donald-duck'];
 const imageNames=['reference',...posters,...inserts];
 function assetMap(url){
@@ -20,10 +21,11 @@ const inlineAssets=assetMap(name=>`data:image/jpeg;base64,${fs.readFileSync(path
 
 // Keep hosted files separate: embedding every image made the HTML vulnerable to truncation.
 const dist=path.join(root,'dist');fs.mkdirSync(path.join(dist,'assets'),{recursive:true});
-// The interactive scene starts without the audio codecs and GLTF exporter.
-// Export modules arrive only when that feature is actually used.
+// Serve only the browser build. Internal diagnostics and model exports have
+// no import path from the production entry point.
 fs.rmSync(path.join(dist,'chunks'),{recursive:true,force:true});
-const hostedBuild=await build({entryPoints:{scene:path.join(root,'src/main.js')},bundle:true,format:'esm',splitting:true,target:'es2022',outdir:dist,chunkNames:'chunks/[name]-[hash]',minify:true,metafile:true});
+const hostedBuild=await build({entryPoints:{scene:path.join(root,'src/main.js')},bundle:true,format:'esm',splitting:true,target:'es2022',outdir:dist,chunkNames:'chunks/[hash]',...production,metafile:true});
+if(Object.keys(hostedBuild.metafile.inputs).some(name=>name.endsWith('/diagnostics.js')||name.includes('GLTFExporter')))throw new Error('Private inspection code reached the public build');
 const emitted=new Set(Object.keys(hostedBuild.metafile.outputs).map(name=>path.resolve(name)));
 for(const name of fs.readdirSync(path.join(dist,'chunks'))){
   const filename=path.join(dist,'chunks',name);
@@ -33,11 +35,17 @@ for(const name of fs.readdirSync(path.join(dist,'chunks'))){
 const runtimeVersion=createHash('sha256').update(fs.readFileSync(path.join(dist,'scene.js'))).digest('hex').slice(0,12);
 for(const name of imageNames)fs.copyFileSync(path.join(root,'public',`${name}.jpg`),path.join(dist,'assets',`${name}.jpg`));
 fs.copyFileSync(path.join(root,'public/media-notices.txt'),path.join(dist,'assets/media-notices.txt'));
+const publicFiles=new Set([...emitted,path.join(dist,'index.html'),path.join(dist,'_headers'),...imageNames.map(name=>path.join(dist,'assets',`${name}.jpg`)),path.join(dist,'assets/media-notices.txt')]);
+function prune(directory){for(const entry of fs.readdirSync(directory,{withFileTypes:true})){const filename=path.join(directory,entry.name);if(entry.isDirectory())prune(filename);else if(!publicFiles.has(filename))fs.unlinkSync(filename);}}
+prune(dist);
 let metrics={...projectMetrics,projectBytes:0,deploymentBytes:0,projectFiles:0},html,settled=false;
 // The HTML contains its own size; a short fixed-point pass makes the byte totals exact.
 for(let pass=0;pass<8;pass++){
   html=render(assetMap(name=>`./assets/${name}.jpg`),`<script type="module" src="./scene.js?v=${runtimeVersion}"></script>`,metrics);
   writeHostedHtml(path.join(dist,'index.html'),html);
+  const bootstrap=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const bootstrapHash=createHash('sha256').update(bootstrap).digest('base64');
+  fs.writeFileSync(path.join(dist,'_headers'),`/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-${bootstrapHash}' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'\n`);
   const deployment=directoryMetrics(dist),projectBytes=projectMetrics.sourceBytes+deployment.bytes,projectFiles=projectMetrics.sourceFiles+deployment.files;
   if(metrics.projectBytes===projectBytes&&metrics.deploymentBytes===deployment.bytes&&metrics.projectFiles===projectFiles){settled=true;break;}
   metrics={...metrics,projectBytes,deploymentBytes:deployment.bytes,projectFiles};

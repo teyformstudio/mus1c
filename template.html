@@ -9,6 +9,8 @@
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090709;color:var(--ui-text);font-family:Inter,"Helvetica Neue",Arial,sans-serif}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,a:focus-visible{outline:2px solid var(--ui-focus);outline-offset:4px}[hidden]{display:none!important}
 #viewport{position:absolute;inset:0;overflow:hidden;background:#090709;touch-action:none}canvas{display:block;touch-action:none}#loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#090709;z-index:5;font-size:16px;color:#d3bec9}.loader-ring{width:30px;height:30px;border:1px solid #493541;border-top-color:#f18b49;border-radius:50%;margin:0 auto 16px;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 #interface{position:fixed;inset:0;pointer-events:none;z-index:3}#camera-reticle{position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px;border-radius:50%;background:#ffffff90;box-shadow:0 0 0 1px #0004}
+#controls-hint{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:20px;right:20px;margin:0;text-align:center;color:#dedee6;font-size:12px;line-height:1.7;text-shadow:0 1px 4px #000,0 1px 12px #000;pointer-events:none}#controls-hint kbd{font:inherit;font-weight:600;color:#fff}#controls-hint span{display:inline-block;margin:0 8px}
+#support-page h2{margin:0 0 12px;font-size:28px;font-weight:500;line-height:1.2;letter-spacing:-.02em}#support-page p{margin:0 0 24px;color:#c3c3ce;font-size:15px;line-height:1.6}.support-follow{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;width:100%;padding:12px 18px;background:#f1f1f3;color:#14141b;text-decoration:none;border-radius:8px;font-size:15px;font-weight:600;box-shadow:0 2px 8px #0002}.support-follow:hover{background:#fff}.support-follow svg{width:17px;height:17px;fill:currentColor}#support-continue{display:block;min-height:44px;width:100%;margin-top:8px;border:0;background:none;color:#d1d1dc;font-size:14px}#support-continue:hover{color:#fff}#support-page .support-note{margin:12px 0 0;font-size:12px;color:var(--ui-muted)}
 #scene-menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding:32px max(7vw,24px);pointer-events:auto}#menu-backdrop{position:absolute;inset:0;background:linear-gradient(90deg,#080a100d 0%,#080a1038 38%,#080a10d9 76%,#080a10ed 100%)}#menu-panel{position:relative;width:min(340px,100%);display:flex;flex-direction:column;max-height:calc(100dvh - 64px);animation:menu-in .2s ease-out}@keyframes menu-in{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:translateX(0)}}
 .menu-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:24px;flex-shrink:0}.menu-heading h1{margin:0;font-size:14px;line-height:1.5;font-weight:500;letter-spacing:.05em;color:var(--ui-muted)}#menu-back{min-height:44px;margin:-12px -10px -12px 0;padding:8px 10px;border:0;background:none;font-size:14px;color:var(--ui-muted)}#menu-back:hover{color:var(--ui-text)}.menu-content{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffff28 transparent;padding:4px 8px 4px 0}
 .menu-link{display:block;width:100%;text-align:left;min-height:62px;padding:12px 0;border:0;background:none;font-size:26px;line-height:1.4;font-weight:400;letter-spacing:-.025em;transition:color .15s,transform .15s}.menu-link:hover{color:#fff;transform:translateX(4px)}#menu-home .menu-link+.menu-link{margin-top:4px}
@@ -28,6 +30,7 @@
 <main id="viewport"></main>
 <div id="loading"><div class="loader-ring"></div><p>Loading scene…</p></div>
 <div id="interface" hidden>
+  <p id="controls-hint"><span><kbd>Esc</kbd> opens the functions menu</span><span>Hold <kbd>Shift</kbd> to click the recorder controls</span></p>
   <div id="interaction-cursor" aria-hidden="true" hidden><svg viewBox="0 0 18 24" fill="none"><path d="M1 1v19l4.8-4.8 3.5 7 3.2-1.6-3.6-7.1H16L1 1Z" fill="#f7f7fa" stroke="#11131c" stroke-width="1.2" stroke-linejoin="round"/></svg></div>
   <div id="camera-reticle" aria-hidden="true" hidden></div>
   <section id="scene-menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" hidden>
@@ -35,6 +38,13 @@
     <div id="menu-panel" tabindex="-1">
       <header class="menu-heading"><h1 id="menu-title">mus1c</h1><button id="menu-back" hidden>Back</button></header>
       <div class="menu-content">
+        <div id="support-page" hidden>
+          <h2>Enjoying the scene?</h2>
+          <p>Follow @power_ai_ on X for new experiments, music and updates to mus1c.</p>
+          <a class="support-follow" id="support-follow" href="https://x.com/intent/follow?screen_name=power_ai_" target="_blank" rel="noopener noreferrer" aria-label="Follow power_ai_ on X (opens a new tab)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3L12 14.6 5.5 22H2.3l7.3-8.5L1.8 2h6.5l4.4 6.7L18.9 2Zm-1.1 18h1.7L7.4 3.9H5.6L17.8 20Z"/></svg>Follow on X</a>
+          <button id="support-continue">Continue to menu</button>
+          <p class="support-note">Following is optional. All features are free.</p>
+        </div>
         <nav id="menu-home" aria-label="Scene menu">
           <button class="menu-link" id="presets-menu" aria-controls="presets-page" aria-expanded="false">Presets</button>
           <button class="menu-link" id="audio-menu" aria-controls="audio-page">Load audio</button>
