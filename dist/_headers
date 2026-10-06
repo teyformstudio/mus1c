@@ -1,4 +1,4 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-HT2/yv5rzyZUoZk9M5p07jvZ0y6Jibm87xs0MAbXMy8=' 'sha256-KD2Opwz2xhCLZoZk69mxlujh+rtgauGI7ozml0awtSg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-pkSbHf0Y5MinDQlIYsajam1ml49wCtkUeOgYzIGe2OA=' 'sha256-KD2Opwz2xhCLZoZk69mxlujh+rtgauGI7ozml0awtSg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
