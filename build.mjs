@@ -36,7 +36,7 @@ const runtimeVersion=createHash('sha256').update(fs.readFileSync(path.join(dist,
 for(const name of imageNames)fs.copyFileSync(path.join(root,'public',`${name}.jpg`),path.join(dist,'assets',`${name}.jpg`));
 fs.copyFileSync(path.join(root,'public/media-notices.txt'),path.join(dist,'assets/media-notices.txt'));
 const publicFiles=new Set([...emitted,path.join(dist,'index.html'),path.join(dist,'_headers'),...imageNames.map(name=>path.join(dist,'assets',`${name}.jpg`)),path.join(dist,'assets/media-notices.txt')]);
-const seoFiles={'about.html':'about/index.html','404.html':'404.html','robots.txt':'robots.txt','sitemap.xml':'sitemap.xml','sitemap.txt':'sitemap.txt','icon.svg':'icon.svg','social-preview.jpg':'social-preview.jpg','indexnow-key.txt':'indexnow-key.txt'};
+const seoFiles={'about.html':'about/index.html','404.html':'404.html','robots.txt':'robots.txt','sitemap.xml':'sitemap.xml','sitemap-index.xml':'sitemap-index.xml','sitemap.txt':'sitemap.txt','icon.svg':'icon.svg','social-preview.jpg':'social-preview.jpg','indexnow-key.txt':'indexnow-key.txt'};
 for(const [source,destination]of Object.entries(seoFiles)){
   const filename=path.join(dist,destination);fs.mkdirSync(path.dirname(filename),{recursive:true});
   fs.copyFileSync(path.join(root,'public/seo',source),filename);publicFiles.add(filename);
@@ -50,7 +50,7 @@ for(let pass=0;pass<8;pass++){
   writeHostedHtml(path.join(dist,'index.html'),html);
   const scriptHashes=[html,fs.readFileSync(path.join(dist,'about/index.html'),'utf8')].flatMap(page=>[...page.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].filter(match=>match[1]).map(match=>`'sha256-${createHash('sha256').update(match[1]).digest('base64')}'`)).join(' ');
   fs.writeFileSync(path.join(dist,'_headers'),`/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: default-src 'self'; script-src 'self' ${scriptHashes} 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'\n`);
-  fs.appendFileSync(path.join(dist,'_headers'),'\n/sitemap.xml\n  Content-Type: application/xml; charset=utf-8\n/sitemap.txt\n  Content-Type: text/plain; charset=utf-8\n/robots.txt\n  Content-Type: text/plain; charset=utf-8\n');
+  fs.appendFileSync(path.join(dist,'_headers'),'\n/sitemap.xml\n  Content-Type: application/xml; charset=utf-8\n  Cache-Control: no-cache\n/sitemap-index.xml\n  Content-Type: application/xml; charset=utf-8\n  Cache-Control: no-cache\n/sitemap.txt\n  Content-Type: text/plain; charset=utf-8\n  Cache-Control: no-cache\n/robots.txt\n  Content-Type: text/plain; charset=utf-8\n  Cache-Control: no-cache\n');
   const deployment=directoryMetrics(dist),projectBytes=projectMetrics.sourceBytes+deployment.bytes,projectFiles=projectMetrics.sourceFiles+deployment.files;
   if(metrics.projectBytes===projectBytes&&metrics.deploymentBytes===deployment.bytes&&metrics.projectFiles===projectFiles){settled=true;break;}
   metrics={...metrics,projectBytes,deploymentBytes:deployment.bytes,projectFiles};

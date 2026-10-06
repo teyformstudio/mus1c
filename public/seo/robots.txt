@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://mus1c.pages.dev/sitemap.xml
+Sitemap: https://mus1c.pages.dev/sitemap-index.xml

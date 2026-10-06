@@ -25,6 +25,7 @@ test('sitemap contains only published canonical pages and robots allows their di
   assert.deepEqual(urls,[origin+'/',origin+'/about/']);
   assert.deepEqual(fs.readFileSync(new URL('sitemap.txt',root),'utf8').trim().split('\n'),urls);
   for(const url of urls)assert(fs.existsSync(new URL(url.endsWith('/about/')?'about/index.html':'index.html',root)));
-  const robots=fs.readFileSync(new URL('robots.txt',root),'utf8');assert(robots.includes('Allow: /'));assert(robots.includes(`Sitemap: ${origin}/sitemap.xml`));
+  const index=fs.readFileSync(new URL('sitemap-index.xml',root),'utf8');assert(index.includes(`<loc>${origin}/sitemap.xml</loc>`));
+  const robots=fs.readFileSync(new URL('robots.txt',root),'utf8');assert(robots.includes('Allow: /'));assert(robots.includes(`Sitemap: ${origin}/sitemap-index.xml`));
   assert(!robots.includes('Disallow: /\n'));
 });
