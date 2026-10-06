@@ -4,14 +4,16 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('./dist/', import.meta.url));
-const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.txt':'text/plain; charset=utf-8'};
+const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.txt':'text/plain; charset=utf-8','.xml':'application/xml; charset=utf-8','.svg':'image/svg+xml'};
 const port = Number(process.env.PORT || 4173);
 http.createServer((req, res) => {
   let filename;
   try {
     const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     filename = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
-    if (!filename.startsWith(root) || !fs.statSync(filename).isFile()) throw new Error('Not found');
+    if (!filename.startsWith(root)) throw new Error('Not found');
+    if(fs.statSync(filename).isDirectory())filename=path.join(filename,'index.html');
+    if(!fs.statSync(filename).isFile())throw new Error('Not found');
   } catch {
     res.writeHead(404); res.end('Not found'); return;
   }

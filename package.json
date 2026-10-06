@@ -12,6 +12,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
+    "submit:indexnow": "node tools/submit-indexnow.mjs",
     "build": "node build.mjs",
     "test": "node --test tests/*.test.mjs"
   }

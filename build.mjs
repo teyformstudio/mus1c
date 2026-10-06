@@ -36,6 +36,11 @@ const runtimeVersion=createHash('sha256').update(fs.readFileSync(path.join(dist,
 for(const name of imageNames)fs.copyFileSync(path.join(root,'public',`${name}.jpg`),path.join(dist,'assets',`${name}.jpg`));
 fs.copyFileSync(path.join(root,'public/media-notices.txt'),path.join(dist,'assets/media-notices.txt'));
 const publicFiles=new Set([...emitted,path.join(dist,'index.html'),path.join(dist,'_headers'),...imageNames.map(name=>path.join(dist,'assets',`${name}.jpg`)),path.join(dist,'assets/media-notices.txt')]);
+const seoFiles={'about.html':'about/index.html','robots.txt':'robots.txt','sitemap.xml':'sitemap.xml','icon.svg':'icon.svg','social-preview.jpg':'social-preview.jpg','indexnow-key.txt':'indexnow-key.txt'};
+for(const [source,destination]of Object.entries(seoFiles)){
+  const filename=path.join(dist,destination);fs.mkdirSync(path.dirname(filename),{recursive:true});
+  fs.copyFileSync(path.join(root,'public/seo',source),filename);publicFiles.add(filename);
+}
 function prune(directory){for(const entry of fs.readdirSync(directory,{withFileTypes:true})){const filename=path.join(directory,entry.name);if(entry.isDirectory())prune(filename);else if(!publicFiles.has(filename))fs.unlinkSync(filename);}}
 prune(dist);
 let metrics={...projectMetrics,projectBytes:0,deploymentBytes:0,projectFiles:0},html,settled=false;
@@ -43,9 +48,8 @@ let metrics={...projectMetrics,projectBytes:0,deploymentBytes:0,projectFiles:0},
 for(let pass=0;pass<8;pass++){
   html=render(assetMap(name=>`./assets/${name}.jpg`),`<script type="module" src="./scene.js?v=${runtimeVersion}"></script>`,metrics);
   writeHostedHtml(path.join(dist,'index.html'),html);
-  const bootstrap=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-  const bootstrapHash=createHash('sha256').update(bootstrap).digest('base64');
-  fs.writeFileSync(path.join(dist,'_headers'),`/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-${bootstrapHash}' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'\n`);
+  const scriptHashes=[html,fs.readFileSync(path.join(dist,'about/index.html'),'utf8')].flatMap(page=>[...page.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].filter(match=>match[1]).map(match=>`'sha256-${createHash('sha256').update(match[1]).digest('base64')}'`)).join(' ');
+  fs.writeFileSync(path.join(dist,'_headers'),`/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: default-src 'self'; script-src 'self' ${scriptHashes} 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'\n`);
   const deployment=directoryMetrics(dist),projectBytes=projectMetrics.sourceBytes+deployment.bytes,projectFiles=projectMetrics.sourceFiles+deployment.files;
   if(metrics.projectBytes===projectBytes&&metrics.deploymentBytes===deployment.bytes&&metrics.projectFiles===projectFiles){settled=true;break;}
   metrics={...metrics,projectBytes,deploymentBytes:deployment.bytes,projectFiles};

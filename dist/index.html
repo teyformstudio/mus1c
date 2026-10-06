@@ -2,14 +2,32 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>mus1c</title>
-<meta name="description" content="mus1c — a cinematic room with local audio, automatic camera motion, music-reactive manga presets and MP4 export.">
+<title>mus1c — Free 3D Music Visualizer &amp; MP4 Export</title>
+<meta name="description" content="Turn your WAV or MP3 into a music-reactive 3D room. Explore 11 visual presets, create camera moves and export MP4 videos for free in your browser.">
+<link rel="canonical" href="https://mus1c.pages.dev/">
+<meta name="google-site-verification" content="tpXEro1ckW9DuIxpRhq5StgRgjLgIKLiwjarMqFQbqs">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#090709">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="mus1c">
+<meta property="og:title" content="mus1c — Free 3D Music Visualizer">
+<meta property="og:description" content="A music-reactive 3D room, 11 visual presets and free MP4 export. Try it with your own WAV or MP3.">
+<meta property="og:url" content="https://mus1c.pages.dev/">
+<meta property="og:image" content="https://mus1c.pages.dev/social-preview.jpg">
+<meta property="og:image:alt" content="The mus1c 3D room with a cassette recorder, lava lamp and music posters">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@power_ai_">
+<meta name="twitter:title" content="mus1c — Free 3D Music Visualizer">
+<meta name="twitter:description" content="Explore a music-reactive 3D room and export MP4 videos using your own music.">
+<meta name="twitter:image" content="https://mus1c.pages.dev/social-preview.jpg">
 <style>
 :root{--ui-text:#f1f1f3;--ui-muted:#a5a5af;--ui-line:#ffffff18;--ui-focus:#bfc8f5}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090709;color:var(--ui-text);font-family:Inter,"Helvetica Neue",Arial,sans-serif}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,a:focus-visible{outline:2px solid var(--ui-focus);outline-offset:4px}[hidden]{display:none!important}
 #viewport{position:absolute;inset:0;overflow:hidden;background:#090709;touch-action:none}canvas{display:block;touch-action:none}#loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#090709;z-index:5;font-size:16px;color:#d3bec9}.loader-ring{width:30px;height:30px;border:1px solid #493541;border-top-color:#f18b49;border-radius:50%;margin:0 auto 16px;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 #interface{position:fixed;inset:0;pointer-events:none;z-index:3}#camera-reticle{position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px;border-radius:50%;background:#ffffff90;box-shadow:0 0 0 1px #0004}
 #controls-hint{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:20px;right:20px;margin:0;text-align:center;color:#dedee6;font-size:12px;line-height:1.7;text-shadow:0 1px 4px #000,0 1px 12px #000;pointer-events:none}#controls-hint kbd{font:inherit;font-weight:600;color:#fff}#controls-hint span{display:inline-block;margin:0 8px}
+#scene-intro{position:fixed;top:max(14px,env(safe-area-inset-top));left:18px;right:18px;z-index:4;color:#dedee6;text-shadow:0 1px 5px #000;pointer-events:none}#scene-intro h1{font-size:13px;font-weight:500;line-height:1.5;margin:0}#scene-intro p{font-size:12px;line-height:1.6;margin:3px 0 0}#about-scene{color:inherit;text-underline-offset:3px;margin-left:8px;pointer-events:auto}body.fly-mode #scene-intro{visibility:hidden}
 #support-page h2{margin:0 0 12px;font-size:28px;font-weight:500;line-height:1.2;letter-spacing:-.02em}#support-page p{margin:0 0 24px;color:#c3c3ce;font-size:15px;line-height:1.6}.support-follow{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;width:100%;padding:12px 18px;background:#f1f1f3;color:#14141b;text-decoration:none;border-radius:8px;font-size:15px;font-weight:600;box-shadow:0 2px 8px #0002}.support-follow:hover{background:#fff}.support-follow svg{width:17px;height:17px;fill:currentColor}#support-continue{display:block;min-height:44px;width:100%;margin-top:8px;border:0;background:none;color:#d1d1dc;font-size:14px}#support-continue:hover{color:#fff}#support-page .support-note{margin:12px 0 0;font-size:12px;color:var(--ui-muted)}
 #scene-menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding:32px max(7vw,24px);pointer-events:auto}#menu-backdrop{position:absolute;inset:0;background:linear-gradient(90deg,#080a100d 0%,#080a1038 38%,#080a10d9 76%,#080a10ed 100%)}#menu-panel{position:relative;width:min(340px,100%);display:flex;flex-direction:column;max-height:calc(100dvh - 64px);animation:menu-in .2s ease-out}@keyframes menu-in{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:translateX(0)}}
 .menu-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:24px;flex-shrink:0}.menu-heading h1{margin:0;font-size:14px;line-height:1.5;font-weight:500;letter-spacing:.05em;color:var(--ui-muted)}#menu-back{min-height:44px;margin:-12px -10px -12px 0;padding:8px 10px;border:0;background:none;font-size:14px;color:var(--ui-muted)}#menu-back:hover{color:var(--ui-text)}.menu-content{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffff28 transparent;padding:4px 8px 4px 0}
@@ -28,6 +46,8 @@
 </style>
 </head><body>
 <main id="viewport"></main>
+<header id="scene-intro"><h1>mus1c — Free 3D music visualizer</h1><p>Your music. 11 visual presets. Free MP4 export.<a id="about-scene" href="/about/" target="_blank" rel="noopener">About &amp; guide</a></p></header>
+<noscript><p>mus1c is a free 3D music visualizer with WAV and MP3 playback, music-reactive presets and MP4 video export. Enable JavaScript to explore the scene, or <a href="/about/">read the guide</a>.</p></noscript>
 <div id="loading"><div class="loader-ring"></div><p>Loading scene…</p></div>
 <div id="interface" hidden>
   <p id="controls-hint"><span><kbd>Esc</kbd> opens the functions menu</span><span>Hold <kbd>Shift</kbd> to click the recorder controls</span></p>
@@ -141,6 +161,6 @@
   </section>
   <div id="camera-status" role="status" aria-live="polite" hidden><span id="camera-status-text"></span><a id="camera-open-tab" href="./" target="_blank" rel="noopener" hidden>Open scene</a></div>
 </div>
-<script>window.SCENE_ASSETS={"reference":"./assets/reference.jpg","posters":"./assets/fsol-poster.jpg","clubPosters":["./assets/after-hours-poster.jpg","./assets/jungle-poster.jpg"],"gumInserts":{"turbo-porsche":"./assets/turbo-porsche.jpg","turbo-ferrari":"./assets/turbo-ferrari.jpg","turbo-carrera":"./assets/turbo-carrera.jpg","donald-duck":"./assets/donald-duck.jpg"}};window.PROJECT_INFO={"requestIterations":127,"requestCountBasis":"All user messages about the project since the first request, including clarifications, questions and the current request; environment context is excluded.","model":"GPT-6.1 Sol","reasoningEffort":"XHigh","subscriptionEstimate":{"monthlyUsd":20,"weeksPerMonth":4,"weeklyLimitFraction":0.5},"estimatedCostUsd":2.5,"savedVersions":80,"codeLines":7815,"sceneLines":4967,"sourceBytes":7779911,"sourceFiles":146,"generatedAt":"2026-10-04T18:09:31.431Z","projectBytes":14956316,"deploymentBytes":7176405,"projectFiles":164};</script>
+<script>window.SCENE_ASSETS={"reference":"./assets/reference.jpg","posters":"./assets/fsol-poster.jpg","clubPosters":["./assets/after-hours-poster.jpg","./assets/jungle-poster.jpg"],"gumInserts":{"turbo-porsche":"./assets/turbo-porsche.jpg","turbo-ferrari":"./assets/turbo-ferrari.jpg","turbo-carrera":"./assets/turbo-carrera.jpg","donald-duck":"./assets/donald-duck.jpg"}};window.PROJECT_INFO={"requestIterations":127,"requestCountBasis":"All user messages about the project since the first request, including clarifications, questions and the current request; environment context is excluded.","model":"GPT-6.1 Sol","reasoningEffort":"XHigh","subscriptionEstimate":{"monthlyUsd":20,"weeksPerMonth":4,"weeklyLimitFraction":0.5},"estimatedCostUsd":2.5,"savedVersions":81,"codeLines":7927,"sceneLines":4967,"sourceBytes":7943360,"sourceFiles":155,"generatedAt":"2026-10-06T20:26:10.719Z","projectBytes":15278084,"deploymentBytes":7334724,"projectFiles":179};</script>
 <script type="module" src="./scene.js?v=a0e89f9b6136"></script>
 </body></html>
