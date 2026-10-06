@@ -23,15 +23,42 @@ Retry Google requests after the daily quota resets, inspect any remaining sitema
 fetch error, and confirm the URLs enter the index. No ranking or indexing is
 claimed until the search engine reports it.
 
+## Verified follow-up — 2026-10-07
+
+- Google's live URL inspection fetched `/sitemap.xml` with HTTP **200 OK** and
+  content type **application/xml**. Its tested source contains the two correct
+  canonical page URLs, not an HTML fallback or challenge page.
+- Live inspection fetched `/robots.txt` with `User-agent: *`, `Allow: /` and
+  the advertised sitemap. The normal robots.txt report also says **Fetched**,
+  with no reported problems.
+- The local command environment resolves the Pages hostname to loopback; an
+  independent public DNS query returns Cloudflare addresses. Local curl failures
+  therefore cannot be treated as evidence of Google's inability to fetch.
+- Added `/sitemap-index.xml`, pointing to the validated XML sitemap, and
+  advertised it in robots.txt. Sitemap and robots responses now revalidate
+  caches. The index was submitted separately as a controlled fresh-entry test.
+- Requested a robots.txt recrawl after changing the discovery entry point;
+  Search Console confirmed receipt of the request.
+- **Still unresolved:** the Sitemaps report retains "Couldn't fetch" for the
+  submitted entries. The new manual main-page indexing request returned Google's
+  temporary processing error. Successful live fetching is not successful sitemap
+  processing or confirmed indexing. Do not report those steps as complete.
+- Added a multi-size ICO favicon, 180px Apple touch icon, 192px/512px bookmark
+  icons and a browser-display manifest. Added image dimensions, image MIME type
+  and X image alternative text. Nine focused build/SEO/security checks pass.
+
 ## Published assets
 
 - The scene page has a descriptive title, description, canonical URL,
   visible heading, indexable introduction and a link to the guide.
 - `/about/` is a static HTML description and guide available without JavaScript,
   with real feature details, audio privacy information and WebApplication data.
-- `/robots.txt` permits crawling and advertises `/sitemap.xml`.
+- `/robots.txt` permits crawling and advertises `/sitemap-index.xml`.
+- `/sitemap-index.xml` references `/sitemap.xml`.
 - `/sitemap.xml` lists the scene and guide using their canonical URLs.
 - Open Graph and X card tags reference `/social-preview.jpg`.
+- `/favicon.ico`, `/icon.svg`, `/apple-touch-icon.png`, `/icon-192.png`,
+  `/icon-512.png` and `/site.webmanifest` provide tab and bookmark identity.
 - The Google verification meta tag belongs to the selected Search Console
   account. Keep it when editing the template.
 - The build copies only the explicit SEO asset list, preserving the production
