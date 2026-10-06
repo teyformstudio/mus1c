@@ -11,7 +11,7 @@ test('production contains no model exporter, inspection commands, source maps or
   const root=new URL('../dist/',import.meta.url),files=[];
   function walk(directory){for(const entry of fs.readdirSync(directory,{withFileTypes:true})){const filename=path.join(directory,entry.name);if(entry.isDirectory())walk(filename);else files.push(filename);}}
   walk(root.pathname);
-  assert(files.every(name=>/\.(js|jpg|txt|html|xml|svg)$/.test(name)||name.endsWith('/_headers')));
+  assert(files.every(name=>/\.(js|jpg|txt|html|xml|svg|png|ico|webmanifest)$/.test(name)||name.endsWith('/_headers')));
   assert(!files.some(name=>/GLTFExporter|\.map$|\.glb$|diagnostics/.test(name)));
   const runtime=files.filter(name=>name.endsWith('.js')).map(name=>fs.readFileSync(name,'utf8')).join('\n');
   for(const name of ['exportScene','sceneDiagnostics','setInspectionCamera','setSimulationTime','captureAudioStream','reelLocations','controlLocations','GLTFExporter'])assert(!runtime.includes(`window.${name}=`)&&!runtime.includes(`window.${name} =`));

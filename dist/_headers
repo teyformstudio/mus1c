@@ -1,7 +1,7 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-abtqSTCqbbIF6j1ecNw8RCKq99JAhKH2J+0YOve91NM=' 'sha256-KD2Opwz2xhCLZoZk69mxlujh+rtgauGI7ozml0awtSg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-3UlL1K5IgsSgIC1LM/9ANmPkCYtoThiJaPy2bBAsB7c=' 'sha256-KD2Opwz2xhCLZoZk69mxlujh+rtgauGI7ozml0awtSg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
 
 /sitemap.xml
   Content-Type: application/xml; charset=utf-8

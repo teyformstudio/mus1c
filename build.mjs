@@ -37,6 +37,7 @@ for(const name of imageNames)fs.copyFileSync(path.join(root,'public',`${name}.jp
 fs.copyFileSync(path.join(root,'public/media-notices.txt'),path.join(dist,'assets/media-notices.txt'));
 const publicFiles=new Set([...emitted,path.join(dist,'index.html'),path.join(dist,'_headers'),...imageNames.map(name=>path.join(dist,'assets',`${name}.jpg`)),path.join(dist,'assets/media-notices.txt')]);
 const seoFiles={'about.html':'about/index.html','404.html':'404.html','robots.txt':'robots.txt','sitemap.xml':'sitemap.xml','sitemap-index.xml':'sitemap-index.xml','sitemap.txt':'sitemap.txt','icon.svg':'icon.svg','social-preview.jpg':'social-preview.jpg','indexnow-key.txt':'indexnow-key.txt'};
+for(const name of ['favicon.ico','apple-touch-icon.png','icon-192.png','icon-512.png','site.webmanifest'])seoFiles[name]=name;
 for(const [source,destination]of Object.entries(seoFiles)){
   const filename=path.join(dist,destination);fs.mkdirSync(path.dirname(filename),{recursive:true});
   fs.copyFileSync(path.join(root,'public/seo',source),filename);publicFiles.add(filename);

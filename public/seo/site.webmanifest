@@ -1,0 +1,15 @@
+{
+  "name": "mus1c — Free Online 3D Music Visualizer",
+  "short_name": "mus1c",
+  "description": "A free online music visualizer with 3D presets and MP4 export.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "browser",
+  "lang": "en",
+  "theme_color": "#090709",
+  "background_color": "#090709",
+  "icons": [
+    {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}
