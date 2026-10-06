@@ -23,6 +23,7 @@ test('sitemap contains only published canonical pages and robots allows their di
   const sitemap=fs.readFileSync(new URL('sitemap.xml',root),'utf8');
   const urls=[...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(match=>match[1]);
   assert.deepEqual(urls,[origin+'/',origin+'/about/']);
+  assert.deepEqual(fs.readFileSync(new URL('sitemap.txt',root),'utf8').trim().split('\n'),urls);
   for(const url of urls)assert(fs.existsSync(new URL(url.endsWith('/about/')?'about/index.html':'index.html',root)));
   const robots=fs.readFileSync(new URL('robots.txt',root),'utf8');assert(robots.includes('Allow: /'));assert(robots.includes(`Sitemap: ${origin}/sitemap.xml`));
   assert(!robots.includes('Disallow: /\n'));
