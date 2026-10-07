@@ -21,8 +21,13 @@ test('production contains no model exporter, inspection commands, source maps or
 test('CSP authorizes only the exact packaged bootstrap, without JavaScript eval or third-party scripts',()=>{
   const html=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
   const headers=fs.readFileSync(new URL('../dist/_headers',import.meta.url),'utf8');
-  const hash=createHash('sha256').update(html.match(/<script>([\s\S]*?)<\/script>/)[1]).digest('base64');
-  assert(headers.includes(`'sha256-${hash}'`));
+  for(const page of [html,fs.readFileSync(new URL('../dist/about/index.html',import.meta.url),'utf8')]){
+    for(const match of page.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)){
+      if(!match[1])continue;
+      const hash=createHash('sha256').update(match[1]).digest('base64');
+      assert(headers.includes(`'sha256-${hash}'`),'every inline script and structured-data block must have its exact CSP hash');
+    }
+  }
   assert(!headers.includes("'unsafe-eval'"));
   assert(headers.includes("object-src 'none'")&&headers.includes("frame-ancestors 'self'"));
   assert(html.includes('https://x.com/intent/follow?screen_name=power_ai_'));

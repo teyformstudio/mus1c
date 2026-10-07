@@ -32,7 +32,7 @@ test('the hosted page is complete and its runtime and images are present without
   assert(html.includes('id="motion-menu"')&&html.includes('id="tour-play"')&&html.includes('Play loop'));assert(/id="tour-page" hidden/.test(html));
   assert(!html.includes('id="tour-style"')&&!html.includes('id="tour-speed"'),'camera movement and speed are calculated automatically');
   for(const id of ['camera-menu','camera-panel','reset','focus','compare','sound','fullscreen','photo-texture','wireframe','motion','volume'])assert(!html.includes(`id="${id}"`));
-  const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];assert.equal(scripts.length,2);
+  const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)].filter(match=>!match[1].includes('application/ld+json'));assert.equal(scripts.length,2);
   const context={window:{}};vm.runInNewContext(scripts[0][2],context);
   const {reference,posters,clubPosters,gumInserts}=context.window.SCENE_ASSETS;
   const images=[reference,posters,...clubPosters,...Object.values(gumInserts)];assert.equal(images.length,8);
@@ -52,7 +52,7 @@ test('the hosted page is complete and its runtime and images are present without
 
 test('project statistics report the actual packaged bytes and source lines without inventing usage',()=>{
   const root=new URL('../',import.meta.url),html=fs.readFileSync(new URL('dist/index.html',root),'utf8');
-  const context={window:{}};vm.runInNewContext([...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)][0][1],context);
+  const context={window:{}};vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],context);
   const stats=context.window.PROJECT_INFO,history=JSON.parse(fs.readFileSync(new URL('project-history.json',root)));
   assert.equal(stats.requestIterations,history.requestIterations);
   for(const key of ['computeSeconds','tokens','costUsd'])assert(!(key in stats),`${key} is omitted without a session usage record`);

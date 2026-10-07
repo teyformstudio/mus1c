@@ -13,7 +13,11 @@ test('canonical pages expose static descriptions, real content and share-image m
     assert(html.includes('max-image-preview:large')&&!html.includes('noindex'));
     assert(html.includes(`${origin}/social-preview.jpg`));
     for(const name of ['favicon.ico','apple-touch-icon.png','site.webmanifest'])assert(html.includes(`href="/${name}"`)&&fs.existsSync(new URL(name,root)));
+    assert(html.includes('<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">'));
   }
+  const home=fs.readFileSync(new URL('index.html',root),'utf8');
+  const identity=JSON.parse(home.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(identity['@type'],'WebSite');assert.equal(identity.name,'mus1c');assert.equal(identity.url,origin+'/');
   const image=fs.readFileSync(new URL('social-preview.jpg',root));assert.equal(image.readUInt16BE(0),0xffd8);
   const about=fs.readFileSync(new URL('about/index.html',root),'utf8');
   const data=JSON.parse(about.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
@@ -37,4 +41,5 @@ test('sitemap contains only published canonical pages and robots allows their di
   const index=fs.readFileSync(new URL('sitemap-index.xml',root),'utf8');assert(index.includes(`<loc>${origin}/sitemap.xml</loc>`));
   const robots=fs.readFileSync(new URL('robots.txt',root),'utf8');assert(robots.includes('Allow: /'));assert(robots.includes(`Sitemap: ${origin}/sitemap-index.xml`));
   assert(!robots.includes('Disallow: /\n'));
+  assert(!/^Disallow:\s*\/\S*/m.test(robots),'identity images must remain crawlable');
 });

@@ -47,6 +47,21 @@ claimed until the search engine reports it.
   icons and a browser-display manifest. Added image dimensions, image MIME type
   and X image alternative text. Nine focused build/SEO/security checks pass.
 
+## Search appearance follow-up — 2026-10-07
+
+- Added homepage WebSite structured data naming the site `mus1c`, with its
+  canonical root URL. Existing Open Graph site name and visible branding agree.
+- Both canonical pages now explicitly link the existing square 192px PNG as a
+  favicon; ICO, SVG and Apple touch icons remain available at stable URLs.
+- robots.txt permits the homepage and all identity images. The production CSP
+  includes the exact hash of the new structured-data block as well as existing
+  inline scripts; no JavaScript permissions were broadened.
+- Local build and focused SEO/build/public-surface checks validate these changes.
+  Live deployment verification is a separate step. Search-result naming and
+  favicon display depend on Google's subsequent processing and are not claimed
+  as confirmed. Previous Search Console error observations above are historical,
+  not a new assessment of the current index status.
+
 ## Published assets
 
 - The scene page has a descriptive title, description, canonical URL,
