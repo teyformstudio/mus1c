@@ -18,7 +18,7 @@ test('production contains no model exporter, inspection commands, source maps or
   assert(!runtime.includes('GLTFExporter'));
 });
 
-test('CSP authorizes only the exact packaged bootstrap, without JavaScript eval or third-party scripts',()=>{
+test('CSP permits hashed inline scripts and the analytics beacon while retaining export protections',()=>{
   const html=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
   const headers=fs.readFileSync(new URL('../dist/_headers',import.meta.url),'utf8');
   for(const page of [html,fs.readFileSync(new URL('../dist/about/index.html',import.meta.url),'utf8')]){
@@ -28,6 +28,10 @@ test('CSP authorizes only the exact packaged bootstrap, without JavaScript eval 
       assert(headers.includes(`'sha256-${hash}'`),'every inline script and structured-data block must have its exact CSP hash');
     }
   }
+  const scripts=headers.match(/script-src ([^;]+)/)[1];
+  const connections=headers.match(/connect-src ([^;]+)/)[1];
+  assert.deepEqual(scripts.match(/https?:\/\/[^ ]+/g),['https://static.cloudflareinsights.com/beacon.min.js']);
+  assert.deepEqual(connections.match(/https?:\/\/[^ ]+/g),['https://cloudflareinsights.com']);
   assert(!headers.includes("'unsafe-eval'"));
   assert(headers.includes("object-src 'none'")&&headers.includes("frame-ancestors 'self'"));
   assert(html.includes('https://x.com/intent/follow?screen_name=power_ai_'));

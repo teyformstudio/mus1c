@@ -90,3 +90,19 @@ through Search Console and sitemap submission.
 Keep feature descriptions accurate. Real mentions and links from relevant music,
 creative coding and visual-art communities can help discovery. Do not generate
 duplicate doorway pages, invented reviews or keyword-stuffed hidden text.
+
+## Analytics verification — 2026-10-09
+
+Cloudflare Web Analytics initially reported zero visits. A browser console check
+confirmed that this was unreliable: CSP blocked the injected beacon script.
+The production policy now permits only Cloudflare's exact beacon script URL and
+its collection origin, retaining inline-script hashes, no JavaScript eval,
+blocked objects and the removed inspection/export surface. Build and nine
+focused build/SEO/public-surface checks pass. Historical missed visits cannot
+be reconstructed; live collection must be checked after deployment.
+
+The Search Console sitemap report still says Couldn't fetch for the previously
+submitted files. Google search performance recorded two impressions and zero
+clicks in available data through 6 October; this does not establish current
+rankings or a successful sitemap fetch. A fresh Google fetch inspection and
+submission outcome must be recorded before claiming the sitemap report repaired.
