@@ -106,3 +106,13 @@ submitted files. Google search performance recorded two impressions and zero
 clicks in available data through 6 October; this does not establish current
 rankings or a successful sitemap fetch. A fresh Google fetch inspection and
 submission outcome must be recorded before claiming the sitemap report repaired.
+
+Live verification after the analytics repair: the CSP violation is gone after
+reloading the published page. Brave now reports ERR_BLOCKED_BY_CLIENT for the
+beacon, so delivery from that browser is not established; browser protections
+were left intact. On 9 October Google smartphone inspection fetched sitemap.xml
+as HTTP 200 application/xml with the correct two URLs. The existing XML was
+resubmitted once and accepted, but the sitemap report still says Couldn't fetch.
+Manual Actions reports no issues; Crawl Stats through 6 October reports all
+24 requests HTTP 200 and no host problems. Do not mark the sitemap report fixed
+or count validation attempts as confirmed audience visits.
