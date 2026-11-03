@@ -116,3 +116,7 @@ resubmitted once and accepted, but the sitemap report still says Couldn't fetch.
 Manual Actions reports no issues; Crawl Stats through 6 October reports all
 24 requests HTTP 200 and no host problems. Do not mark the sitemap report fixed
 or count validation attempts as confirmed audience visits.
+
+## Search-intent follow-up — 2026-11-03
+
+The homepage title now identifies free 3D music visualization with MP4 export; the guide title describes the video-making workflow. This differentiates the two existing canonical pages without adding duplicate landing pages. Hosted build and the existing SEO/public-surface checks pass.
